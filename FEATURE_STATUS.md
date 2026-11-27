@@ -1,0 +1,113 @@
+# Feature status checklist
+
+Checked against Parth's full requirements on 27 Nov 2026 by reading the code, the five migrations and the docs, and by running the checks below. "Tested" means tested live in the browser or by a script against the local database tonight; "built" means the code and database rules exist and the automated tests cover them, but nobody has clicked through it yet.
+
+Baseline checks (before any change): ESLint clean, TypeScript clean, unit tests 26/26, database integration tests 30/30 (RLS isolation, role escalation, attendance timing, late policies, fees, certificates, storage).
+
+Legend: ✅ done and tested · 🟡 built, not yet tested live · 🔶 partly built, gap listed · ❌ missing
+
+## 3. Roles and permissions
+| Item | Status | Notes |
+| --- | --- | --- |
+| Admin / Trainer / Student roles, separate navigation | ✅ | |
+| Server-side checks + RLS on every table | ✅ | integration tests cover isolation and role escalation |
+| Trainer limited to assigned batches | ✅ | |
+| Mentor = trainer role | ✅ | labelled "Trainer / mentor" |
+
+## 4. Admission and students
+| Item | Status | Notes |
+| --- | --- | --- |
+| Admission form with all fields, fee amount/status | ✅ | |
+| Student ID from the database (BRI-2026-0001) | ✅ | |
+| Duplicate email blocked | ✅ | |
+| Invitation flow, student sets own password | 🟡 | worked earlier through Mailpit; not re-tested tonight |
+| Document upload on admission | 🟡 | |
+| Edit details, lifecycle statuses (active, inactive, suspended, graduated, withdrawn) | 🟡 | |
+| Archive instead of delete, history kept | 🟡 | |
+| Search, filters, pagination, CSV export | ✅ | |
+| Admit from enquiry | 🟡 | |
+
+## 5. Courses, modules, batches, enrollment
+| Item | Status | Notes |
+| --- | --- | --- |
+| Course name, description, duration, status, modules | ✅ | |
+| Course learning objectives | ❌ | only a "requirements" field exists |
+| Module title, description, order | ✅ | |
+| Module learning resources | ❌ | |
+| Batch code, course, dates, schedule, trainer, capacity, status | ✅ | |
+| Enroll, duplicate / full / inactive batch blocked | ✅ | |
+| Transfer and withdraw, enrollment history | 🟡 | |
+| Fee record on withdraw / re-enroll | 🔶 | withdrawing leaves the fee pending; re-enrolling creates a second fee record |
+
+## 6. Sessions and attendance
+| Item | Status | Notes |
+| --- | --- | --- |
+| Session fields, classroom location | ✅ | |
+| Online meeting link | 🔶 | only a free-text location field |
+| Present / Late / Absent / Excused, 0–14 / 15–30 / >30 rule, configurable | ✅ | |
+| GPS only at check-in, radius, accuracy, duplicates, enrollment check | ✅ | real-phone GPS prompt not tested |
+| Corrections, leave, audit history | ✅ | |
+| Late counts toward % (configurable weight) | ✅ | default 1.0, Parth not yet asked |
+
+## 7. Assignments and submissions
+| Item | Status | Notes |
+| --- | --- | --- |
+| Create with instructions, batch, deadline, marks, attachment, late policy | 🟡 | |
+| Text, file, project link, GitHub/portfolio link submissions | 🟡 | |
+| All six submission statuses, history, timestamps | 🟡 | DB rules covered by integration tests |
+| Review, marks, feedback, revisions, approval | 🟡 | |
+| File type/size checks, private storage, isolation | ✅ | integration tests |
+
+## 8. Projects and assessments
+| Item | Status | Notes |
+| --- | --- | --- |
+| 4 mini-projects + capstone + presentation, review, marks | 🟡 | |
+| Team projects | ❌ | one submission per student only |
+| Named mentor per project | ❌ | the batch trainer reviews |
+| Assessment title, batch, date, max marks, marks, feedback | 🟡 | |
+| Assessment type | 🔶 | only a "final assessment" checkbox |
+
+## 9. Certificates
+| Item | Status | Notes |
+| --- | --- | --- |
+| 8-rule eligibility checklist, configurable, grades | 🟡 | covered by integration tests |
+| Admin approval, number, PDF, QR, public verify page | 🟡 | PDF not checked visually |
+
+## 10. Fees
+| Item | Status | Notes |
+| --- | --- | --- |
+| Total, paid, balance, due date, status, partial payments, history | 🟡 | integration tests |
+| Discounts / waivers, receipts, append-only payments, overdue report | 🟡 | |
+| No card data stored | ✅ | |
+
+## 11–12. Internships and placements
+| Item | Status | Notes |
+| --- | --- | --- |
+| Internship dates, mentor, status, tasks, weekly reports, feedback, approval | 🟡 | |
+| Internship final evaluation (score) | 🔶 | only free-text feedback and an approve flag |
+| Placements: company, role, rounds, application and offer status, notes | 🟡 | |
+| Resume and portfolio links | 🟡 | on the student profile |
+| Mock interview records | ❌ | |
+| Status names "Interviewed" and "Placed" | 🔶 | shown as "Interviewing" and "Joined" |
+| No placement guarantee wording | ✅ | |
+
+## 13–14. Dashboards, reports, extras
+| Item | Status | Notes |
+| --- | --- | --- |
+| Admin, trainer, student dashboards from real data | 🟡 | |
+| Announcements, timetable, leave, notifications, audit log, CSV exports | 🟡 | |
+| Low-attendance / overdue-fee / deadline alerts | 🟡 | run by the "Run daily alerts" button |
+| Trainer workload, student scorecard, 360 profile | 🟡 | |
+| Email reminders | ❌ | needs a real email provider (Parth's approval) |
+
+## 16. Authentication
+| Item | Status | Notes |
+| --- | --- | --- |
+| Sign in, sign out, role redirects, protected routes | ✅ | |
+| Password reset | 🟡 | worked earlier through Mailpit |
+
+## Stage plan from here
+- **Stage 2 (fix incomplete existing functionality):** live-test the 🟡 items in sections 4–5 (invite, documents, archive, status changes, transfer/withdraw, admit from enquiry) and fix what breaks.
+- **Stages 3–5:** add the ❌/🔶 items for courses (learning objectives, module resources) and sessions (meeting link).
+- **Stages 6–10:** live-test assignments, projects, assessments, fees, certificates, internships, placements; add team projects, project mentor, assessment types, internship final evaluation, mock interviews, placement status names.
+- **Stages 11–14:** dashboards and alerts check, security and permission pass, responsive pass, deployment prep (needs Parth's approval for any hosted service).
