@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { batchSchema, courseSchema, moduleSchema } from "@/lib/validation";
+import { batchSchema, courseSchema, moduleResourceSchema, moduleSchema } from "@/lib/validation";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
 
 type Prev = ActionResult | null;
@@ -33,6 +33,29 @@ export async function saveModule(_: Prev, formData: FormData): Promise<ActionRes
   if (error) return error.code === "23505" ? fail("Another module already uses that position.", { position: ["Already used"] }) : dbError(error);
   revalidatePath(`/admin/courses/${v.course_id}`);
   return ok(id ? "Module updated." : "Module added.");
+}
+
+export async function addModuleResource(_: Prev, formData: FormData): Promise<ActionResult> {
+  const user = await requireRole("admin");
+  const parsed = parseForm(moduleResourceSchema, formData);
+  if (parsed.error) return parsed.error;
+  const { course_id, ...v } = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.from("module_resources").insert({ ...v, created_by: user.id });
+  if (error) return dbError(error);
+  revalidatePath(`/admin/courses/${course_id}`);
+  return ok("Resource added.");
+}
+
+export async function deleteModuleResource(_: Prev, formData: FormData): Promise<ActionResult> {
+  await requireRole("admin");
+  const parsed = parseForm(z.object({ id: z.guid(), course_id: z.guid() }), formData);
+  if (parsed.error) return parsed.error;
+  const supabase = await createClient();
+  const { error } = await supabase.from("module_resources").delete().eq("id", parsed.data.id);
+  if (error) return dbError(error);
+  revalidatePath(`/admin/courses/${parsed.data.course_id}`);
+  return ok("Resource removed.");
 }
 
 export async function deleteModule(_: Prev, formData: FormData): Promise<ActionResult> {

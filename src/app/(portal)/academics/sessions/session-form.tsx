@@ -3,7 +3,7 @@ import { Input, Select } from "@/components/ui/input";
 import { saveSession } from "@/lib/actions/academics";
 import { todayInAcademy, isoToAcademyInput } from "@/lib/utils";
 
-type S = { id: string; batch_id: string; title: string; starts_at: string; ends_at: string; location: string | null };
+type S = { id: string; batch_id: string; title: string; starts_at: string; ends_at: string; location: string | null; meeting_url: string | null };
 
 export function SessionForm({ batches, s, defaultBatch }: { batches: { id: string; code: string }[]; s?: S; defaultBatch?: string }) {
   const start = s ? isoToAcademyInput(s.starts_at) : "";
@@ -24,7 +24,10 @@ export function SessionForm({ batches, s, defaultBatch }: { batches: { id: strin
         <FormField label="Starts" name="start_time" required><Input id="start_time" name="start_time" type="time" defaultValue={start ? start.slice(11, 16) : "10:00"} /></FormField>
         <FormField label="Ends" name="end_time" required><Input id="end_time" name="end_time" type="time" defaultValue={end ? end.slice(11, 16) : "12:00"} /></FormField>
       </div>
-      <FormField label="Location" name="location"><Input id="location" name="location" defaultValue={s?.location ?? ""} /></FormField>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField label="Classroom" name="location"><Input id="location" name="location" defaultValue={s?.location ?? ""} placeholder="e.g. Lab 2" /></FormField>
+        <FormField label="Online meeting link" name="meeting_url" hint="Zoom, Google Meet or Teams"><Input id="meeting_url" name="meeting_url" type="url" defaultValue={s?.meeting_url ?? ""} placeholder="https://" /></FormField>
+      </div>
       <p className="text-xs text-muted">Times are in academy time (IST).</p>
       <div className="flex justify-end"><SubmitButton>{s ? "Save changes" : "Schedule session"}</SubmitButton></div>
     </ActionForm>

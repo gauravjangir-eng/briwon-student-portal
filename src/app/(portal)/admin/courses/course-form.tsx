@@ -2,7 +2,7 @@ import { ActionForm, FormField, SubmitButton } from "@/components/ui/client";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { saveCourse } from "@/lib/actions/catalog";
 
-type C = { id: string; code: string; name: string; description: string | null; requirements: string | null; duration_weeks: number; fee_amount: number; status: string };
+type C = { id: string; code: string; name: string; description: string | null; requirements: string | null; learning_objectives: string[]; duration_weeks: number; fee_amount: number; status: string };
 
 export function CourseForm({ c }: { c?: C }) {
   return (
@@ -16,6 +16,9 @@ export function CourseForm({ c }: { c?: C }) {
         <FormField label="Status" name="status"><Select id="status" name="status" defaultValue={c?.status ?? "active"}><option value="active">Active</option><option value="archived">Archived</option></Select></FormField>
       </div>
       <FormField label="Description" name="description"><Textarea id="description" name="description" defaultValue={c?.description ?? ""} /></FormField>
+      <FormField label="Learning objectives" name="learning_objectives" hint="One per line. Shown to students on their course page.">
+        <Textarea id="learning_objectives" name="learning_objectives" defaultValue={c?.learning_objectives.join("\n") ?? ""} placeholder={"Build responsive web pages\nWork with a REST API"} />
+      </FormField>
       <FormField label="Requirements" name="requirements"><Textarea id="requirements" name="requirements" defaultValue={c?.requirements ?? ""} className="min-h-16" /></FormField>
       <div className="flex justify-end"><SubmitButton>{c ? "Save course" : "Create course"}</SubmitButton></div>
     </ActionForm>

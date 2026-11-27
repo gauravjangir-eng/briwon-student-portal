@@ -395,14 +395,14 @@ isOneToOne: false
                   ]
                 },"class_sessions": {
                   Row: {
-                    "batch_id": string,"created_at": string,"ends_at": string,"id": string,"location": string | null,"module_id": string | null,"notes": string | null,"starts_at": string,"status": string,"title": string,"trainer_id": string | null,"updated_at": string
+                    "batch_id": string,"created_at": string,"ends_at": string,"id": string,"location": string | null,"meeting_url": string | null,"module_id": string | null,"notes": string | null,"starts_at": string,"status": string,"title": string,"trainer_id": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "batch_id": string,"created_at"?: string,"ends_at": string,"id"?: string,"location"?: string | null,"module_id"?: string | null,"notes"?: string | null,"starts_at": string,"status"?: string,"title": string,"trainer_id"?: string | null,"updated_at"?: string
+                    "batch_id": string,"created_at"?: string,"ends_at": string,"id"?: string,"location"?: string | null,"meeting_url"?: string | null,"module_id"?: string | null,"notes"?: string | null,"starts_at": string,"status"?: string,"title": string,"trainer_id"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "batch_id"?: string,"created_at"?: string,"ends_at"?: string,"id"?: string,"location"?: string | null,"module_id"?: string | null,"notes"?: string | null,"starts_at"?: string,"status"?: string,"title"?: string,"trainer_id"?: string | null,"updated_at"?: string
+                    "batch_id"?: string,"created_at"?: string,"ends_at"?: string,"id"?: string,"location"?: string | null,"meeting_url"?: string | null,"module_id"?: string | null,"notes"?: string | null,"starts_at"?: string,"status"?: string,"title"?: string,"trainer_id"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -427,14 +427,14 @@ isOneToOne: false
                   ]
                 },"courses": {
                   Row: {
-                    "code": string,"created_at": string,"description": string | null,"duration_weeks": number,"fee_amount": number,"id": string,"name": string,"requirements": string | null,"status": string,"updated_at": string
+                    "code": string,"created_at": string,"description": string | null,"duration_weeks": number,"fee_amount": number,"id": string,"learning_objectives": (string)[],"name": string,"requirements": string | null,"status": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "code": string,"created_at"?: string,"description"?: string | null,"duration_weeks": number,"fee_amount"?: number,"id"?: string,"name": string,"requirements"?: string | null,"status"?: string,"updated_at"?: string
+                    "code": string,"created_at"?: string,"description"?: string | null,"duration_weeks": number,"fee_amount"?: number,"id"?: string,"learning_objectives"?: (string)[],"name": string,"requirements"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "code"?: string,"created_at"?: string,"description"?: string | null,"duration_weeks"?: number,"fee_amount"?: number,"id"?: string,"name"?: string,"requirements"?: string | null,"status"?: string,"updated_at"?: string
+                    "code"?: string,"created_at"?: string,"description"?: string | null,"duration_weeks"?: number,"fee_amount"?: number,"id"?: string,"learning_objectives"?: (string)[],"name"?: string,"requirements"?: string | null,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -688,6 +688,32 @@ isOneToOne: false
       columns: ["student_id"]
 isOneToOne: false
       referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"module_resources": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"kind": string,"module_id": string,"title": string,"url": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"kind"?: string,"module_id": string,"title": string,"url": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"kind"?: string,"module_id"?: string,"title"?: string,"url"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "module_resources_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "module_resources_module_id_fkey"
+      columns: ["module_id"]
+isOneToOne: false
+      referencedRelation: "modules"
       referencedColumns: ["id"]
     }
                   ]
@@ -1034,6 +1060,9 @@ isOneToOne: true
                            },
 "enroll_student":
 { Args: { "p_batch": string,"p_fee_amount": number,"p_fee_due"?: string,"p_student": string }; Returns: string
+                           },
+"fee_paid_total":
+{ Args: { "p_fee": string }; Returns: number
                            },
 "fee_status":
 { Args: { "p_due": string,"p_paid": number,"p_total": number,"p_waived": number }; Returns: string

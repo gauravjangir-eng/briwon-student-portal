@@ -58,6 +58,7 @@ export const NAV: Record<Role, NavSection[]> = {
   student: [
     { items: [{ href: "/student", label: "Dashboard", icon: LayoutDashboard }] },
     { title: "Learning", items: [
+      { href: "/student/course", label: "My course", icon: BookOpen },
       { href: "/student/timetable", label: "Timetable & check-in", icon: CalendarDays },
       { href: "/student/attendance", label: "Attendance", icon: CalendarCheck },
       { href: "/student/assignments", label: "Assignments", icon: ClipboardList },

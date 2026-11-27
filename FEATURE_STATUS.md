@@ -31,9 +31,9 @@ Legend: ✅ done and tested · 🟡 built, not yet tested live · 🔶 partly bu
 | Item | Status | Notes |
 | --- | --- | --- |
 | Course name, description, duration, status, modules | ✅ | |
-| Course learning objectives | ❌ | only a "requirements" field exists |
+| Course learning objectives | ✅ | added in Stage 3, shown to students on "My course" |
 | Module title, description, order | ✅ | |
-| Module learning resources | ❌ | |
+| Module learning resources | ✅ | added in Stage 3 (links: video, reading, slides, repository, tool) |
 | Batch code, course, dates, schedule, trainer, capacity, status | ✅ | |
 | Enroll, duplicate / full / inactive batch blocked | ✅ | |
 | Transfer and withdraw, enrollment history | ✅ | withdrawal now asks for a reason |
@@ -43,7 +43,7 @@ Legend: ✅ done and tested · 🟡 built, not yet tested live · 🔶 partly bu
 | Item | Status | Notes |
 | --- | --- | --- |
 | Session fields, classroom location | ✅ | |
-| Online meeting link | 🔶 | only a free-text location field |
+| Online meeting link | ✅ | added in Stage 3, "Join online" on the student timetable and dashboard |
 | Present / Late / Absent / Excused, 0–14 / 15–30 / >30 rule, configurable | ✅ | |
 | GPS only at check-in, radius, accuracy, duplicates, enrollment check | ✅ | real-phone GPS prompt not tested |
 | Corrections, leave, audit history | ✅ | |

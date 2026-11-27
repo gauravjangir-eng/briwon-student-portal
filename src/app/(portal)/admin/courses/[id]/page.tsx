@@ -1,15 +1,16 @@
 import { notFound } from "next/navigation";
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Link2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { DescriptionList, EmptyState, PageHeader } from "@/components/ui/misc";
-import { StatusBadge } from "@/components/ui/badge";
+import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ActionForm, ConfirmAction, Dialog, FormField, SubmitButton } from "@/components/ui/client";
-import { Input, Textarea } from "@/components/ui/input";
-import { deleteModule, moveModule, saveModule } from "@/lib/actions/catalog";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { Input, Select, Textarea } from "@/components/ui/input";
+import { addModuleResource, deleteModule, deleteModuleResource, moveModule, saveModule } from "@/lib/actions/catalog";
+import { RESOURCE_KINDS } from "@/lib/validation";
+import { formatCurrency, formatDate, humanize } from "@/lib/utils";
 import { CourseForm } from "../course-form";
 import Link from "next/link";
 
@@ -21,7 +22,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
   const supabase = await createClient();
   const [{ data: c }, { data: modules }, { data: batches }] = await Promise.all([
     supabase.from("courses").select("*").eq("id", id).maybeSingle(),
-    supabase.from("modules").select("*").eq("course_id", id).order("position"),
+    supabase.from("modules").select("*, module_resources(id, title, url, kind)").eq("course_id", id).order("position").order("created_at", { referencedTable: "module_resources" }),
     supabase.from("batches").select("id, code, name, start_date, status").eq("course_id", id).order("start_date", { ascending: false }),
   ]);
   if (!c) notFound();
@@ -48,9 +49,32 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
           {!modules?.length ? <EmptyState title="No modules yet" description="Add modules to structure the course." /> : (
             <ol className="divide-y divide-line">
               {modules.map((m, i) => (
-                <li key={m.id} className="flex items-center gap-4 px-5 py-3">
+                <li key={m.id} className="flex items-start gap-4 px-5 py-3">
                   <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-50 text-sm font-bold text-brand-700">{m.position}</span>
-                  <div className="min-w-0 flex-1"><p className="font-medium">{m.title}</p>{m.description && <p className="truncate text-xs text-muted">{m.description}</p>}</div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium">{m.title}</p>{m.description && <p className="truncate text-xs text-muted">{m.description}</p>}
+                    {m.module_resources.length > 0 && (
+                      <ul className="mt-2 space-y-1">
+                        {m.module_resources.map((r) => (
+                          <li key={r.id} className="flex items-center gap-2 text-sm">
+                            <Badge tone="gray">{humanize(r.kind)}</Badge>
+                            <a href={r.url} target="_blank" rel="noopener noreferrer" className="min-w-0 truncate text-brand-700 hover:underline">{r.title}</a>
+                            <ConfirmAction action={deleteModuleResource} fields={{ id: r.id, course_id: c.id }} label={<X className="size-3.5" />} variant="ghost" size="icon"
+                              title={`Remove "${r.title}"?`} description="Students will no longer see this resource." confirmVariant="danger" confirmLabel="Remove" />
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <Dialog title="Add learning resource" description={m.title} trigger={<Button size="sm" variant="ghost" className="mt-1 -ml-2"><Link2 /> Add resource</Button>}>
+                      <ActionForm action={addModuleResource} resetOnSuccess>
+                        <input type="hidden" name="module_id" value={m.id} /><input type="hidden" name="course_id" value={c.id} />
+                        <FormField label="Title" name="title" required><Input id="title" name="title" placeholder="e.g. Intro to Flexbox (video)" /></FormField>
+                        <FormField label="Link" name="url" required hint="Video, reading, slides, repository or tool"><Input id="url" name="url" type="url" placeholder="https://" /></FormField>
+                        <FormField label="Type" name="kind"><Select id="kind" name="kind" defaultValue="link">{RESOURCE_KINDS.map((k) => <option key={k} value={k}>{humanize(k)}</option>)}</Select></FormField>
+                        <div className="flex justify-end"><SubmitButton>Add resource</SubmitButton></div>
+                      </ActionForm>
+                    </Dialog>
+                  </div>
                   <div className="flex items-center gap-1">
                     <ActionForm action={moveModule} successToast={false}><input type="hidden" name="id" value={m.id} /><input type="hidden" name="course_id" value={c.id} /><input type="hidden" name="dir" value="up" /><SubmitButton size="icon" variant="ghost" disabled={i === 0} aria-label="Move up" pendingText=""><ArrowUp /></SubmitButton></ActionForm>
                     <ActionForm action={moveModule} successToast={false}><input type="hidden" name="id" value={m.id} /><input type="hidden" name="course_id" value={c.id} /><input type="hidden" name="dir" value="down" /><SubmitButton size="icon" variant="ghost" disabled={i === modules.length - 1} aria-label="Move down" pendingText=""><ArrowDown /></SubmitButton></ActionForm>
@@ -72,6 +96,14 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
         </Card>
         <div className="space-y-6">
           <Card><CardHeader title="About" /><CardBody><DescriptionList cols={1} items={[["Description", c.description], ["Requirements", c.requirements], ["Status", <StatusBadge key="s" status={c.status} />]]} /></CardBody></Card>
+          <Card>
+            <CardHeader title="Learning objectives" description="What students will be able to do" />
+            <CardBody>
+              {c.learning_objectives.length ? (
+                <ul className="list-disc space-y-1 pl-5 text-sm">{c.learning_objectives.map((o, i) => <li key={i}>{o}</li>)}</ul>
+              ) : <p className="text-sm text-muted">None yet. Add them with Edit course.</p>}
+            </CardBody>
+          </Card>
           <Card>
             <CardHeader title="Batches" />
             <CardBody className="space-y-2">

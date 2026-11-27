@@ -63,6 +63,9 @@ export const courseSchema = z.object({
   name: z.string("Enter the course name").min(2, "Enter the course name").max(150, "Keep the name under 150 characters"),
   description: z.string().max(2000, "Keep the description under 2000 characters").optional(),
   requirements: z.string().max(1000, "Keep the requirements under 1000 characters").optional(),
+  // Textarea, one objective per line
+  learning_objectives: z.string().optional().transform((v) => (v ?? "").split(/\r?\n/).map((l) => l.replace(/^\s*[-*•]\s*/, "").trim()).filter(Boolean))
+    .pipe(z.array(z.string().max(300, "Keep each objective under 300 characters")).max(30, "Use at most 30 objectives")),
   duration_weeks: z.coerce.number({ message: "Enter the duration in weeks" }).int("Use whole weeks").min(1, "At least 1 week").max(260, "At most 260 weeks"),
   fee_amount: money,
   status: z.enum(["active", "archived"]).default("active"),
@@ -74,6 +77,16 @@ export const moduleSchema = z.object({
   title: z.string("Enter a module title").min(2, "Enter a module title").max(150, "Keep the title under 150 characters"),
   description: z.string().max(1000, "Keep the description under 1000 characters").optional(),
   position: z.coerce.number({ message: "Enter a position" }).int("Use a whole number").min(1, "Position starts at 1").max(200, "Position is too large"),
+});
+
+export const RESOURCE_KINDS = ["video", "reading", "slides", "repository", "tool", "link"] as const;
+
+export const moduleResourceSchema = z.object({
+  module_id: uuid,
+  course_id: uuid,
+  title: z.string("Enter a title").min(2, "Enter a title").max(150, "Keep the title under 150 characters"),
+  url,
+  kind: z.enum(RESOURCE_KINDS).default("link"),
 });
 
 export const batchSchema = z.object({
@@ -102,6 +115,7 @@ export const sessionSchema = z.object({
   start_time: z.string().regex(/^\d{2}:\d{2}$/),
   end_time: z.string().regex(/^\d{2}:\d{2}$/),
   location: z.string().max(120).optional(),
+  meeting_url: url.optional(),
 }).refine((v) => v.end_time > v.start_time, { message: "End time must be after start time", path: ["end_time"] });
 
 export const assignmentSchema = z.object({

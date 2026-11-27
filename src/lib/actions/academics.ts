@@ -27,7 +27,7 @@ export async function saveSession(_: Prev, formData: FormData): Promise<ActionRe
     trainerId = bt?.trainer_id ?? null;
   }
   const payload = {
-    batch_id: v.batch_id, module_id: v.module_id ?? null, title: v.title, location: v.location ?? null,
+    batch_id: v.batch_id, module_id: v.module_id ?? null, title: v.title, location: v.location ?? null, meeting_url: v.meeting_url ?? null,
     starts_at: academyLocalToIso(v.date, v.start_time), ends_at: academyLocalToIso(v.date, v.end_time),
     ...(v.id ? {} : { trainer_id: trainerId }),
   };

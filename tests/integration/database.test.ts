@@ -356,6 +356,27 @@ describe.skipIf(!run)("database security & business rules", () => {
     expect((await admin.from("lead_activities").select("id").eq("lead_id", lead!.id)).data).toHaveLength(1);
   });
 
+  // ---------- Course content ----------
+  it("only admins add module resources, everyone signed in can read them, links must be http(s)", async () => {
+    const { data: mod } = await admin.from("modules").select("id").limit(1).single();
+    for (const c of [trainer, student]) {
+      const ins = await c.from("module_resources").insert({ module_id: mod!.id, title: "Sneaky", url: "https://example.com" });
+      expect(ins.error).not.toBeNull();
+    }
+    const bad = await admin.from("module_resources").insert({ module_id: mod!.id, title: "Bad link", url: "javascript:alert(1)" });
+    expect(bad.error).not.toBeNull();
+    const { data: r, error } = await admin.from("module_resources").insert({ module_id: mod!.id, title: "Intro video", url: "https://example.com/v", kind: "video" }).select("id").single();
+    expect(error).toBeNull();
+    try {
+      expect((await student.from("module_resources").select("id").eq("id", r!.id)).data).toHaveLength(1);
+      expect((await anon.from("module_resources").select("id").eq("id", r!.id)).data ?? []).toHaveLength(0);
+    } finally {
+      await admin.from("module_resources").delete().eq("id", r!.id);
+    }
+    const badMeeting = await admin.from("class_sessions").update({ meeting_url: "not a link" }).eq("batch_id", FSWD).select("id");
+    expect(badMeeting.error).not.toBeNull();
+  });
+
   // ---------- Invitations ----------
   it("inviting an admitted student links the new account to their record", async () => {
     const email = `invite.${Date.now()}@example.com`;

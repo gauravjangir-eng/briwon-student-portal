@@ -27,7 +27,7 @@ export default async function StudentDashboard() {
   const now = new Date().toISOString();
   const [elig, { data: next }, { data: assignments }, { data: subs }, { data: feedback }, { data: fee }, { data: internship }, { data: placements }, { data: ann }] = await Promise.all([
     eligibilityFor(supabase, en.id),
-    supabase.from("class_sessions").select("id, title, starts_at, ends_at, location, status").eq("batch_id", en.batch_id).gte("ends_at", now).neq("status", "cancelled").order("starts_at").limit(3),
+    supabase.from("class_sessions").select("id, title, starts_at, ends_at, location, meeting_url, status").eq("batch_id", en.batch_id).gte("ends_at", now).neq("status", "cancelled").order("starts_at").limit(3),
     supabase.from("assignments").select("id, title, deadline, is_required").eq("batch_id", en.batch_id).eq("status", "published").order("deadline"),
     supabase.from("submissions").select("assignment_id, status, marks").eq("student_id", user.studentId),
     supabase.from("submissions").select("id, marks, feedback, reviewed_at, status, assignments(id, title, max_marks)").eq("student_id", user.studentId).not("reviewed_at", "is", null).order("reviewed_at", { ascending: false }).limit(3),
@@ -77,7 +77,10 @@ export default async function StudentDashboard() {
             {next?.map((s) => (
               <div key={s.id} className="flex items-center justify-between gap-3 rounded-xl border border-line p-3">
                 <div><p className="font-medium">{s.title}</p><p className="text-xs text-muted">{formatDateTime(s.starts_at)} – {formatTime(s.ends_at)}{s.location && ` · ${s.location}`}</p></div>
-                {new Date(s.starts_at).getTime() - Date.now() < 15 * 60000 && <Button asChild size="sm" variant="accent"><Link href="/student/timetable">Check in</Link></Button>}
+                <div className="flex gap-2">
+                  {s.meeting_url && <Button asChild size="sm" variant="outline"><a href={s.meeting_url} target="_blank" rel="noopener noreferrer">Join online</a></Button>}
+                  {new Date(s.starts_at).getTime() - Date.now() < 15 * 60000 && <Button asChild size="sm" variant="accent"><Link href="/student/timetable">Check in</Link></Button>}
+                </div>
               </div>
             ))}
           </CardBody>
