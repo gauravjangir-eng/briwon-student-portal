@@ -46,6 +46,7 @@ export const studentSelfSchema = z.object({
   emergency_contact_phone: optPhone,
   skills: z.string().max(500).optional(),
   portfolio_url: url.optional(),
+  resume_url: url.optional(),
 });
 
 export const trainerSchema = z.object({
@@ -193,7 +194,20 @@ export const internshipSchema = z.object({
   status: z.enum(["planned", "ongoing", "completed", "terminated"]).default("planned"),
 });
 
-export const PLACEMENT_STATUSES = ["preparing", "applied", "interview_scheduled", "interviewing", "selected", "offer_received", "rejected", "joined", "not_placed"] as const;
+export const PLACEMENT_STATUSES = ["preparing", "applied", "interview_scheduled", "interviewed", "selected", "offer_received", "rejected", "placed", "not_placed"] as const;
+export const OFFER_STATUSES = ["none", "offered", "accepted", "declined", "withdrawn"] as const;
+export const MOCK_INTERVIEW_KINDS = ["technical", "hr", "behavioural", "aptitude", "portfolio", "other"] as const;
+
+export const mockInterviewSchema = z.object({
+  id: uuid.optional(),
+  student_id: z.guid("Select a student"),
+  held_on: date,
+  kind: z.enum(MOCK_INTERVIEW_KINDS),
+  score: z.coerce.number().int("Whole number").min(0, "0 to 10").max(10, "0 to 10").optional(),
+  feedback: z.string("Write feedback").trim().min(10, "Write at least a sentence of feedback").max(3000),
+  strengths: z.string().max(2000).optional(),
+  improvements: z.string().max(2000).optional(),
+});
 
 export const placementSchema = z.object({
   id: uuid.optional(),
@@ -201,6 +215,7 @@ export const placementSchema = z.object({
   company: z.string().min(2).max(150),
   job_role: z.string().min(2).max(150),
   status: z.enum(PLACEMENT_STATUSES),
+  offer_status: z.enum(OFFER_STATUSES).default("none"),
   applied_on: date.optional(),
   offer_details: z.string().max(2000).optional(),
   outcome: z.string().max(500).optional(),

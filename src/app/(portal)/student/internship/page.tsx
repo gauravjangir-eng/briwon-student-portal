@@ -30,7 +30,8 @@ export default async function MyInternship() {
                   <CardHeader title={i.title} description={i.organization ?? undefined} action={<StatusBadge status={i.status} />} />
                   <CardBody className="space-y-4">
                     <Progress value={i.progress_pct} />
-                    <DescriptionList cols={1} items={[["Mentor", i.trainers?.full_name], ["Dates", `${formatDate(i.start_date)} – ${formatDate(i.end_date)}`], ["Progress", `${i.progress_pct}%`], ["Completion", humanize(i.completion_status)], ["Mentor feedback", i.feedback]]} />
+                    <DescriptionList cols={1} items={[["Mentor", i.trainers?.full_name], ["Dates", `${formatDate(i.start_date)} – ${formatDate(i.end_date)}`], ["Progress", `${i.progress_pct}%`], ["Completion", humanize(i.completion_status)], ["Mentor feedback", i.feedback],
+                      ["Final evaluation", i.final_score != null ? <span key="e"><span className="font-semibold">{i.final_score}/100</span><span className="block whitespace-pre-wrap">{i.final_evaluation}</span></span> : "Given at the end of the internship"]]} />
                   </CardBody>
                 </Card>
                 <Card>

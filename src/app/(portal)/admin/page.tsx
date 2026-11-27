@@ -116,7 +116,7 @@ export default async function AdminDashboard() {
         <Card>
           <CardHeader title="Placement overview" action={<Link href="/admin/placements" className="text-sm font-medium text-brand-600 hover:underline">View all</Link>} />
           <CardBody>
-            <SimpleBarChart data={["preparing", "applied", "interview_scheduled", "interviewing", "offer_received", "joined", "rejected"].map((s) => ({ label: ({ interview_scheduled: "Scheduled", offer_received: "Offer" } as Record<string, string>)[s] ?? humanize(s), value: placementCounts[s] ?? 0 }))} />
+            <SimpleBarChart data={["preparing", "applied", "interview_scheduled", "interviewed", "offer_received", "placed", "rejected"].map((s) => ({ label: ({ interview_scheduled: "Scheduled", offer_received: "Offer" } as Record<string, string>)[s] ?? humanize(s), value: placementCounts[s] ?? 0 }))} />
           </CardBody>
         </Card>
         <Card>

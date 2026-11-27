@@ -83,12 +83,12 @@ Legend: ✅ done and tested · 🟡 built, not yet tested live · 🔶 partly bu
 ## 11–12. Internships and placements
 | Item | Status | Notes |
 | --- | --- | --- |
-| Internship dates, mentor, status, tasks, weekly reports, feedback, approval | 🟡 | |
-| Internship final evaluation (score) | 🔶 | only free-text feedback and an approve flag |
-| Placements: company, role, rounds, application and offer status, notes | 🟡 | |
-| Resume and portfolio links | 🟡 | on the student profile |
-| Mock interview records | ❌ | |
-| Status names "Interviewed" and "Placed" | 🔶 | shown as "Interviewing" and "Joined" |
+| Internship dates, mentor, status, tasks, weekly reports, feedback, approval | ✅ | Stage 7: progress history, notifications |
+| Internship final evaluation (score) | ✅ | Stage 7: required before completion approval |
+| Placements: company, role, rounds, application and offer status, notes | ✅ | Stage 7: separate offer status; staff notes admin-only |
+| Resume and portfolio links | ✅ | Stage 7: resume file or link, portfolio link |
+| Mock interview records | ✅ | Stage 7: trainers for own students, admins for all; students see their own |
+| Status names "Interviewed" and "Placed" | ✅ | Stage 7 |
 | No placement guarantee wording | ✅ | |
 
 ## 13–14. Dashboards, reports, extras

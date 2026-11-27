@@ -93,9 +93,10 @@ export async function updateMyProfile(_: Prev, formData: FormData): Promise<Acti
   if (parsed.error) return parsed.error;
   const v = parsed.data;
   const supabase = await createClient();
-  const update: { phone: string; address: string | null; emergency_contact_name: string | null; emergency_contact_phone: string | null; skills: string[]; portfolio_url: string | null; resume_path?: string } = {
+  const update: { phone: string; address: string | null; emergency_contact_name: string | null; emergency_contact_phone: string | null; skills: string[]; portfolio_url: string | null; resume_url: string | null; resume_path?: string } = {
     phone: v.phone, address: v.address ?? null, emergency_contact_name: v.emergency_contact_name ?? null, emergency_contact_phone: v.emergency_contact_phone ?? null,
     skills: (v.skills ?? "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 30), portfolio_url: v.portfolio_url ?? null,
+    resume_url: v.resume_url ?? null,
   };
   const resume = getFile(formData, "resume");
   if (resume) {

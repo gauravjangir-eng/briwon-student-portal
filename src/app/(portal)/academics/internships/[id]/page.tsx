@@ -20,8 +20,9 @@ export default async function InternshipDetail({ params }: { params: Promise<{ i
   const supabase = await createClient();
   const { data: i } = await supabase.from("internships").select("*, students(full_name, student_code), trainers(full_name)").eq("id", id).maybeSingle();
   if (!i) notFound();
-  const [{ data: tasks }, { data: reports }] = await Promise.all([
+  const [{ data: tasks }, { data: updates }, { data: reports }] = await Promise.all([
     supabase.from("internship_tasks").select("*").eq("internship_id", id).order("due_date"),
+    supabase.from("internship_updates").select("*").eq("internship_id", id).order("changed_at", { ascending: false }).limit(20),
     supabase.from("internship_reports").select("*").eq("internship_id", id).order("week_number", { ascending: false }),
   ]);
   return (
@@ -29,7 +30,7 @@ export default async function InternshipDetail({ params }: { params: Promise<{ i
       <PageHeader back={{ href: "/academics/internships", label: "Internships" }} title={`${i.students?.full_name} · ${i.title}`}
         description={<span className="flex items-center gap-2">{i.organization} · mentor {i.trainers?.full_name ?? "unassigned"} <StatusBadge status={i.status} /></span>}
         actions={
-          <Dialog title="Update progress & approval" trigger={<Button>Update progress</Button>}>
+          <Dialog wide title="Update progress, evaluation & approval" trigger={<Button>Update progress</Button>}>
             <ActionForm action={updateInternshipProgress}>
               <input type="hidden" name="id" value={i.id} />
               <div className="grid gap-4 sm:grid-cols-2">
@@ -38,6 +39,10 @@ export default async function InternshipDetail({ params }: { params: Promise<{ i
                 <FormField label="Completion approval" name="completion_status" className="sm:col-span-2"><Select id="completion_status" name="completion_status" defaultValue={i.completion_status}><option value="in_progress">In progress</option><option value="approved">Approved as complete</option><option value="not_approved">Not approved</option></Select></FormField>
               </div>
               <FormField label="Mentor feedback" name="feedback"><Textarea id="feedback" name="feedback" defaultValue={i.feedback ?? ""} /></FormField>
+              <div className="grid gap-4 sm:grid-cols-[8rem_1fr]">
+                <FormField label="Final score (0–100)" name="final_score"><Input id="final_score" name="final_score" type="number" min={0} max={100} step="0.5" defaultValue={i.final_score ?? ""} /></FormField>
+                <FormField label="Final evaluation" name="final_evaluation" hint="Required before completion can be approved"><Textarea id="final_evaluation" name="final_evaluation" defaultValue={i.final_evaluation ?? ""} className="min-h-16" /></FormField>
+              </div>
               <div className="flex justify-end"><SubmitButton>Save</SubmitButton></div>
             </ActionForm>
           </Dialog>
@@ -48,7 +53,17 @@ export default async function InternshipDetail({ params }: { params: Promise<{ i
             <CardHeader title="Overview" />
             <CardBody className="space-y-4">
               <Progress value={i.progress_pct} />
-              <DescriptionList cols={1} items={[["Dates", `${formatDate(i.start_date)} – ${formatDate(i.end_date)}`], ["Progress", `${i.progress_pct}%`], ["Completion", humanize(i.completion_status)], ["Feedback", i.feedback]]} />
+              <DescriptionList cols={1} items={[["Dates", `${formatDate(i.start_date)} – ${formatDate(i.end_date)}`], ["Progress", `${i.progress_pct}%`], ["Completion", humanize(i.completion_status)], ["Feedback", i.feedback],
+                ["Final evaluation", i.final_score != null ? <span key="e"><span className="font-semibold">{i.final_score}/100</span><span className="block whitespace-pre-wrap text-sm">{i.final_evaluation}</span><span className="block text-xs text-muted">{formatDateTime(i.evaluated_at)}</span></span> : "Not evaluated yet"]]} />
+            </CardBody>
+          </Card>
+          <Card>
+            <CardHeader title="Progress history" />
+            <CardBody className="space-y-1.5 text-xs">
+              {!updates?.length && <p className="text-muted">No updates yet.</p>}
+              {updates?.map((u) => (
+                <p key={u.id}><span className="text-muted">{formatDateTime(u.changed_at)}</span> · {u.progress_pct}% · {humanize(u.status)} · {humanize(u.completion_status)}{u.final_score != null && ` · score ${u.final_score}`}</p>
+              ))}
             </CardBody>
           </Card>
           <Card>

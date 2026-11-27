@@ -3,9 +3,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { internshipSchema, placementSchema } from "@/lib/validation";
+import { internshipSchema, mockInterviewSchema, placementSchema } from "@/lib/validation";
 import { academyInputToIso } from "@/lib/utils";
-import { dbError, ok, parseForm, type ActionResult } from "./result";
+import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
 
 type Prev = ActionResult | null;
 
@@ -71,4 +71,22 @@ export async function saveInterview(_: Prev, formData: FormData): Promise<Action
   if (error) return dbError(error);
   revalidatePath("/admin/placements");
   return ok("Interview round saved.");
+}
+
+// ---------- Mock interviews (trainers for their own students, or admins) ----------
+export async function saveMockInterview(_: Prev, formData: FormData): Promise<ActionResult> {
+  const user = await requireRole("admin", "trainer");
+  const parsed = parseForm(mockInterviewSchema, formData);
+  if (parsed.error) return parsed.error;
+  const { id, ...v } = parsed.data;
+  const supabase = await createClient();
+  const payload = { ...v, score: v.score ?? null, strengths: v.strengths ?? null, improvements: v.improvements ?? null };
+  const { data, error } = id
+    ? await supabase.from("mock_interviews").update(payload).eq("id", id).select("id")
+    : await supabase.from("mock_interviews").insert({ ...payload, conducted_by: user.id }).select("id");
+  if (error) return dbError(error);
+  if (!data?.length) return fail("You can only record mock interviews for your own students.");
+  revalidatePath("/admin/placements");
+  revalidatePath("/trainer/placements");
+  return ok(id ? "Mock interview updated." : "Mock interview recorded. The student can see the feedback.");
 }

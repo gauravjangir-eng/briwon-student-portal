@@ -9,13 +9,14 @@ import { Button } from "@/components/ui/button";
 import { ActionForm, Dialog, FormField, SubmitButton } from "@/components/ui/client";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { saveInterview, savePlacement } from "@/lib/actions/outcomes";
-import { PLACEMENT_STATUSES } from "@/lib/validation";
+import { OFFER_STATUSES, PLACEMENT_STATUSES } from "@/lib/validation";
+import { MockInterviews } from "@/components/mock-interviews";
 import { formatDate, formatDateTime, humanize } from "@/lib/utils";
 import { fileUrl } from "@/lib/storage";
 
 export const metadata = { title: "Placements" };
 
-type P = { id: string; student_id: string; company: string; job_role: string; status: string; applied_on: string | null; offer_details: string | null; outcome: string | null; notes: string | null };
+type P = { id: string; student_id: string; company: string; job_role: string; status: string; offer_status: string; applied_on: string | null; offer_details: string | null; outcome: string | null; notes: string | null };
 
 function PlacementForm({ p, students }: { p?: P; students: { id: string; full_name: string; student_code: string | null }[] }) {
   return (
@@ -29,11 +30,12 @@ function PlacementForm({ p, students }: { p?: P; students: { id: string; full_na
         <FormField label="Status" name="status"><Select id="status" name="status" defaultValue={p?.status ?? "preparing"}>{PLACEMENT_STATUSES.map((s) => <option key={s} value={s}>{humanize(s)}</option>)}</Select></FormField>
         <FormField label="Company" name="company" required><Input id="company" name="company" defaultValue={p?.company} /></FormField>
         <FormField label="Job role" name="job_role" required><Input id="job_role" name="job_role" defaultValue={p?.job_role} /></FormField>
+        <FormField label="Offer status" name="offer_status"><Select id="offer_status" name="offer_status" defaultValue={p?.offer_status ?? "none"}>{OFFER_STATUSES.map((s) => <option key={s} value={s}>{s === "none" ? "No offer yet" : humanize(s)}</option>)}</Select></FormField>
         <FormField label="Applied on" name="applied_on"><Input id="applied_on" name="applied_on" type="date" defaultValue={p?.applied_on ?? ""} /></FormField>
         <FormField label="Outcome" name="outcome"><Input id="outcome" name="outcome" defaultValue={p?.outcome ?? ""} /></FormField>
       </div>
       <FormField label="Offer details (confidential)" name="offer_details" hint="Visible to admins and the student only"><Textarea id="offer_details" name="offer_details" defaultValue={p?.offer_details ?? ""} className="min-h-16" /></FormField>
-      <FormField label="Staff notes" name="notes" hint="Visible to admins and the student"><Textarea id="notes" name="notes" defaultValue={p?.notes ?? ""} className="min-h-16" /></FormField>
+      <FormField label="Staff notes" name="notes" hint="Visible to admins only"><Textarea id="notes" name="notes" defaultValue={p?.notes ?? ""} className="min-h-16" /></FormField>
       <div className="flex justify-end"><SubmitButton>{p ? "Save" : "Create record"}</SubmitButton></div>
     </ActionForm>
   );
@@ -43,10 +45,14 @@ export default async function PlacementsPage({ searchParams }: { searchParams: P
   await requireRole("admin");
   const sp = await searchParams;
   const supabase = await createClient();
-  let q = supabase.from("placements").select("*, students(full_name, student_code, skills, portfolio_url, resume_path), placement_interviews(*)").order("updated_at", { ascending: false });
+  let q = supabase.from("placements").select("*, students(full_name, student_code, skills, portfolio_url, resume_path, resume_url), placement_interviews(*)").order("updated_at", { ascending: false });
   if (sp.status) q = q.eq("status", sp.status);
   if (sp.q) q = q.or(`company.ilike.%${sp.q.replace(/[%,()]/g, "")}%,job_role.ilike.%${sp.q.replace(/[%,()]/g, "")}%`);
-  const [{ data }, { data: students }] = await Promise.all([q, supabase.from("students").select("id, full_name, student_code").is("archived_at", null).order("full_name")]);
+  const [{ data }, { data: students }, { data: mocks }] = await Promise.all([
+    q,
+    supabase.from("students").select("id, full_name, student_code").is("archived_at", null).order("full_name"),
+    supabase.from("mock_interviews").select("*, students(full_name)").order("held_on", { ascending: false }).limit(30),
+  ]);
   return (
     <>
       <PageHeader title="Placement tracking" description="Applications, interview rounds and outcomes."
@@ -62,7 +68,7 @@ export default async function PlacementsPage({ searchParams }: { searchParams: P
                   <p className="font-semibold">{p.students?.full_name} <span className="font-mono text-xs font-normal text-muted">{p.students?.student_code}</span></p>
                   <p className="text-sm">{p.job_role} · <span className="text-muted">{p.company}</span></p>
                   <p className="mt-1 text-xs text-muted">Applied {formatDate(p.applied_on)} · updated {formatDate(p.updated_at)}</p>
-                  <p className="mt-1 text-xs text-muted">{p.students?.skills?.join(", ")}{p.students?.portfolio_url && <> · <a className="text-brand-600 hover:underline" href={p.students.portfolio_url} target="_blank" rel="noreferrer noopener">Portfolio</a></>}{p.students?.resume_path && <> · <a className="text-brand-600 hover:underline" href={fileUrl("student-files", p.students.resume_path)!}>Resume</a></>}</p>
+                  <p className="mt-1 text-xs text-muted">{p.students?.skills?.join(", ")}{p.students?.portfolio_url && <> · <a className="text-brand-600 hover:underline" href={p.students.portfolio_url} target="_blank" rel="noreferrer noopener">Portfolio</a></>}{p.students?.resume_path && <> · <a className="text-brand-600 hover:underline" href={fileUrl("student-files", p.students.resume_path)!}>Resume</a></>}{p.students?.resume_url && <> · <a className="text-brand-600 hover:underline" href={p.students.resume_url} target="_blank" rel="noreferrer noopener">Resume link</a></>}</p>
                 </div>
                 <div className="text-sm">
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted">Interview rounds</p>
@@ -72,7 +78,7 @@ export default async function PlacementsPage({ searchParams }: { searchParams: P
                   ))}
                 </div>
                 <div className="flex items-start gap-2 lg:justify-end">
-                  <StatusBadge status={p.status} />
+                  <StatusBadge status={p.status} />{p.offer_status !== "none" && <StatusBadge status={p.offer_status} />}
                   <Dialog title="Add interview round" trigger={<Button size="sm" variant="outline"><Plus /> Round</Button>}>
                     <ActionForm action={saveInterview} resetOnSuccess>
                       <input type="hidden" name="placement_id" value={p.id} />
@@ -93,7 +99,8 @@ export default async function PlacementsPage({ searchParams }: { searchParams: P
           </ul>
         )}
       </Card>
-      <CardBody className="px-0 text-xs text-muted">Offer details and staff notes are hidden from trainers.</CardBody>
+      <CardBody className="px-0 text-xs text-muted">Offer details and staff notes are hidden from trainers. Staff notes are hidden from students.</CardBody>
+      <div className="mt-6"><MockInterviews items={mocks ?? []} students={students ?? []} /></div>
     </>
   );
 }

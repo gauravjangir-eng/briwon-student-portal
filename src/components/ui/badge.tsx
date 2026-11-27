@@ -11,9 +11,9 @@ const tones = {
 export type Tone = keyof typeof tones;
 
 const STATUS_TONES: Record<string, Tone> = {
-  active: "green", present: "green", approved: "green", paid: "green", completed: "green", joined: "green", selected: "green",
+  active: "green", present: "green", approved: "green", paid: "green", completed: "green", placed: "green", selected: "green", accepted: "green", offered: "violet", declined: "red",
   offer_received: "green", passed: "green", done: "green", ongoing: "blue", published: "blue", submitted: "blue", scheduled: "blue",
-  under_review: "violet", interviewing: "violet", interview_scheduled: "violet", in_progress: "blue", applied: "blue",
+  under_review: "violet", interviewed: "violet", interview_scheduled: "violet", in_progress: "blue", applied: "blue",
   late: "amber", pending: "amber", partially_paid: "amber", revision_required: "amber", planned: "gray", preparing: "gray",
   pending_approval: "amber", waived: "violet", excused: "violet", inactive: "gray", graduated: "blue", draft: "gray", todo: "gray",
   absent: "red", overdue: "red", rejected: "red", withdrawn: "red", suspended: "red", cancelled: "red", revoked: "red",

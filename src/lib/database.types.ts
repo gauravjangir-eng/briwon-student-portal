@@ -655,21 +655,47 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"internships": {
+                },"internship_updates": {
                   Row: {
-                    "approved_at": string | null,"approved_by": string | null,"completion_status": string,"created_at": string,"end_date": string | null,"feedback": string | null,"id": string,"mentor_id": string | null,"organization": string | null,"progress_pct": number,"start_date": string,"status": string,"student_id": string,"title": string,"updated_at": string
+                    "changed_at": string,"changed_by": string | null,"completion_status": string | null,"feedback": string | null,"final_score": number | null,"id": number,"internship_id": string,"progress_pct": number | null,"status": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "approved_at"?: string | null,"approved_by"?: string | null,"completion_status"?: string,"created_at"?: string,"end_date"?: string | null,"feedback"?: string | null,"id"?: string,"mentor_id"?: string | null,"organization"?: string | null,"progress_pct"?: number,"start_date": string,"status"?: string,"student_id": string,"title": string,"updated_at"?: string
+                    "changed_at"?: string,"changed_by"?: string | null,"completion_status"?: string | null,"feedback"?: string | null,"final_score"?: number | null,"id"?: never,"internship_id": string,"progress_pct"?: number | null,"status"?: string | null
                   }
                   Update: {
-                    "approved_at"?: string | null,"approved_by"?: string | null,"completion_status"?: string,"created_at"?: string,"end_date"?: string | null,"feedback"?: string | null,"id"?: string,"mentor_id"?: string | null,"organization"?: string | null,"progress_pct"?: number,"start_date"?: string,"status"?: string,"student_id"?: string,"title"?: string,"updated_at"?: string
+                    "changed_at"?: string,"changed_by"?: string | null,"completion_status"?: string | null,"feedback"?: string | null,"final_score"?: number | null,"id"?: never,"internship_id"?: string,"progress_pct"?: number | null,"status"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "internship_updates_internship_id_fkey"
+      columns: ["internship_id"]
+isOneToOne: false
+      referencedRelation: "internships"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"internships": {
+                  Row: {
+                    "approved_at": string | null,"approved_by": string | null,"completion_status": string,"created_at": string,"end_date": string | null,"evaluated_at": string | null,"evaluated_by": string | null,"feedback": string | null,"final_evaluation": string | null,"final_score": number | null,"id": string,"mentor_id": string | null,"organization": string | null,"progress_pct": number,"start_date": string,"status": string,"student_id": string,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approved_at"?: string | null,"approved_by"?: string | null,"completion_status"?: string,"created_at"?: string,"end_date"?: string | null,"evaluated_at"?: string | null,"evaluated_by"?: string | null,"feedback"?: string | null,"final_evaluation"?: string | null,"final_score"?: number | null,"id"?: string,"mentor_id"?: string | null,"organization"?: string | null,"progress_pct"?: number,"start_date": string,"status"?: string,"student_id": string,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "approved_at"?: string | null,"approved_by"?: string | null,"completion_status"?: string,"created_at"?: string,"end_date"?: string | null,"evaluated_at"?: string | null,"evaluated_by"?: string | null,"feedback"?: string | null,"final_evaluation"?: string | null,"final_score"?: number | null,"id"?: string,"mentor_id"?: string | null,"organization"?: string | null,"progress_pct"?: number,"start_date"?: string,"status"?: string,"student_id"?: string,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
       foreignKeyName: "internships_approved_by_fkey"
       columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "internships_evaluated_by_fkey"
+      columns: ["evaluated_by"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
@@ -765,6 +791,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "leave_requests_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"mock_interviews": {
+                  Row: {
+                    "conducted_by": string,"created_at": string,"feedback": string,"held_on": string,"id": string,"improvements": string | null,"kind": string,"score": number | null,"strengths": string | null,"student_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "conducted_by": string,"created_at"?: string,"feedback": string,"held_on": string,"id"?: string,"improvements"?: string | null,"kind": string,"score"?: number | null,"strengths"?: string | null,"student_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "conducted_by"?: string,"created_at"?: string,"feedback"?: string,"held_on"?: string,"id"?: string,"improvements"?: string | null,"kind"?: string,"score"?: number | null,"strengths"?: string | null,"student_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "mock_interviews_conducted_by_fkey"
+      columns: ["conducted_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mock_interviews_student_id_fkey"
       columns: ["student_id"]
 isOneToOne: false
       referencedRelation: "students"
@@ -885,14 +937,14 @@ isOneToOne: false
                   ]
                 },"placements": {
                   Row: {
-                    "applied_on": string | null,"company": string,"created_at": string,"created_by": string | null,"id": string,"job_role": string,"notes": string | null,"offer_details": string | null,"outcome": string | null,"status": string,"student_id": string,"updated_at": string
+                    "applied_on": string | null,"company": string,"created_at": string,"created_by": string | null,"id": string,"job_role": string,"notes": string | null,"offer_details": string | null,"offer_status": string,"outcome": string | null,"status": string,"student_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "applied_on"?: string | null,"company": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"job_role": string,"notes"?: string | null,"offer_details"?: string | null,"outcome"?: string | null,"status"?: string,"student_id": string,"updated_at"?: string
+                    "applied_on"?: string | null,"company": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"job_role": string,"notes"?: string | null,"offer_details"?: string | null,"offer_status"?: string,"outcome"?: string | null,"status"?: string,"student_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "applied_on"?: string | null,"company"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"job_role"?: string,"notes"?: string | null,"offer_details"?: string | null,"outcome"?: string | null,"status"?: string,"student_id"?: string,"updated_at"?: string
+                    "applied_on"?: string | null,"company"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"job_role"?: string,"notes"?: string | null,"offer_details"?: string | null,"offer_status"?: string,"outcome"?: string | null,"status"?: string,"student_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1197,14 +1249,14 @@ isOneToOne: false
                   ]
                 },"students": {
                   Row: {
-                    "address": string | null,"admission_date": string,"archived_at": string | null,"created_at": string,"created_by": string | null,"date_of_birth": string | null,"email": string,"emergency_contact_name": string | null,"emergency_contact_phone": string | null,"full_name": string,"id": string,"invited_at": string | null,"phone": string,"photo_path": string | null,"portfolio_url": string | null,"profile_id": string | null,"resume_path": string | null,"skills": (string)[],"status": string,"student_code": string | null,"updated_at": string
+                    "address": string | null,"admission_date": string,"archived_at": string | null,"created_at": string,"created_by": string | null,"date_of_birth": string | null,"email": string,"emergency_contact_name": string | null,"emergency_contact_phone": string | null,"full_name": string,"id": string,"invited_at": string | null,"phone": string,"photo_path": string | null,"portfolio_url": string | null,"profile_id": string | null,"resume_path": string | null,"resume_url": string | null,"skills": (string)[],"status": string,"student_code": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"admission_date"?: string,"archived_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"date_of_birth"?: string | null,"email": string,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"full_name": string,"id"?: string,"invited_at"?: string | null,"phone": string,"photo_path"?: string | null,"portfolio_url"?: string | null,"profile_id"?: string | null,"resume_path"?: string | null,"skills"?: (string)[],"status"?: string,"student_code"?: string | null,"updated_at"?: string
+                    "address"?: string | null,"admission_date"?: string,"archived_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"date_of_birth"?: string | null,"email": string,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"full_name": string,"id"?: string,"invited_at"?: string | null,"phone": string,"photo_path"?: string | null,"portfolio_url"?: string | null,"profile_id"?: string | null,"resume_path"?: string | null,"resume_url"?: string | null,"skills"?: (string)[],"status"?: string,"student_code"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "address"?: string | null,"admission_date"?: string,"archived_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"date_of_birth"?: string | null,"email"?: string,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"full_name"?: string,"id"?: string,"invited_at"?: string | null,"phone"?: string,"photo_path"?: string | null,"portfolio_url"?: string | null,"profile_id"?: string | null,"resume_path"?: string | null,"skills"?: (string)[],"status"?: string,"student_code"?: string | null,"updated_at"?: string
+                    "address"?: string | null,"admission_date"?: string,"archived_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"date_of_birth"?: string | null,"email"?: string,"emergency_contact_name"?: string | null,"emergency_contact_phone"?: string | null,"full_name"?: string,"id"?: string,"invited_at"?: string | null,"phone"?: string,"photo_path"?: string | null,"portfolio_url"?: string | null,"profile_id"?: string | null,"resume_path"?: string | null,"resume_url"?: string | null,"skills"?: (string)[],"status"?: string,"student_code"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1386,7 +1438,7 @@ isOneToOne: false
                            },
 "my_placements":
 { Args: Record<PropertyKey, never>; Returns: {
-              "applied_on": string,"company": string,"id": string,"job_role": string,"offer_details": string,"outcome": string,"status": string,"updated_at": string
+              "applied_on": string,"company": string,"id": string,"job_role": string,"offer_details": string,"offer_status": string,"outcome": string,"status": string,"updated_at": string
             }[]
                            },
 "my_project_team":

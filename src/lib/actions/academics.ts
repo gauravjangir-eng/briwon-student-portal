@@ -276,18 +276,20 @@ export async function reviewInternshipReport(_: Prev, formData: FormData): Promi
 }
 
 export async function updateInternshipProgress(_: Prev, formData: FormData): Promise<ActionResult> {
-  const user = await staff();
+  await staff();
   const parsed = parseForm(z.object({
     id: z.guid(), progress_pct: z.coerce.number().int().min(0).max(100), status: z.enum(["planned", "ongoing", "completed", "terminated"]),
     feedback: z.string().max(2000).optional(), completion_status: z.enum(["in_progress", "approved", "not_approved"]),
-  }), formData);
+    final_score: z.coerce.number().min(0, "0 to 100").max(100, "0 to 100").optional(), final_evaluation: z.string().max(3000).optional(),
+  }).refine((v) => v.completion_status !== "approved" || (v.final_score !== undefined && (v.final_evaluation?.length ?? 0) >= 10),
+    { message: "Add the final score and evaluation before approving completion", path: ["final_evaluation"] }), formData);
   if (parsed.error) return parsed.error;
   const v = parsed.data;
   const supabase = await createClient();
-  const approved = v.completion_status !== "in_progress";
+  // Who evaluated / approved and when is recorded by the database.
   const { data, error } = await supabase.from("internships").update({
     progress_pct: v.progress_pct, status: v.status, feedback: v.feedback ?? null, completion_status: v.completion_status,
-    ...(approved ? { approved_by: user.id, approved_at: new Date().toISOString() } : {}),
+    final_score: v.final_score ?? null, final_evaluation: v.final_evaluation ?? null,
   }).eq("id", v.id).select("id");
   if (error) return dbError(error);
   if (!data?.length) return fail("You cannot update this internship.");
