@@ -37,7 +37,7 @@ Legend: ✅ done and tested · 🟡 built, not yet tested live · 🔶 partly bu
 | Batch code, course, dates, schedule, trainer, capacity, status | ✅ | |
 | Enroll, duplicate / full / inactive batch blocked | ✅ | |
 | Transfer and withdraw, enrollment history | ✅ | withdrawal now asks for a reason |
-| Fee record on withdraw / re-enroll | 🔶 | withdrawing leaves the fee pending; re-enrolling creates a second fee record |
+| Fee record on withdraw / re-enroll | ✅ | Stage 5: balance stays outstanding, one-click waiver with reason, waiver history |
 
 ## 6. Sessions and attendance
 | Item | Status | Notes |
@@ -61,16 +61,16 @@ Legend: ✅ done and tested · 🟡 built, not yet tested live · 🔶 partly bu
 ## 8. Projects and assessments
 | Item | Status | Notes |
 | --- | --- | --- |
-| 4 mini-projects + capstone + presentation, review, marks | 🟡 | |
-| Team projects | ❌ | one submission per student only |
-| Named mentor per project | ❌ | the batch trainer reviews |
-| Assessment title, batch, date, max marks, marks, feedback | 🟡 | |
-| Assessment type | 🔶 | only a "final assessment" checkbox |
+| 4 mini-projects + capstone + presentation, review, marks, history | ✅ | Stage 5: description, start date, Not started / In progress, full history |
+| Team projects | ✅ | Stage 5: one member submits for the team, review applies to all |
+| Named mentor per project | ✅ | Stage 5: must be a trainer of the batch |
+| Assessment title, batch, date, max marks, marks, feedback, status, history | ✅ | Stage 5: description, instructions, grading history, upcoming vs results |
+| Assessment type | ✅ | Stage 5: Quiz, Practical, Theory, Capstone presentation, Final |
 
 ## 9. Certificates
 | Item | Status | Notes |
 | --- | --- | --- |
-| 8-rule eligibility checklist, configurable, grades | 🟡 | covered by integration tests |
+| 8-rule eligibility checklist, configurable, grades | 🟡 | Stage 5: mini-projects now count only when approved |
 | Admin approval, number, PDF, QR, public verify page | 🟡 | PDF not checked visually |
 
 ## 10. Fees

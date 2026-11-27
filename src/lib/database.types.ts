@@ -77,6 +77,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"assessment_result_history": {
+                  Row: {
+                    "assessment_id": string,"feedback": string | null,"graded_by": string | null,"id": number,"recorded_at": string,"result_id": string,"score": number,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assessment_id": string,"feedback"?: string | null,"graded_by"?: string | null,"id"?: never,"recorded_at"?: string,"result_id": string,"score": number,"student_id": string
+                  }
+                  Update: {
+                    "assessment_id"?: string,"feedback"?: string | null,"graded_by"?: string | null,"id"?: never,"recorded_at"?: string,"result_id"?: string,"score"?: number,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "assessment_result_history_result_id_fkey"
+      columns: ["result_id"]
+isOneToOne: false
+      referencedRelation: "assessment_results"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"assessment_results": {
                   Row: {
                     "assessment_id": string,"feedback": string | null,"graded_at": string,"graded_by": string | null,"id": string,"score": number,"student_id": string
@@ -111,14 +131,14 @@ isOneToOne: false
                   ]
                 },"assessments": {
                   Row: {
-                    "assessment_date": string,"batch_id": string,"created_at": string,"id": string,"is_final": boolean,"max_marks": number,"pass_pct": number,"title": string,"trainer_id": string | null,"updated_at": string
+                    "assessment_date": string,"assessment_type": string,"batch_id": string,"created_at": string,"description": string | null,"id": string,"instructions": string | null,"is_final": boolean,"max_marks": number,"pass_pct": number,"status": string,"title": string,"trainer_id": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "assessment_date": string,"batch_id": string,"created_at"?: string,"id"?: string,"is_final"?: boolean,"max_marks": number,"pass_pct"?: number,"title": string,"trainer_id"?: string | null,"updated_at"?: string
+                    "assessment_date": string,"assessment_type"?: string,"batch_id": string,"created_at"?: string,"description"?: string | null,"id"?: string,"instructions"?: string | null,"is_final"?: boolean,"max_marks": number,"pass_pct"?: number,"status"?: string,"title": string,"trainer_id"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "assessment_date"?: string,"batch_id"?: string,"created_at"?: string,"id"?: string,"is_final"?: boolean,"max_marks"?: number,"pass_pct"?: number,"title"?: string,"trainer_id"?: string | null,"updated_at"?: string
+                    "assessment_date"?: string,"assessment_type"?: string,"batch_id"?: string,"created_at"?: string,"description"?: string | null,"id"?: string,"instructions"?: string | null,"is_final"?: boolean,"max_marks"?: number,"pass_pct"?: number,"status"?: string,"title"?: string,"trainer_id"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -483,6 +503,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"fee_waiver_history": {
+                  Row: {
+                    "actor_id": string | null,"fee_id": string,"id": number,"previous_amount": number,"reason": string | null,"recorded_at": string,"waived_amount": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string | null,"fee_id": string,"id"?: never,"previous_amount": number,"reason"?: string | null,"recorded_at"?: string,"waived_amount": number
+                  }
+                  Update: {
+                    "actor_id"?: string | null,"fee_id"?: string,"id"?: never,"previous_amount"?: number,"reason"?: string | null,"recorded_at"?: string,"waived_amount"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fee_waiver_history_fee_id_fkey"
+      columns: ["fee_id"]
+isOneToOne: false
+      referencedRelation: "fees"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"fees": {
                   Row: {
                     "amount_paid": number,"created_at": string,"due_date": string | null,"enrollment_id": string,"id": string,"status": string,"student_id": string,"total_amount": number,"updated_at": string,"waived_amount": number,"waived_at": string | null,"waived_by": string | null,"waiver_document_path": string | null,"waiver_reason": string | null
@@ -843,6 +883,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"project_submission_history": {
+                  Row: {
+                    "actor_id": string | null,"event": string,"feedback": string | null,"file_path": string | null,"id": number,"marks": number | null,"notes": string | null,"presentation_status": string | null,"project_url": string | null,"recorded_at": string,"status": string,"student_id": string,"submission_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string | null,"event": string,"feedback"?: string | null,"file_path"?: string | null,"id"?: never,"marks"?: number | null,"notes"?: string | null,"presentation_status"?: string | null,"project_url"?: string | null,"recorded_at"?: string,"status": string,"student_id": string,"submission_id": string
+                  }
+                  Update: {
+                    "actor_id"?: string | null,"event"?: string,"feedback"?: string | null,"file_path"?: string | null,"id"?: never,"marks"?: number | null,"notes"?: string | null,"presentation_status"?: string | null,"project_url"?: string | null,"recorded_at"?: string,"status"?: string,"student_id"?: string,"submission_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "project_submission_history_submission_id_fkey"
+      columns: ["submission_id"]
+isOneToOne: false
+      referencedRelation: "project_submissions"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"project_submissions": {
                   Row: {
                     "created_at": string,"feedback": string | null,"file_path": string | null,"id": string,"marks": number | null,"notes": string | null,"presentation_at": string | null,"presentation_status": string,"project_id": string,"project_url": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": string,"student_id": string,"submitted_at": string,"updated_at": string
@@ -875,16 +935,62 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"projects": {
+                },"project_team_members": {
                   Row: {
-                    "batch_id": string,"created_at": string,"created_by": string | null,"deadline": string,"id": string,"instructions": string | null,"kind": string,"max_marks": number,"requires_presentation": boolean,"sequence": number,"title": string,"updated_at": string
+                    "added_at": string,"project_id": string,"student_id": string,"team_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "batch_id": string,"created_at"?: string,"created_by"?: string | null,"deadline": string,"id"?: string,"instructions"?: string | null,"kind": string,"max_marks"?: number,"requires_presentation"?: boolean,"sequence"?: number,"title": string,"updated_at"?: string
+                    "added_at"?: string,"project_id": string,"student_id": string,"team_id": string
                   }
                   Update: {
-                    "batch_id"?: string,"created_at"?: string,"created_by"?: string | null,"deadline"?: string,"id"?: string,"instructions"?: string | null,"kind"?: string,"max_marks"?: number,"requires_presentation"?: boolean,"sequence"?: number,"title"?: string,"updated_at"?: string
+                    "added_at"?: string,"project_id"?: string,"student_id"?: string,"team_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "project_team_members_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "project_team_members_team_id_project_id_fkey"
+      columns: ["team_id","project_id"]
+isOneToOne: false
+      referencedRelation: "project_teams"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
+                },"project_teams": {
+                  Row: {
+                    "created_at": string,"id": string,"name": string,"project_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"name": string,"project_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"name"?: string,"project_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "project_teams_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"projects": {
+                  Row: {
+                    "batch_id": string,"created_at": string,"created_by": string | null,"deadline": string,"description": string | null,"id": string,"instructions": string | null,"is_team": boolean,"kind": string,"max_marks": number,"mentor_id": string | null,"requires_presentation": boolean,"sequence": number,"start_date": string | null,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "batch_id": string,"created_at"?: string,"created_by"?: string | null,"deadline": string,"description"?: string | null,"id"?: string,"instructions"?: string | null,"is_team"?: boolean,"kind": string,"max_marks"?: number,"mentor_id"?: string | null,"requires_presentation"?: boolean,"sequence"?: number,"start_date"?: string | null,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "batch_id"?: string,"created_at"?: string,"created_by"?: string | null,"deadline"?: string,"description"?: string | null,"id"?: string,"instructions"?: string | null,"is_team"?: boolean,"kind"?: string,"max_marks"?: number,"mentor_id"?: string | null,"requires_presentation"?: boolean,"sequence"?: number,"start_date"?: string | null,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -898,6 +1004,12 @@ isOneToOne: false
       columns: ["created_by"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "projects_mentor_id_fkey"
+      columns: ["mentor_id"]
+isOneToOne: false
+      referencedRelation: "trainers"
       referencedColumns: ["id"]
     }
                   ]
@@ -1091,6 +1203,11 @@ isOneToOne: true
 "my_placements":
 { Args: Record<PropertyKey, never>; Returns: {
               "applied_on": string,"company": string,"id": string,"job_role": string,"offer_details": string,"outcome": string,"status": string,"updated_at": string
+            }[]
+                           },
+"my_project_team":
+{ Args: { "p_project": string }; Returns: {
+              "full_name": string,"is_me": boolean,"student_code": string,"team_name": string
             }[]
                            },
 "my_role":

@@ -377,6 +377,62 @@ describe.skipIf(!run)("database security & business rules", () => {
     expect(badMeeting.error).not.toBeNull();
   });
 
+  // ---------- Team projects and assessments (Stage 5) ----------
+  it("team projects: staff build teams, one member submits for all, reviews apply to the team, history is kept", async () => {
+    const me2 = (await student2.from("students").select("id").single()).data!.id;
+    const { data: t1 } = await trainer.from("trainers").select("id").eq("profile_id", (await trainer.auth.getUser()).data.user!.id).single();
+    const { data: t2 } = await trainer2.from("trainers").select("id").eq("profile_id", (await trainer2.auth.getUser()).data.user!.id).single();
+    const base = { batch_id: FSWD, kind: "mini", sequence: 19, title: "Team test project", deadline: new Date(Date.now() + 7 * 86400000).toISOString(), max_marks: 50, is_team: true };
+    const badMentor = await admin.from("projects").insert({ ...base, mentor_id: t2!.id }).select("id").single();
+    expect(badMentor.error?.message).toMatch(/mentor must be a trainer assigned/);
+    expect((await trainer2.from("projects").insert(base).select("id").single()).error).not.toBeNull(); // not their batch
+    const { data: p, error } = await trainer.from("projects").insert({ ...base, mentor_id: t1!.id }).select("id").single();
+    expect(error).toBeNull();
+    try {
+      const { data: team } = await trainer.from("project_teams").insert({ project_id: p!.id, name: "Team X" }).select("id").single();
+      expect((await student.from("project_team_members").insert({ team_id: team!.id, project_id: p!.id, student_id: S1 })).error).not.toBeNull();
+      expect((await trainer.from("project_team_members").insert([{ team_id: team!.id, project_id: p!.id, student_id: S1 }, { team_id: team!.id, project_id: p!.id, student_id: me2 }])).error).toBeNull();
+      expect((await trainer.from("project_team_members").insert({ team_id: team!.id, project_id: p!.id, student_id: S4 })).error).not.toBeNull(); // not in batch
+      const { data: mates } = await student.rpc("my_project_team", { p_project: p!.id });
+      expect(mates).toHaveLength(2);
+      const sub = await student.rpc("submit_project", { p_project: p!.id, p_file_path: null, p_url: "https://github.com/x/team", p_notes: null });
+      expect(sub.error).toBeNull();
+      const { data: mine2 } = await student2.from("project_submissions").select("id, project_url").eq("project_id", p!.id).single();
+      expect(mine2!.project_url).toBe("https://github.com/x/team");
+      expect((await trainer.rpc("review_project", { p_submission: sub.data, p_decision: "approved", p_marks: 51, p_feedback: "x" })).error).not.toBeNull();
+      expect((await trainer2.rpc("review_project", { p_submission: sub.data, p_decision: "approved", p_marks: 40, p_feedback: "x" })).error).not.toBeNull();
+      expect((await trainer.rpc("review_project", { p_submission: sub.data, p_decision: "approved", p_marks: 40, p_feedback: "Good" })).error).toBeNull();
+      expect((await student2.from("project_submissions").select("status, marks").eq("id", mine2!.id).single()).data).toMatchObject({ status: "approved", marks: 40 });
+      const { data: hist } = await student2.from("project_submission_history").select("event").eq("submission_id", mine2!.id);
+      expect(hist!.map((h) => h.event).sort()).toEqual(["reviewed", "submitted"]);
+      expect((await student.from("project_submission_history").select("id").eq("submission_id", mine2!.id)).data).toHaveLength(0);
+      const again = await student2.rpc("submit_project", { p_project: p!.id, p_file_path: null, p_url: "https://github.com/x/again", p_notes: null });
+      expect(again.error?.message).toMatch(/already under review or approved/);
+    } finally {
+      await admin.from("projects").delete().eq("id", p!.id);
+    }
+  });
+
+  it("assessments: marks are validated, cancelled ones cannot be graded, grading history is private", async () => {
+    const { data: a, error } = await trainer.from("assessments").insert({ batch_id: FSWD, title: "Quiz test", assessment_date: "2026-12-01", max_marks: 10, assessment_type: "quiz", is_final: false }).select("id").single();
+    expect(error).toBeNull();
+    try {
+      const bad = await admin.from("assessments").insert({ batch_id: FSWD, title: "Mismatch", assessment_date: "2026-12-01", max_marks: 10, assessment_type: "quiz", is_final: true });
+      expect(bad.error).not.toBeNull(); // only the "final" type is the final assessment
+      expect((await trainer.rpc("record_assessment_result", { p_assessment: a!.id, p_student: S1, p_score: 11, p_feedback: null })).error).not.toBeNull();
+      expect((await trainer.rpc("record_assessment_result", { p_assessment: a!.id, p_student: S1, p_score: -1, p_feedback: null })).error).not.toBeNull();
+      expect((await trainer2.rpc("record_assessment_result", { p_assessment: a!.id, p_student: S1, p_score: 5, p_feedback: null })).error).not.toBeNull();
+      expect((await trainer.rpc("record_assessment_result", { p_assessment: a!.id, p_student: S1, p_score: 7, p_feedback: "ok" })).error).toBeNull();
+      expect((await trainer.rpc("record_assessment_result", { p_assessment: a!.id, p_student: S1, p_score: 8, p_feedback: "better" })).error).toBeNull();
+      expect((await student.from("assessment_result_history").select("score").eq("assessment_id", a!.id)).data).toHaveLength(2);
+      expect((await student2.from("assessment_result_history").select("score").eq("assessment_id", a!.id)).data).toHaveLength(0);
+      await trainer.from("assessments").update({ status: "cancelled" }).eq("id", a!.id);
+      expect((await trainer.rpc("record_assessment_result", { p_assessment: a!.id, p_student: S1, p_score: 9, p_feedback: null })).error?.message).toMatch(/cancelled/);
+    } finally {
+      await admin.from("assessments").delete().eq("id", a!.id);
+    }
+  });
+
   // ---------- Invitations ----------
   it("inviting an admitted student links the new account to their record", async () => {
     const email = `invite.${Date.now()}@example.com`;

@@ -67,6 +67,12 @@ export function academyInputToIso(value: string) {
   return new Date(`${value}:00+05:30`).toISOString();
 }
 
+/** Project status for a student: the submission's status, or Not started / In progress before any submission. */
+export function projectStatus(p: { start_date: string | null }, s?: { status: string } | null) {
+  if (s) return s.status;
+  return p.start_date && todayInAcademy() < p.start_date ? "not_started" : "in_progress";
+}
+
 export function todayInAcademy() {
   return new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
 }

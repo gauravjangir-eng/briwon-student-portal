@@ -33,7 +33,7 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
     supabase.from("enrollments").select("id, status, enrolled_on, ended_on, notes, batch_id, course_id, transferred_from, batches(code, name), courses(name, fee_amount)").eq("student_id", id).order("created_at", { ascending: false }),
     supabase.from("submissions").select("id, status, marks, is_late, submitted_at, assignments(id, title, max_marks, deadline, is_required)").eq("student_id", id).order("submitted_at", { ascending: false }),
     supabase.from("project_submissions").select("id, status, marks, presentation_status, projects(title, kind, max_marks)").eq("student_id", id),
-    supabase.from("assessment_results").select("id, score, assessments(title, max_marks, is_final, assessment_date)").eq("student_id", id),
+    supabase.from("assessment_results").select("id, score, assessments(title, max_marks, is_final, assessment_type, assessment_date)").eq("student_id", id),
     isAdmin ? supabase.from("fees").select("id, total_amount, amount_paid, waived_amount, status, due_date, enrollment_id").eq("student_id", id) : Promise.resolve({ data: null }),
     isAdmin ? supabase.from("student_documents").select("*").eq("student_id", id).order("created_at", { ascending: false }) : Promise.resolve({ data: null }),
     supabase.from("internships").select("id, title, organization, status, progress_pct").eq("student_id", id),
@@ -208,7 +208,7 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
             ))}
             {results?.map((r) => (
               <div key={r.id} className="flex items-center justify-between gap-3 rounded-xl border border-line p-3 text-sm">
-                <div><p className="font-medium">{r.assessments?.title}</p><p className="text-xs text-muted">{r.assessments?.is_final ? "Final assessment" : "Assessment"} · {formatDate(r.assessments?.assessment_date)}</p></div>
+                <div><p className="font-medium">{r.assessments?.title}</p><p className="text-xs text-muted">{humanize(r.assessments?.assessment_type)} · {formatDate(r.assessments?.assessment_date)}</p></div>
                 <span className="font-semibold">{r.score}/{r.assessments?.max_marks}</span>
               </div>
             ))}

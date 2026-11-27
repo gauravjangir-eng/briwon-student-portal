@@ -10,7 +10,7 @@ import { ActionForm, Dialog, FormField, SubmitButton } from "@/components/ui/cli
 import { Input, Textarea } from "@/components/ui/input";
 import { submitProject } from "@/lib/actions/student";
 import { fileUrl } from "@/lib/storage";
-import { formatDateTime, humanize } from "@/lib/utils";
+import { formatDate, formatDateTime, humanize, projectStatus } from "@/lib/utils";
 
 export const metadata = { title: "My projects" };
 
@@ -20,24 +20,35 @@ export default async function MyProjects() {
   const en = await currentEnrollment(supabase, user.studentId);
   if (!en) return <><PageHeader title="Projects" /><Card><EmptyState title="No active enrollment" /></Card></>;
   const [{ data: projects }, { data: subs }] = await Promise.all([
-    supabase.from("projects").select("*").eq("batch_id", en.batch_id).order("kind", { ascending: false }).order("sequence"),
+    supabase.from("projects").select("*, trainers(full_name)").eq("batch_id", en.batch_id).order("kind", { ascending: false }).order("sequence"),
     supabase.from("project_submissions").select("*").eq("student_id", user.studentId),
   ]);
   const by = new Map((subs ?? []).map((s) => [s.project_id, s]));
-  const minisDone = (projects ?? []).filter((p) => p.kind === "mini" && by.has(p.id)).length;
+  const { data: history } = await supabase.from("project_submission_history").select("id, submission_id, event, status, marks, recorded_at").in("submission_id", (subs ?? []).map((s) => s.id)).order("recorded_at", { ascending: false });
+  const teams = new Map(await Promise.all((projects ?? []).filter((p) => p.is_team).map(async (p) => {
+    const { data } = await supabase.rpc("my_project_team", { p_project: p.id });
+    return [p.id, data ?? []] as const;
+  })));
+  const minisDone = (projects ?? []).filter((p) => p.kind === "mini" && by.get(p.id)?.status === "approved").length;
   return (
     <>
-      <PageHeader title="My projects" description={`${minisDone} of 4 mini-projects submitted · capstone ${(projects ?? []).some((p) => p.kind === "capstone" && by.has(p.id)) ? "submitted" : "pending"}`} />
+      <PageHeader title="My projects" description={`${minisDone} of 4 mini-projects approved · capstone ${(projects ?? []).some((p) => p.kind === "capstone" && by.has(p.id)) ? "submitted" : "pending"}`} />
       {!projects?.length ? <Card><EmptyState icon={FolderKanban} title="No projects assigned yet" /></Card> : (
         <div className="grid gap-4 md:grid-cols-2">
           {projects.map((p) => {
             const s = by.get(p.id);
-            const canSubmit = !s || s.status === "revision_required" || s.status === "submitted";
+            const team = teams.get(p.id);
+            const canSubmit = (!p.is_team || !!team?.length) && (!s || s.status === "revision_required" || s.status === "submitted");
             return (
               <Card key={p.id}>
-                <CardHeader title={p.title} description={`Due ${formatDateTime(p.deadline)}`} action={<Badge tone={p.kind === "capstone" ? "violet" : "blue"}>{p.kind === "capstone" ? "Capstone" : `Mini ${p.sequence}`}</Badge>} />
+                <CardHeader title={p.title} description={`${p.start_date ? `Starts ${formatDate(p.start_date)} · ` : ""}Due ${formatDateTime(p.deadline)}`} action={<Badge tone={p.kind === "capstone" ? "violet" : "blue"}>{p.kind === "capstone" ? "Capstone" : `Mini ${p.sequence}`}</Badge>} />
                 <CardBody className="space-y-3 text-sm">
-                  {p.instructions && <p className="whitespace-pre-wrap text-muted">{p.instructions}</p>}
+                  {p.description && <p className="whitespace-pre-wrap">{p.description}</p>}
+                  {p.instructions && <div><p className="text-xs font-semibold uppercase text-muted">How to submit</p><p className="whitespace-pre-wrap text-muted">{p.instructions}</p></div>}
+                  <p className="text-xs text-muted">Mentor: {p.trainers?.full_name ?? "your batch trainer"}</p>
+                  {p.is_team && (team?.length
+                    ? <p className="text-xs"><span className="font-semibold">{team[0]!.team_name}:</span> {team.map((m) => m.is_me ? `${m.full_name} (you)` : m.full_name).join(", ")}. Any member can submit for the team.</p>
+                    : <p className="text-xs text-amber-700">Team project. Your trainer has not added you to a team yet.</p>)}
                   {s ? (
                     <div className="space-y-1 rounded-xl bg-canvas p-3">
                       <div className="flex flex-wrap items-center gap-2"><StatusBadge status={s.status} /><span className="text-xs">Presentation: {humanize(s.presentation_status)}</span>{s.marks != null && <Badge tone="blue">{s.marks}/{p.max_marks}</Badge>}</div>
@@ -46,7 +57,17 @@ export default async function MyProjects() {
                       {s.feedback && <p className="text-xs">Feedback: {s.feedback}</p>}
                       {s.presentation_at && <p className="text-xs text-muted">Presentation {formatDateTime(s.presentation_at)}</p>}
                     </div>
-                  ) : <p className="text-muted">Not submitted yet.</p>}
+                  ) : <div className="flex items-center gap-2"><StatusBadge status={projectStatus(p)} />{new Date(p.deadline) < new Date() && <Badge tone="red">Overdue</Badge>}</div>}
+                  {s && (history ?? []).some((h) => h.submission_id === s.id) && (
+                    <details className="text-xs">
+                      <summary className="cursor-pointer text-muted">History</summary>
+                      <ul className="mt-1 space-y-0.5">
+                        {(history ?? []).filter((h) => h.submission_id === s.id).map((h) => (
+                          <li key={h.id}>{formatDateTime(h.recorded_at)} · {humanize(h.event)} · {humanize(h.status)}{h.marks != null && ` · ${h.marks}/${p.max_marks}`}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
                   {canSubmit && (
                     <Dialog title={`Submit · ${p.title}`} trigger={<Button size="sm" variant={s ? "outline" : "primary"}>{s ? "Resubmit" : "Submit project"}</Button>}>
                       <ActionForm action={submitProject}>

@@ -154,7 +154,7 @@ export async function saveProject(_: Prev, formData: FormData): Promise<ActionRe
   if (parsed.error) return parsed.error;
   const { id, deadline, ...v } = parsed.data;
   const supabase = await createClient();
-  const payload = { ...v, instructions: v.instructions ?? null, deadline: academyInputToIso(deadline) };
+  const payload = { ...v, description: v.description ?? null, instructions: v.instructions ?? null, start_date: v.start_date ?? null, mentor_id: v.mentor_id ?? null, deadline: academyInputToIso(deadline) };
   const { error } = id ? await supabase.from("projects").update(payload).eq("id", id) : await supabase.from("projects").insert({ ...payload, created_by: user.id });
   if (error) return error.code === "23505" ? fail("This batch already has a project with that type and number.", { sequence: ["Already used"] }) : dbError(error);
   revalidatePath("/academics/projects");
@@ -176,14 +176,58 @@ export async function reviewProject(_: Prev, formData: FormData): Promise<Action
   return ok("Project review saved.");
 }
 
+// ---------- Project teams ----------
+export async function createTeam(_: Prev, formData: FormData): Promise<ActionResult> {
+  await staff();
+  const parsed = parseForm(z.object({ project_id: z.guid(), name: z.string("Enter a team name").min(1, "Enter a team name").max(80) }), formData);
+  if (parsed.error) return parsed.error;
+  const supabase = await createClient();
+  const { error } = await supabase.from("project_teams").insert(parsed.data);
+  if (error) return error.code === "23505" ? fail("A team with that name already exists.", { name: ["Already used"] }) : dbError(error);
+  revalidatePath(`/academics/projects/${parsed.data.project_id}`);
+  return ok("Team created.");
+}
+
+export async function deleteTeam(_: Prev, formData: FormData): Promise<ActionResult> {
+  await staff();
+  const parsed = parseForm(z.object({ id: z.guid(), project_id: z.guid() }), formData);
+  if (parsed.error) return parsed.error;
+  const supabase = await createClient();
+  const { error } = await supabase.from("project_teams").delete().eq("id", parsed.data.id);
+  if (error) return dbError(error);
+  revalidatePath(`/academics/projects/${parsed.data.project_id}`);
+  return ok("Team removed. Submissions already made are kept.");
+}
+
+export async function setTeamMember(_: Prev, formData: FormData): Promise<ActionResult> {
+  await staff();
+  const parsed = parseForm(z.object({ team_id: z.guid(), project_id: z.guid(), student_id: z.guid("Select a student"), remove: z.string().optional() }), formData);
+  if (parsed.error) return parsed.error;
+  const { remove, ...v } = parsed.data;
+  const supabase = await createClient();
+  const { error } = remove
+    ? await supabase.from("project_team_members").delete().eq("team_id", v.team_id).eq("student_id", v.student_id)
+    : await supabase.from("project_team_members").insert(v);
+  if (error) return error.code === "23505" ? fail("That student is already in a team for this project.") : dbError(error);
+  revalidatePath(`/academics/projects/${v.project_id}`);
+  return ok(remove ? "Removed from the team." : "Added to the team.");
+}
+
 // ---------- Assessments ----------
 export async function saveAssessment(_: Prev, formData: FormData): Promise<ActionResult> {
   const user = await staff();
   const parsed = parseForm(assessmentSchema, formData);
   if (parsed.error) return parsed.error;
-  const { id, ...v } = parsed.data;
+  const { id, ...rest } = parsed.data;
+  const v = { ...rest, description: rest.description ?? null, instructions: rest.instructions ?? null };
   const supabase = await createClient();
-  const { error } = id ? await supabase.from("assessments").update(v).eq("id", id) : await supabase.from("assessments").insert({ ...v, trainer_id: user.trainerId });
+  // Admins have no trainer record, so their assessments go to the batch's (primary) trainer.
+  let trainerId = user.trainerId;
+  if (!id && !trainerId) {
+    const { data: bt } = await supabase.from("batch_trainers").select("trainer_id").eq("batch_id", v.batch_id).order("is_primary", { ascending: false }).limit(1).maybeSingle();
+    trainerId = bt?.trainer_id ?? null;
+  }
+  const { error } = id ? await supabase.from("assessments").update(v).eq("id", id) : await supabase.from("assessments").insert({ ...v, trainer_id: trainerId });
   if (error) return dbError(error);
   revalidatePath("/academics/assessments");
   return ok(id ? "Assessment updated." : "Assessment scheduled.");
@@ -194,14 +238,23 @@ export async function saveResults(_: Prev, formData: FormData): Promise<ActionRe
   const assessment = z.guid().safeParse(formData.get("assessment_id"));
   if (!assessment.success) return fail("Invalid assessment.");
   const supabase = await createClient();
-  let saved = 0;
+  const { data: a } = await supabase.from("assessments").select("max_marks, status").eq("id", assessment.data).single();
+  if (!a) return fail("Assessment not found.");
+  if (a.status === "cancelled") return fail("This assessment was cancelled.");
+  // Check every score first so a bad row doesn't leave the batch half saved
+  const rows: { student: string; score: number; feedback?: string }[] = [];
+  const errors: Record<string, string[]> = {};
   for (const [k, v] of formData.entries()) {
     const m = k.match(/^score:([0-9a-f-]{36})$/);
     if (!m || typeof v !== "string" || v.trim() === "") continue;
     const score = Number(v);
-    if (!Number.isFinite(score) || score < 0) return fail("Scores must be positive numbers.");
-    const feedback = String(formData.get(`feedback:${m[1]}`) ?? "").trim() || undefined;
-    const { error } = await supabase.rpc("record_assessment_result", { p_assessment: assessment.data, p_student: m[1]!, p_score: score, p_feedback: nul(feedback) });
+    if (!Number.isFinite(score) || score < 0 || score > Number(a.max_marks)) { errors[k] = [`Between 0 and ${a.max_marks}`]; continue; }
+    rows.push({ student: m[1]!, score, feedback: String(formData.get(`feedback:${m[1]}`) ?? "").trim() || undefined });
+  }
+  if (Object.keys(errors).length) return fail(`Scores must be between 0 and ${a.max_marks}. Nothing was saved.`, errors);
+  let saved = 0;
+  for (const r of rows) {
+    const { error } = await supabase.rpc("record_assessment_result", { p_assessment: assessment.data, p_student: r.student, p_score: r.score, p_feedback: nul(r.feedback) });
     if (error) return dbError(error);
     saved++;
   }

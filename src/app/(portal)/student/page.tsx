@@ -65,7 +65,7 @@ export default async function StudentDashboard() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Attendance" value={pct(att, 1)} hint={`${elig?.metrics.attendance.present ?? 0} present · ${elig?.metrics.attendance.late ?? 0} late · ${elig?.metrics.attendance.absent ?? 0} absent`} icon={CalendarCheck} tone={att >= 75 ? "green" : "amber"} href="/student/attendance" />
         <StatCard label="Assignments" value={`${doneCount}/${assignments?.length ?? 0}`} hint={`${pending.length} pending`} icon={ClipboardList} href="/student/assignments" />
-        <StatCard label="Projects" value={`${elig?.metrics.mini_projects_submitted ?? 0}/4 mini`} hint={elig?.metrics.capstone_pct != null ? `Capstone ${elig.metrics.capstone_pct}/100` : "Capstone pending"} icon={FolderKanban} tone="violet" href="/student/projects" />
+        <StatCard label="Projects" value={`${elig?.metrics.mini_projects_submitted ?? 0}/4 mini approved`} hint={elig?.metrics.capstone_pct != null ? `Capstone ${elig.metrics.capstone_pct}/100` : "Capstone pending"} icon={FolderKanban} tone="violet" href="/student/projects" />
         <StatCard label="Fees" value={balance ? formatCurrency(balance) : "Cleared"} hint={fee ? humanize(fee.status) : "—"} icon={Wallet} tone={balance ? "amber" : "green"} href="/student/fees" />
       </div>
 

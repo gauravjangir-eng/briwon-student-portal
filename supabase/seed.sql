@@ -171,8 +171,8 @@ insert into public.project_submissions (project_id, student_id, project_url, sta
   ('9f000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000002', 'https://example.com/d/p1', 'approved', 'not_required', 70, 'Good.', 'a0000000-0000-0000-0000-000000000011', now() - interval '27 days'),
   ('9f000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000002', 'https://example.com/d/p2', 'submitted', 'not_required', null, null, null, null);
 
-insert into public.assessments (id, batch_id, title, assessment_date, max_marks, pass_pct, is_final, trainer_id) values
-  ('a7000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'Final assessment — Full Stack', current_date - 1, 100, 60, true, '70000000-0000-0000-0000-000000000001');
+insert into public.assessments (id, batch_id, title, assessment_date, max_marks, pass_pct, is_final, assessment_type, trainer_id) values
+  ('a7000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'Final assessment — Full Stack', current_date - 1, 100, 60, true, 'final', '70000000-0000-0000-0000-000000000001');
 insert into public.assessment_results (assessment_id, student_id, score, feedback, graded_by) values
   ('a7000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', 84, 'Strong fundamentals.', 'a0000000-0000-0000-0000-000000000011'),
   ('a7000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000002', 58, 'Revise async JavaScript.', 'a0000000-0000-0000-0000-000000000011');

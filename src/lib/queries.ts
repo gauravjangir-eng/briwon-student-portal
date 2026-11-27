@@ -24,6 +24,13 @@ export async function batchOptions(supabase: Supa, user: CurrentUser) {
   return data ?? [];
 }
 
+/** Trainers assigned to the given batches (for mentor pickers) */
+export async function batchTrainers(supabase: Supa, batchIds: string[]) {
+  if (!batchIds.length) return [];
+  const { data } = await supabase.from("batch_trainers").select("batch_id, trainer_id, trainers(full_name)").in("batch_id", batchIds);
+  return (data ?? []).map((r) => ({ batch_id: r.batch_id, trainer_id: r.trainer_id, full_name: r.trainers?.full_name ?? "Trainer" }));
+}
+
 export async function settings(supabase: Supa) {
   const { data } = await supabase.from("academy_settings").select("*").eq("id", 1).single();
   return data!;

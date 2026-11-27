@@ -147,11 +147,17 @@ export const projectSchema = z.object({
   kind: z.enum(["mini", "capstone"]),
   sequence: z.coerce.number().int().min(1).max(20),
   title: z.string().min(3).max(200),
+  description: z.string().max(5000).optional(),
   instructions: z.string().max(10000).optional(),
+  start_date: date.optional(),
   deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Enter a deadline"),
   max_marks: z.coerce.number().positive().max(1000),
   requires_presentation: z.string().optional().transform((v) => v === "on" || v === "true"),
+  is_team: z.string().optional().transform((v) => v === "on" || v === "true"),
+  mentor_id: uuid.optional(),
 });
+
+export const ASSESSMENT_TYPES = ["quiz", "practical", "theory", "capstone_presentation", "final"] as const;
 
 export const assessmentSchema = z.object({
   id: uuid.optional(),
@@ -160,8 +166,12 @@ export const assessmentSchema = z.object({
   assessment_date: date,
   max_marks: z.coerce.number().positive().max(1000),
   pass_pct: z.coerce.number().min(0).max(100),
-  is_final: z.string().optional().transform((v) => v === "on" || v === "true"),
-});
+  description: z.string().max(5000).optional(),
+  instructions: z.string().max(10000).optional(),
+  status: z.enum(["scheduled", "completed", "cancelled"]).default("scheduled"),
+  // Only the "final" type counts towards certificate eligibility
+  assessment_type: z.enum(ASSESSMENT_TYPES, "Choose a type"),
+}).transform((v) => ({ ...v, is_final: v.assessment_type === "final" }));
 
 export const paymentSchema = z.object({
   fee_id: uuid,
