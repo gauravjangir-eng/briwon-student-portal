@@ -2,7 +2,8 @@ import Link from "next/link";
 import { CalendarCheck, ClipboardList, FolderKanban, GraduationCap, IdCard, Wallet } from "lucide-react";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { currentEnrollment, eligibilityFor } from "@/lib/queries";
+import { currentEnrollment, eligibilityFor, pointsFor } from "@/lib/queries";
+import { PointsCard } from "@/components/points";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState, InfoNote, PageHeader, Progress, StatCard } from "@/components/ui/misc";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -36,6 +37,7 @@ export default async function StudentDashboard() {
     supabase.rpc("my_placements"),
     supabase.from("announcements").select("id, title, body, published_at").order("is_pinned", { ascending: false }).order("published_at", { ascending: false }).limit(2),
   ]);
+  const points = await pointsFor(supabase, user.studentId, 5);
   const submitted = new Set((subs ?? []).map((s) => s.assignment_id));
   const pending = (assignments ?? []).filter((a) => !submitted.has(a.id) && a.deadline > now);
   const doneCount = (assignments ?? []).filter((a) => submitted.has(a.id)).length;
@@ -138,6 +140,11 @@ export default async function StudentDashboard() {
             ) : <p className="text-muted">No placement activity yet.</p>}
           </CardBody>
         </Card>
+      </div>
+
+      <div className="mt-6">
+        <PointsCard summary={points.summary} rows={points.rows} title="My points"
+          action={<Link href="/student/points" className="text-sm font-medium text-brand-600 hover:underline">Full history</Link>} />
       </div>
 
       {!!ann?.length && (

@@ -111,3 +111,14 @@ Legend: ✅ done and tested · 🟡 built, not yet tested live · 🔶 partly bu
 - **Stages 3–5:** add the ❌/🔶 items for courses (learning objectives, module resources) and sessions (meeting link).
 - **Stages 6–10:** live-test assignments, projects, assessments, fees, certificates, internships, placements; add team projects, project mentor, assessment types, internship final evaluation, mock interviews, placement status names.
 - **Stages 11–14:** dashboards and alerts check, security and permission pass, responsive pass, deployment prep (needs Parth's approval for any hosted service).
+
+## Student points and behaviour score (added 28 Nov 2026)
+| Item | Status | Notes |
+| --- | --- | --- |
+| Ledger, balance from transactions, append-only with reversals | ✅ | `points_transactions`; balance = sum of rows |
+| Automatic rules: attendance, late streak, assignments (on time / late / missed / approved), mini-project, assessment | ✅ | database triggers on the real events; 47-check live script |
+| Duplicate protection | ✅ | one active row per rule + source; idempotency keys for manual awards |
+| Corrections, extensions, cancelled classes, withdrawn approvals | ✅ | reversal rows, never edits |
+| Behaviour bonus (trainer), deduction requests (admin approves), adjustments and reversals (admin) | ✅ | reasons required, audit log |
+| Configurable rules with versions, negative-balance switch | ✅ | Admin → Points & rules |
+| Student, trainer and admin screens | ✅ | My points, Student points, Points & rules, points card on the student profile |

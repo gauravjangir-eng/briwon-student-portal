@@ -116,6 +116,12 @@ describe.skipIf(!run)("database security & business rules", () => {
     });
     expect(r.error).toBeNull();
     expect((r.data as { student_code: string }).student_code).toMatch(new RegExp(`^BRI-${year}-\\d{4}$`));
+    // Remove the throwaway student again so repeated runs don't pile up records (and fees) in the database
+    const sid = (r.data as { student_id: string }).student_id;
+    await service.from("fees").delete().eq("student_id", sid);
+    await service.from("enrollments").delete().eq("student_id", sid);
+    await service.from("students").delete().eq("id", sid);
+    expect((await service.from("students").select("id").eq("id", sid)).data).toHaveLength(0);
   });
 
   it("only admins can admit students", async () => {
@@ -455,6 +461,27 @@ describe.skipIf(!run)("database security & business rules", () => {
     }
     expect((await anon.from("certificate_verification_attempts").select("id")).data ?? []).toHaveLength(0);
     expect((await student2.from("certificate_events").select("id")).data ?? []).toHaveLength(0);
+  });
+
+  // ---------- Student points ----------
+  it("points: ledger is written only by the database, idempotent, private, and append-only", async () => {
+    const key = crypto.randomUUID();
+    const first = await trainer.rpc("points_award_behaviour", { p_student: S1, p_points: 1, p_reason: "Integration test bonus", p_key: key });
+    expect(first.error).toBeNull();
+    const second = await trainer.rpc("points_award_behaviour", { p_student: S1, p_points: 1, p_reason: "Integration test bonus", p_key: key });
+    expect(second.data).toBe(first.data);
+    expect((await service.from("points_transactions").select("id").eq("source_id", key)).data).toHaveLength(1);
+    expect((await trainer2.rpc("points_award_behaviour", { p_student: S1, p_points: 1, p_reason: "Not my student", p_key: crypto.randomUUID() })).error).not.toBeNull();
+    expect((await student.rpc("points_award_behaviour", { p_student: S1, p_points: 1, p_reason: "Self award", p_key: crypto.randomUUID() })).error).not.toBeNull();
+    expect((await student.from("points_transactions").insert({ student_id: S1, points: 9, requested_points: 9, kind: "manual", source_type: "manual", source_id: "x", reason: "hack" })).error).not.toBeNull();
+    expect((await student.rpc("points_insert", { p_student: S1, p_points: 9, p_kind: "manual", p_rule: null, p_version: null, p_source_type: "manual", p_source_id: "y", p_reason: "hack" })).error).not.toBeNull();
+    expect((await student2.from("points_transactions").select("id").eq("id", first.data)).data).toHaveLength(0);
+    expect((await trainer2.from("points_transactions").select("id").eq("id", first.data)).data).toHaveLength(0);
+    expect((await student.from("points_transactions").select("id").eq("id", first.data)).data).toHaveLength(1);
+    expect((await trainer.from("points_rules").update({ points: 50 }).eq("key", "attendance_present").select("key")).data ?? []).toHaveLength(0);
+    expect((await service.from("points_transactions").delete().eq("id", first.data)).error).not.toBeNull();
+    expect((await admin.rpc("points_admin_reverse", { p_tx: first.data, p_reason: "Integration test cleanup" })).error).toBeNull();
+    expect((await admin.rpc("points_admin_reverse", { p_tx: first.data, p_reason: "Integration test cleanup" })).error).not.toBeNull();
   });
 
   // ---------- Invitations ----------

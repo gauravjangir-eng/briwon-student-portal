@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { ArrowRightLeft, FileText, Mail, Pencil, Plus } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { batchOptions, eligibilityFor } from "@/lib/queries";
+import { batchOptions, eligibilityFor, pointsFor } from "@/lib/queries";
+import { PointsCard, PointsStaffActions } from "@/components/points";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { DescriptionList, EmptyState, PageHeader } from "@/components/ui/misc";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -42,6 +43,10 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
     isAdmin ? batchOptions(supabase, user) : Promise.resolve([]),
   ]);
 
+  const [points, { data: bonusRule }] = await Promise.all([
+    pointsFor(supabase, id, 6),
+    supabase.from("points_rules").select("points, enabled").eq("key", "behaviour_bonus").single(),
+  ]);
   const active = (enrollments ?? []).find((e) => e.status === "active") ?? (enrollments ?? []).find((e) => e.status === "completed");
   const elig = active ? await eligibilityFor(supabase, active.id) : null;
 
@@ -229,6 +234,10 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
             </CardBody>
           </Card>
         )}
+
+        <PointsCard summary={points.summary} rows={points.rows}
+          action={<Link href={`/academics/points?student=${s.id}`} className="text-sm font-medium text-brand-600 hover:underline">Full history</Link>}
+          footer={bonusRule?.enabled && <PointsStaffActions studentId={s.id} isAdmin={isAdmin} maxBonus={bonusRule.points} />} />
 
         <Card>
           <CardHeader title="Internship & placement" />

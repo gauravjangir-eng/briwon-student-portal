@@ -34,7 +34,8 @@ export function dbError(error: { message?: string; code?: string } | null | unde
   if (error.code === "23505") return fail("This record already exists (duplicate).");
   if (error.code === "42501") return fail(error.message?.includes("row-level security") ? "You do not have permission to do that." : error.message || "Not allowed.");
   if (error.code === "23503") return fail("This record is linked to other records and cannot be changed that way.");
-  if (error.code === "23514") return fail("Some values are outside the allowed range.");
+  // Raised by our own checks with a readable message; plain constraint violations stay generic.
+  if (error.code === "23514") return fail(error.message && !/violates check constraint/i.test(error.message) ? error.message : "Some values are outside the allowed range.");
   // Messages raised deliberately by our SQL functions (P0001) are user-friendly.
   if (error.code === "P0001" && error.message) return fail(error.message);
   console.error("[db]", error);

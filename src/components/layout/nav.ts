@@ -1,5 +1,5 @@
 import {
-  Award, BarChart3, BookOpen, Briefcase, CalendarDays, CalendarCheck, ClipboardCheck, ClipboardList, FileText, FolderKanban,
+  Award, BarChart3, Coins, BookOpen, Briefcase, CalendarDays, CalendarCheck, ClipboardCheck, ClipboardList, FileText, FolderKanban,
   GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserRoundSearch, Wallet, Layers, Plane, IdCard, Building2,
   type LucideIcon,
 } from "lucide-react";
@@ -34,6 +34,7 @@ export const NAV: Record<Role, NavSection[]> = {
     ] },
     { title: "Academy", items: [
       { href: "/announcements", label: "Announcements", icon: Megaphone },
+      { href: "/admin/points", label: "Points & rules", icon: Coins },
       { href: "/admin/reports", label: "Reports & exports", icon: BarChart3 },
       { href: "/admin/audit", label: "Audit log", icon: History },
       { href: "/admin/settings", label: "Settings", icon: Settings },
@@ -49,6 +50,7 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/academics/projects", label: "Projects", icon: FolderKanban },
       { href: "/academics/assessments", label: "Assessments", icon: FileText },
       { href: "/trainer/certificates", label: "Certificate progress", icon: Award },
+      { href: "/academics/points", label: "Student points", icon: Coins },
     ] },
     { title: "Careers", items: [
       { href: "/academics/internships", label: "Internships", icon: Plane },
@@ -68,6 +70,7 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/student/certificate", label: "Certificate", icon: GraduationCap },
     ] },
     { title: "My records", items: [
+      { href: "/student/points", label: "My points", icon: Coins },
       { href: "/student/fees", label: "Fees", icon: Wallet },
       { href: "/student/internship", label: "Internship", icon: Plane },
       { href: "/student/placement", label: "Placement", icon: Building2 },

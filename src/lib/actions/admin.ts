@@ -18,7 +18,11 @@ export async function runDailyAlerts(): Promise<ActionResult> {
   const { data, error } = await supabase.rpc("run_daily_alerts");
   if (error) return dbError(error);
   const r = data as Record<string, number>;
-  return ok(`Sent ${r.attendance_warnings} attendance warning(s), ${r.deadline_reminders} deadline reminder(s) and ${r.low_performance} low-performance alert(s).`);
+  // Points: finalise classes that ended over a day ago and apply "missed assignment" penalties (both idempotent)
+  const { data: pts, error: ptsError } = await supabase.rpc("run_points_jobs");
+  if (ptsError) return dbError(ptsError);
+  const p = pts as Record<string, number>;
+  return ok(`Sent ${r.attendance_warnings} attendance warning(s), ${r.deadline_reminders} deadline reminder(s) and ${r.low_performance} low-performance alert(s). Points: ${p.sessions_finalized} class(es) finalised.`);
 }
 
 // ---------- Invitations ----------

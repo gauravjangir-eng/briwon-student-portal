@@ -78,3 +78,15 @@ export async function currentEnrollment(supabase: Supa, studentId: string) {
     .eq("student_id", studentId).in("status", ["active", "completed"]).order("status").order("created_at", { ascending: false }).limit(1).maybeSingle();
   return data;
 }
+
+/** Points summary and recent history for one student (access checked in the database). */
+export async function pointsFor(supabase: Supa, studentId: string, limit = 200) {
+  const [{ data: summary }, { data: rows }] = await Promise.all([
+    supabase.from("student_points_summary").select("balance, earned, deducted, corrections").eq("student_id", studentId).maybeSingle(),
+    supabase.rpc("points_history", { p_student: studentId, p_limit: limit }),
+  ]);
+  return {
+    summary: { balance: summary?.balance ?? 0, earned: summary?.earned ?? 0, deducted: summary?.deducted ?? 0, corrections: summary?.corrections ?? 0 },
+    rows: rows ?? [],
+  };
+}
