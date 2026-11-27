@@ -59,11 +59,11 @@ export const trainerSchema = z.object({
 
 export const courseSchema = z.object({
   id: uuid.optional(),
-  code: z.string().regex(/^[A-Za-z0-9-]{2,20}$/, "2–20 letters, numbers or dashes").transform((v) => v.toUpperCase()),
-  name: z.string().min(2).max(150),
-  description: z.string().max(2000).optional(),
-  requirements: z.string().max(1000).optional(),
-  duration_weeks: z.coerce.number().int().min(1).max(260),
+  code: z.string("Enter a course code").regex(/^[A-Za-z0-9-]{2,20}$/, "2–20 letters, numbers or dashes").transform((v) => v.toUpperCase()),
+  name: z.string("Enter the course name").min(2, "Enter the course name").max(150, "Keep the name under 150 characters"),
+  description: z.string().max(2000, "Keep the description under 2000 characters").optional(),
+  requirements: z.string().max(1000, "Keep the requirements under 1000 characters").optional(),
+  duration_weeks: z.coerce.number({ message: "Enter the duration in weeks" }).int("Use whole weeks").min(1, "At least 1 week").max(260, "At most 260 weeks"),
   fee_amount: money,
   status: z.enum(["active", "archived"]).default("active"),
 });
@@ -71,23 +71,24 @@ export const courseSchema = z.object({
 export const moduleSchema = z.object({
   id: uuid.optional(),
   course_id: uuid,
-  title: z.string().min(2).max(150),
-  description: z.string().max(1000).optional(),
-  position: z.coerce.number().int().min(1).max(200),
+  title: z.string("Enter a module title").min(2, "Enter a module title").max(150, "Keep the title under 150 characters"),
+  description: z.string().max(1000, "Keep the description under 1000 characters").optional(),
+  position: z.coerce.number({ message: "Enter a position" }).int("Use a whole number").min(1, "Position starts at 1").max(200, "Position is too large"),
 });
 
 export const batchSchema = z.object({
   id: uuid.optional(),
-  course_id: uuid,
-  code: z.string().regex(/^[A-Za-z0-9-]{2,30}$/, "2–30 letters, numbers or dashes").transform((v) => v.toUpperCase()),
-  name: z.string().min(2).max(120),
+  course_id: z.guid("Select a course"),
+  code: z.string("Enter a batch code").regex(/^[A-Za-z0-9-]{2,30}$/, "2–30 letters, numbers or dashes").transform((v) => v.toUpperCase()),
+  name: z.string("Enter the batch name").min(2, "Enter the batch name").max(120, "Keep the name under 120 characters"),
   start_date: date,
   end_date: date,
-  schedule_days: z.array(z.coerce.number().int().min(0).max(6)).min(1, "Pick at least one day"),
-  class_start_time: z.string().regex(/^\d{2}:\d{2}$/),
-  class_end_time: z.string().regex(/^\d{2}:\d{2}$/),
-  capacity: z.coerce.number().int().min(1).max(500),
-  location: z.string().max(120).optional(),
+  schedule_days: z.array(z.coerce.number().int().min(0).max(6), "Pick at least one day").min(1, "Pick at least one day"),
+  class_start_time: z.string("Enter a start time").regex(/^\d{2}:\d{2}$/, "Enter a start time"),
+  class_end_time: z.string("Enter an end time").regex(/^\d{2}:\d{2}$/, "Enter an end time"),
+  capacity: z.coerce.number({ message: "Enter the capacity" }).int("Use a whole number").min(1, "At least 1 seat").max(500, "At most 500 seats"),
+  location: z.string().max(120, "Keep the location under 120 characters").optional(),
+  trainer_id: z.guid().optional(),
   status: z.enum(["planned", "active", "completed", "cancelled"]).default("planned"),
 }).refine((v) => v.end_date >= v.start_date, { message: "End date must be after start date", path: ["end_date"] })
   .refine((v) => v.class_end_time > v.class_start_time, { message: "End time must be after start time", path: ["class_end_time"] });

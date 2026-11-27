@@ -18,7 +18,7 @@ export async function saveCourse(_: Prev, formData: FormData): Promise<ActionRes
   const { data, error } = id
     ? await supabase.from("courses").update(payload).eq("id", id).select("id").single()
     : await supabase.from("courses").insert(payload).select("id").single();
-  if (error) return dbError(error);
+  if (error) return error.code === "23505" ? fail("Another course already uses that code.", { code: ["Already used"] }) : dbError(error);
   revalidatePath("/admin/courses");
   return ok(id ? "Course updated." : "Course created.", { id: data.id });
 }
@@ -70,13 +70,18 @@ export async function saveBatch(_: Prev, formData: FormData): Promise<ActionResu
   await requireRole("admin");
   const parsed = parseForm(batchSchema, formData);
   if (parsed.error) return parsed.error;
-  const { id, ...v } = parsed.data;
+  const { id, trainer_id, ...v } = parsed.data;
   const supabase = await createClient();
   const payload = { ...v, location: v.location ?? null };
   const { data, error } = id
     ? await supabase.from("batches").update(payload).eq("id", id).select("id").single()
     : await supabase.from("batches").insert(payload).select("id").single();
-  if (error) return dbError(error);
+  if (error) return error.code === "23505" ? fail("Another batch already uses that code.", { code: ["Already used"] }) : dbError(error);
+  // A trainer can be picked while creating a batch; later changes go through the batch's Trainers card.
+  if (!id && trainer_id) {
+    const { error: tErr } = await supabase.from("batch_trainers").insert({ batch_id: data.id, trainer_id, is_primary: true });
+    if (tErr) return ok("Batch created, but the trainer could not be assigned. Assign them from the batch page.", { id: data.id });
+  }
   revalidatePath("/admin/batches");
   return ok(id ? "Batch updated." : "Batch created.", { id: data.id });
 }
@@ -116,12 +121,16 @@ export async function generateSessions(_: Prev, formData: FormData): Promise<Act
 
 export async function enrollStudent(_: Prev, formData: FormData): Promise<ActionResult> {
   await requireRole("admin");
-  const parsed = parseForm(z.object({ student_id: z.guid(), batch_id: z.guid(), fee_amount: z.coerce.number().min(0), fee_due: z.string().optional() }), formData);
+  const parsed = parseForm(z.object({
+    student_id: z.guid("Select a student"), batch_id: z.guid("Select a batch"),
+    fee_amount: z.coerce.number({ message: "Enter the fee" }).min(0, "Must be 0 or more"), fee_due: z.string().optional(),
+  }), formData);
   if (parsed.error) return parsed.error;
   const supabase = await createClient();
   const { error } = await supabase.rpc("enroll_student", { p_student: parsed.data.student_id, p_batch: parsed.data.batch_id, p_fee_amount: parsed.data.fee_amount, p_fee_due: parsed.data.fee_due });
   if (error) return error.code === "23505" ? fail("The student already has an active enrollment in this course.") : dbError(error);
   revalidatePath(`/students/${parsed.data.student_id}`);
+  revalidatePath(`/admin/batches/${parsed.data.batch_id}`);
   return ok("Student enrolled.");
 }
 

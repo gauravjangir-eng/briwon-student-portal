@@ -110,3 +110,15 @@ export function DescriptionList({ items, cols = 2 }: { items: [string, React.Rea
     </dl>
   );
 }
+
+/** Placeholder shown by route loading.tsx files while a page's data loads. */
+export function PageSkeleton() {
+  return (
+    <div className="animate-pulse" role="status" aria-label="Loading">
+      <div className="mb-6 space-y-2"><div className="h-7 w-56 rounded-lg bg-slate-200" /><div className="h-4 w-80 max-w-full rounded bg-slate-100" /></div>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {[0, 1, 2].map((i) => <div key={i} className="h-36 rounded-2xl border border-line bg-white" />)}
+      </div>
+    </div>
+  );
+}
