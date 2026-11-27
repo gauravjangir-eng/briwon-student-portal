@@ -10,7 +10,7 @@ import { ActionForm, FormField, SubmitButton } from "@/components/ui/client";
 import { Input, Textarea } from "@/components/ui/input";
 import { submitAssignment } from "@/lib/actions/student";
 import { fileUrl } from "@/lib/storage";
-import { formatDate, formatDateTime, humanize } from "@/lib/utils";
+import { formatDate, formatDateTime, submissionTypeLabel } from "@/lib/utils";
 
 export const metadata = { title: "Assignment" };
 
@@ -45,7 +45,7 @@ export default async function MyAssignment({ params }: { params: Promise<{ id: s
             <DescriptionList cols={1} items={[
               ["Module", a.modules?.title], ["Assigned", formatDate(a.assigned_on)], ["Description", a.description],
               ["Instructions", a.instructions && <span className="whitespace-pre-wrap">{a.instructions}</span>],
-              ["Accepted formats", a.submission_types.map(humanize).join(", ")],
+              ["Accepted formats", a.submission_types.map(submissionTypeLabel).join(", ")],
               ["Late submissions", a.late_policy === "none" ? "Not accepted" : a.late_policy === "grace" ? `Accepted up to ${st.late_submission_grace_days} days late (marked late)` : "Accepted (marked late)"],
               ["Attachments", a.attachment_paths.length ? a.attachment_paths.map((p) => <a key={p} href={fileUrl("course-files", p)!} className="flex items-center gap-1 text-brand-600 hover:underline"><Paperclip className="size-3.5" /> Download brief</a>) : null],
             ]} />
@@ -74,7 +74,7 @@ export default async function MyAssignment({ params }: { params: Promise<{ id: s
                   <input type="hidden" name="assignment_id" value={a.id} />
                   {now > deadline && sub?.status !== "revision_required" && <InfoNote tone="amber">The deadline has passed. This submission will be marked late.</InfoNote>}
                   {types.has("text") && <FormField label="Answer / notes" name="content_text"><Textarea id="content_text" name="content_text" defaultValue={sub?.content_text ?? ""} /></FormField>}
-                  {(types.has("url") || types.has("project_link")) && <FormField label={types.has("project_link") ? "Project / repository link" : "Link"} name="external_url"><Input id="external_url" name="external_url" type="url" placeholder="https://" defaultValue={sub?.external_url ?? ""} /></FormField>}
+                  {(types.has("url") || types.has("project_link")) && <FormField label={types.has("project_link") ? "GitHub / portfolio / project link" : "Link"} name="external_url"><Input id="external_url" name="external_url" type="url" placeholder="https://" defaultValue={sub?.external_url ?? ""} /></FormField>}
                   {types.has("file") && <FormField label="File" name="file" hint="PDF, image, ZIP, Word or PowerPoint up to 10 MB"><Input id="file" name="file" type="file" className="py-1.5" /></FormField>}
                   <SubmitButton className="w-full" pendingText="Submitting…">{sub ? "Resubmit" : "Submit"}</SubmitButton>
                 </ActionForm>

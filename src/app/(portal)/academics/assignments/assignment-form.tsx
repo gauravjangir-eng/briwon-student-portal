@@ -4,7 +4,7 @@ import { saveAssignment } from "@/lib/actions/academics";
 import { isoToAcademyInput, todayInAcademy } from "@/lib/utils";
 
 type A = { id: string; batch_id: string; module_id: string | null; title: string; description: string | null; instructions: string | null; assigned_on: string; deadline: string; max_marks: number; is_required: boolean; submission_types: string[]; late_policy: string; status: string };
-const TYPES: [string, string][] = [["text", "Text"], ["file", "File upload"], ["url", "External URL"], ["project_link", "Project link"]];
+const TYPES: [string, string][] = [["text", "Text answer"], ["file", "File upload"], ["url", "Link"], ["project_link", "GitHub / portfolio link"]];
 
 export function AssignmentForm({ a, batches, modules }: { a?: A; batches: { id: string; code: string; course_id: string }[]; modules: { id: string; title: string; course_id: string; position: number }[] }) {
   return (

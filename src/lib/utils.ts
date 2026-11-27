@@ -37,6 +37,10 @@ export function pct(value: number | string | null | undefined, digits = 0) {
   return `${Number(value).toFixed(digits)}%`;
 }
 
+/** Labels for assignment submission types */
+export const SUBMISSION_TYPE_LABELS: Record<string, string> = { text: "Text answer", file: "File upload", url: "Link", project_link: "GitHub / portfolio link" };
+export const submissionTypeLabel = (t: string) => SUBMISSION_TYPE_LABELS[t] ?? humanize(t);
+
 export function humanize(value: string | null | undefined) {
   if (!value) return "—";
   const s = value.replace(/_/g, " ");

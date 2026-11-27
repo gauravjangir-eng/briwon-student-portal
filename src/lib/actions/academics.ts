@@ -111,6 +111,10 @@ export async function saveAssignment(_: Prev, formData: FormData): Promise<Actio
   const supabase = await createClient();
   const { data: batch } = await supabase.from("batches").select("course_id").eq("id", v.batch_id).single();
   if (!batch) return fail("Batch not found.");
+  if (v.module_id) {
+    const { data: mod } = await supabase.from("modules").select("course_id").eq("id", v.module_id).single();
+    if (mod?.course_id !== batch.course_id) return fail("That module belongs to a different course.", { module_id: ["Pick a module from this batch's course"] });
+  }
   const attachment = getFile(formData, "attachment");
   let attachmentPaths: string[] | undefined;
   if (attachment) {

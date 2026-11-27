@@ -12,7 +12,7 @@ import { ActionForm, Dialog, FormField, SubmitButton } from "@/components/ui/cli
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { reviewSubmission } from "@/lib/actions/academics";
 import { fileUrl } from "@/lib/storage";
-import { formatDate, formatDateTime, humanize } from "@/lib/utils";
+import { formatDate, formatDateTime, submissionTypeLabel } from "@/lib/utils";
 import { AssignmentForm } from "../assignment-form";
 
 export const metadata = { title: "Assignment" };
@@ -44,7 +44,7 @@ export default async function AssignmentDetail({ params }: { params: Promise<{ i
           <CardBody>
             <DescriptionList cols={1} items={[
               ["Module", a.modules?.title], ["Assigned", formatDate(a.assigned_on)], ["Maximum marks", a.max_marks],
-              ["Submission types", a.submission_types.map(humanize).join(", ")],
+              ["Submission types", a.submission_types.map(submissionTypeLabel).join(", ")],
               ["Late policy", a.late_policy === "grace" ? "Accepted within grace period" : a.late_policy === "always" ? "Always accepted (late)" : "Not accepted"],
               ["Description", a.description], ["Instructions", a.instructions && <span className="whitespace-pre-wrap">{a.instructions}</span>],
               ["Attachments", a.attachment_paths.length ? a.attachment_paths.map((p) => <a key={p} href={fileUrl("course-files", p)!} className="flex items-center gap-1 text-brand-600 hover:underline"><Paperclip className="size-3.5" /> Download</a>) : null],
