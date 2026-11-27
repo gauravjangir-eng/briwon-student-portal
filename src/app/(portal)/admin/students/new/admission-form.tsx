@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
-import { SubmitButton } from "@/components/ui/client";
+import { SubmitButton, useKeepFormValues } from "@/components/ui/client";
 import { InfoNote } from "@/components/ui/misc";
 import { admitStudent } from "@/lib/actions/admin";
 import { todayInAcademy } from "@/lib/utils";
@@ -18,6 +18,7 @@ export function AdmissionForm({ courses, batches, canInvite, initial }: Props) {
   const [course, setCourse] = useState(initialCourse);
   const [fee, setFee] = useState(initialCourse ? String(courses.find((c) => c.id === initialCourse)!.fee) : "");
   const router = useRouter();
+  const { ref } = useKeepFormValues();
   const e = state?.errors ?? {};
 
   useEffect(() => {
@@ -27,7 +28,7 @@ export function AdmissionForm({ courses, batches, canInvite, initial }: Props) {
   }, [state, router]);
 
   return (
-    <form action={action} className="space-y-6" noValidate>
+    <form ref={ref} action={action} className="space-y-6" noValidate>
       {initial && <input type="hidden" name="lead_id" value={initial.lead_id} />}
       <Card>
         <CardHeader title="Student details" />

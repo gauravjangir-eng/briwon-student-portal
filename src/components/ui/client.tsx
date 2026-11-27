@@ -16,18 +16,37 @@ type Action = (prev: ActionResult | null, formData: FormData) => Promise<ActionR
 const FormStateContext = React.createContext<ActionResult | null>(null);
 const DialogCloseContext = React.createContext<(() => void) | null>(null);
 
+/**
+ * React 19 resets a form after every action, which wipes what the user typed when the server
+ * returns validation errors. This blocks that automatic reset; call `reset()` to clear on purpose.
+ */
+export function useKeepFormValues() {
+  const ref = useRef<HTMLFormElement>(null);
+  const allow = useRef(false);
+  // A native listener is needed: React does not run its own onReset handler for the reset it triggers.
+  useEffect(() => {
+    const form = ref.current;
+    if (!form) return;
+    const block = (e: Event) => { if (!allow.current) e.preventDefault(); };
+    form.addEventListener("reset", block);
+    return () => form.removeEventListener("reset", block);
+  }, []);
+  const reset = () => { allow.current = true; ref.current?.reset(); allow.current = false; };
+  return { ref, reset };
+}
+
 export function ActionForm({
   action, children, className, resetOnSuccess = false, redirectTo, onSuccessClose = true, successToast = true,
 }: { action: Action; children: React.ReactNode; className?: string; resetOnSuccess?: boolean; redirectTo?: string; onSuccessClose?: boolean; successToast?: boolean }) {
   const [state, formAction] = useActionState(action, null);
-  const ref = useRef<HTMLFormElement>(null);
+  const { ref, reset } = useKeepFormValues();
   const close = React.useContext(DialogCloseContext);
   const router = useRouter();
   useEffect(() => {
     if (!state) return;
     if (state.ok) {
       if (successToast && state.message) toast.success(state.message);
-      if (resetOnSuccess) ref.current?.reset();
+      if (resetOnSuccess) reset();
       if (onSuccessClose) close?.();
       if (redirectTo) router.push(redirectTo);
       else router.refresh();

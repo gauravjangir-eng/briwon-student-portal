@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-const phone = z.string().regex(/^[+\d][\d\s-]{6,18}$/, "Enter a valid phone number");
+const phone = z.string("Enter a valid phone number").regex(/^[+\d][\d\s-]{6,18}$/, "Enter a valid phone number");
 const optPhone = phone.optional();
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date");
+const date = z.string("Enter a valid date").regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date");
 const uuid = z.guid("Select a value");
 const money = z.coerce.number({ message: "Enter an amount" }).min(0, "Must be 0 or more").max(10_000_000, "Amount is too large");
 const url = z.url("Enter a full link starting with https://").refine((v) => /^https?:\/\//i.test(v), "Link must start with http:// or https://");
@@ -18,7 +18,7 @@ export const admissionSchema = z.object({
   batch_id: uuid,
   admission_date: date,
   address: z.string().max(500).optional(),
-  emergency_contact_name: z.string().min(2, "Enter a contact name").max(120),
+  emergency_contact_name: z.string("Enter a contact name").min(2, "Enter a contact name").max(120),
   emergency_contact_phone: phone,
   fee_amount: money,
   fee_due: date.optional(),
