@@ -70,8 +70,8 @@ Legend: ✅ done and tested · 🟡 built, not yet tested live · 🔶 partly bu
 ## 9. Certificates
 | Item | Status | Notes |
 | --- | --- | --- |
-| 8-rule eligibility checklist, configurable, grades | 🟡 | Stage 5: mini-projects now count only when approved |
-| Admin approval, number, PDF, QR, public verify page | 🟡 | PDF not checked visually |
+| 8-rule eligibility checklist, configurable, grades | ✅ | Stage 6: Passed / Pending / Not met per rule, admin dashboard, trainer progress page |
+| Admin approval, number, PDF, QR, public verify page, revocation | ✅ | Stage 6: verify by number or QR, revoke with reason and history; PDF downloads but not checked visually on paper |
 
 ## 10. Fees
 | Item | Status | Notes |

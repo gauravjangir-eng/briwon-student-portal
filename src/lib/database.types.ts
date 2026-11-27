@@ -343,16 +343,36 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"certificates": {
+                },"certificate_events": {
                   Row: {
-                    "approved_at": string | null,"approved_by": string | null,"certificate_number": string | null,"completion_date": string | null,"course_id": string,"created_at": string,"eligibility_snapshot": NonNullable<Json>,"enrollment_id": string,"grade": string | null,"id": string,"overall_pct": number | null,"requested_by": string | null,"revoked_reason": string | null,"signatory_name": string | null,"signatory_title": string | null,"status": string,"student_id": string,"updated_at": string,"verification_token": string
+                    "actor_id": string | null,"certificate_id": string,"event": string,"id": number,"reason": string | null,"recorded_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "approved_at"?: string | null,"approved_by"?: string | null,"certificate_number"?: string | null,"completion_date"?: string | null,"course_id": string,"created_at"?: string,"eligibility_snapshot"?: NonNullable<Json>,"enrollment_id": string,"grade"?: string | null,"id"?: string,"overall_pct"?: number | null,"requested_by"?: string | null,"revoked_reason"?: string | null,"signatory_name"?: string | null,"signatory_title"?: string | null,"status"?: string,"student_id": string,"updated_at"?: string,"verification_token"?: string
+                    "actor_id"?: string | null,"certificate_id": string,"event": string,"id"?: never,"reason"?: string | null,"recorded_at"?: string
                   }
                   Update: {
-                    "approved_at"?: string | null,"approved_by"?: string | null,"certificate_number"?: string | null,"completion_date"?: string | null,"course_id"?: string,"created_at"?: string,"eligibility_snapshot"?: NonNullable<Json>,"enrollment_id"?: string,"grade"?: string | null,"id"?: string,"overall_pct"?: number | null,"requested_by"?: string | null,"revoked_reason"?: string | null,"signatory_name"?: string | null,"signatory_title"?: string | null,"status"?: string,"student_id"?: string,"updated_at"?: string,"verification_token"?: string
+                    "actor_id"?: string | null,"certificate_id"?: string,"event"?: string,"id"?: never,"reason"?: string | null,"recorded_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "certificate_events_certificate_id_fkey"
+      columns: ["certificate_id"]
+isOneToOne: false
+      referencedRelation: "certificates"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"certificates": {
+                  Row: {
+                    "approved_at": string | null,"approved_by": string | null,"certificate_number": string | null,"completion_date": string | null,"course_id": string,"created_at": string,"eligibility_snapshot": NonNullable<Json>,"enrollment_id": string,"grade": string | null,"id": string,"overall_pct": number | null,"requested_by": string | null,"revoked_at": string | null,"revoked_by": string | null,"revoked_reason": string | null,"signatory_name": string | null,"signatory_title": string | null,"status": string,"student_id": string,"updated_at": string,"verification_token": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approved_at"?: string | null,"approved_by"?: string | null,"certificate_number"?: string | null,"completion_date"?: string | null,"course_id": string,"created_at"?: string,"eligibility_snapshot"?: NonNullable<Json>,"enrollment_id": string,"grade"?: string | null,"id"?: string,"overall_pct"?: number | null,"requested_by"?: string | null,"revoked_at"?: string | null,"revoked_by"?: string | null,"revoked_reason"?: string | null,"signatory_name"?: string | null,"signatory_title"?: string | null,"status"?: string,"student_id": string,"updated_at"?: string,"verification_token"?: string
+                  }
+                  Update: {
+                    "approved_at"?: string | null,"approved_by"?: string | null,"certificate_number"?: string | null,"completion_date"?: string | null,"course_id"?: string,"created_at"?: string,"eligibility_snapshot"?: NonNullable<Json>,"enrollment_id"?: string,"grade"?: string | null,"id"?: string,"overall_pct"?: number | null,"requested_by"?: string | null,"revoked_at"?: string | null,"revoked_by"?: string | null,"revoked_reason"?: string | null,"signatory_name"?: string | null,"signatory_title"?: string | null,"status"?: string,"student_id"?: string,"updated_at"?: string,"verification_token"?: string
                   }
                   Relationships: [
                     {
@@ -376,6 +396,12 @@ isOneToOne: true
     },{
       foreignKeyName: "certificates_requested_by_fkey"
       columns: ["requested_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "certificates_revoked_by_fkey"
+      columns: ["revoked_by"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
@@ -1170,6 +1196,14 @@ isOneToOne: true
 "certificate_eligibility":
 { Args: { "p_enrollment": string }; Returns: Json
                            },
+"certificate_overview":
+{ Args: { "p_batch"?: string }; Returns: {
+              "eligibility": Json,"enrollment_id": string
+            }[]
+                           },
+"certificate_token_by_number":
+{ Args: { "p_number": string }; Returns: string
+                           },
 "enroll_student":
 { Args: { "p_batch": string,"p_fee_amount": number,"p_fee_due"?: string,"p_student": string }; Returns: string
                            },
@@ -1200,6 +1234,12 @@ isOneToOne: true
 "mark_notifications_read":
 { Args: { "p_ids"?: (string)[] }; Returns: undefined
                            },
+"my_batch_ids":
+{ Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
+"my_enrolled_batch_ids":
+{ Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
 "my_placements":
 { Args: Record<PropertyKey, never>; Returns: {
               "applied_on": string,"company": string,"id": string,"job_role": string,"offer_details": string,"outcome": string,"status": string,"updated_at": string
@@ -1215,6 +1255,9 @@ isOneToOne: true
                            },
 "my_student_id":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"my_taught_student_ids":
+{ Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
 "my_trainer_id":
 { Args: Record<PropertyKey, never>; Returns: string

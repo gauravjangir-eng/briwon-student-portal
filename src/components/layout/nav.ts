@@ -48,6 +48,7 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/academics/assignments", label: "Assignments", icon: ClipboardList },
       { href: "/academics/projects", label: "Projects", icon: FolderKanban },
       { href: "/academics/assessments", label: "Assessments", icon: FileText },
+      { href: "/trainer/certificates", label: "Certificate progress", icon: Award },
     ] },
     { title: "Careers", items: [
       { href: "/academics/internships", label: "Internships", icon: Plane },

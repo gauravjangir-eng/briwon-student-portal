@@ -433,6 +433,24 @@ describe.skipIf(!run)("database security & business rules", () => {
     }
   });
 
+  // ---------- Certificate management (Stage 6) ----------
+  it("certificate overview is limited by role; number lookup is public but only for issued certificates", async () => {
+    const all = (await admin.rpc("certificate_overview", {})).data ?? [];
+    const t1 = (await trainer.rpc("certificate_overview", {})).data ?? [];
+    const t2 = (await trainer2.rpc("certificate_overview", {})).data ?? [];
+    expect(all.length).toBeGreaterThan(t1.length);
+    expect(t1.length).toBeGreaterThan(0);
+    expect(t1.some((r) => t2.some((x) => x.enrollment_id === r.enrollment_id))).toBe(false);
+    expect((await student.rpc("certificate_overview", {})).data ?? []).toHaveLength(0);
+    expect((await anon.rpc("certificate_overview", {})).error).not.toBeNull();
+    const { data: issued } = await admin.from("certificates").select("certificate_number, verification_token").in("status", ["approved", "revoked"]).limit(1).maybeSingle();
+    if (issued) {
+      expect((await anon.rpc("certificate_token_by_number", { p_number: issued.certificate_number!.toLowerCase() })).data).toBe(issued.verification_token);
+    }
+    expect((await anon.rpc("certificate_token_by_number", { p_number: "BRI-CERT-1999-9999" })).data).toBeNull();
+    expect((await student2.from("certificate_events").select("id")).data ?? []).toHaveLength(0);
+  });
+
   // ---------- Invitations ----------
   it("inviting an admitted student links the new account to their record", async () => {
     const email = `invite.${Date.now()}@example.com`;
