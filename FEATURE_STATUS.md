@@ -52,10 +52,10 @@ Legend: ✅ done and tested · 🟡 built, not yet tested live · 🔶 partly bu
 ## 7. Assignments and submissions
 | Item | Status | Notes |
 | --- | --- | --- |
-| Create with instructions, batch, deadline, marks, attachment, late policy | 🟡 | |
-| Text, file, project link, GitHub/portfolio link submissions | 🟡 | |
-| All six submission statuses, history, timestamps | 🟡 | DB rules covered by integration tests |
-| Review, marks, feedback, revisions, approval | 🟡 | |
+| Create with instructions, batch, deadline, marks, attachment, late policy | ✅ | |
+| Text, file, project link, GitHub/portfolio link submissions | ✅ | |
+| All six submission statuses, history, timestamps | ✅ | DB rules covered by integration tests |
+| Review, marks, feedback, revisions, approval | ✅ | |
 | File type/size checks, private storage, isolation | ✅ | integration tests |
 
 ## 8. Projects and assessments
