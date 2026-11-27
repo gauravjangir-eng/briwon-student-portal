@@ -20,7 +20,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   const user = await requireRole("admin", "trainer");
   const { id } = await params;
   const supabase = await createClient();
-  const { data: s } = await supabase.from("class_sessions").select("*, batches(code, name)").eq("id", id).maybeSingle();
+  const { data: s } = await supabase.from("class_sessions").select("*, batches(code, name), trainers(full_name)").eq("id", id).maybeSingle();
   if (!s) notFound();
   const [{ data: roster }, { data: att }, { data: pending }, batches] = await Promise.all([
     supabase.from("enrollments").select("students(id, full_name, student_code)").eq("batch_id", s.batch_id).eq("status", "active"),
@@ -37,7 +37,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   return (
     <>
       <PageHeader back={{ href: "/academics/sessions", label: "Sessions" }} title={`${s.title} · ${s.batches?.code}`}
-        description={<span className="flex flex-wrap items-center gap-2">{formatDate(s.starts_at)}, {formatTime(s.starts_at)}–{formatTime(s.ends_at)} {s.location && <>· <MapPin className="size-3.5" />{s.location}</>} <StatusBadge status={s.status} /></span>}
+        description={<span className="flex flex-wrap items-center gap-2">{formatDate(s.starts_at)}, {formatTime(s.starts_at)}–{formatTime(s.ends_at)} {s.location && <>· <MapPin className="size-3.5" />{s.location}</>} · Trainer: {s.trainers?.full_name ?? "Not assigned"} <StatusBadge status={s.status} /></span>}
         actions={<>
           <Dialog title="Edit session" trigger={<Button variant="outline"><Pencil /> Reschedule</Button>}><SessionForm batches={batches} s={s} /></Dialog>
           {s.status === "scheduled" && <ConfirmAction action={setSessionStatus} fields={{ id: s.id, status: "completed" }} size="md" label="Mark completed" title="Mark this session as completed?" description="Student check-in closes." />}

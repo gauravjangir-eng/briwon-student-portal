@@ -20,10 +20,16 @@ export async function saveSession(_: Prev, formData: FormData): Promise<ActionRe
   if (parsed.error) return parsed.error;
   const v = parsed.data;
   const supabase = await createClient();
+  // Admins have no trainer record, so their new sessions go to the batch's (primary) trainer.
+  let trainerId = user.trainerId;
+  if (!v.id && !trainerId) {
+    const { data: bt } = await supabase.from("batch_trainers").select("trainer_id").eq("batch_id", v.batch_id).order("is_primary", { ascending: false }).limit(1).maybeSingle();
+    trainerId = bt?.trainer_id ?? null;
+  }
   const payload = {
     batch_id: v.batch_id, module_id: v.module_id ?? null, title: v.title, location: v.location ?? null,
     starts_at: academyLocalToIso(v.date, v.start_time), ends_at: academyLocalToIso(v.date, v.end_time),
-    ...(v.id ? {} : { trainer_id: user.trainerId }),
+    ...(v.id ? {} : { trainer_id: trainerId }),
   };
   const { error } = v.id ? await supabase.from("class_sessions").update(payload).eq("id", v.id) : await supabase.from("class_sessions").insert(payload);
   if (error) return dbError(error);
