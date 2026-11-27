@@ -19,7 +19,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     academy: st?.academy_name ?? "Briwon Academy", studentName: c.students?.full_name ?? "", studentCode: c.students?.student_code ?? "",
     courseName: c.courses?.name ?? "", completionDate: formatDate(c.completion_date), certificateNumber: c.certificate_number ?? "",
     grade: c.grade ?? "", signatoryName: c.signatory_name ?? "", signatoryTitle: c.signatory_title ?? "",
-    verifyUrl: `${env.siteUrl}/verify/${c.verification_token}`,
+    verifyUrl: `${env.siteUrl}/verify/${c.verification_token}`, issuedDate: formatDate(c.approved_at),
   });
   return new NextResponse(Buffer.from(pdf), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${c.certificate_number}.pdf"`, "Cache-Control": "private, no-store" } });
 }

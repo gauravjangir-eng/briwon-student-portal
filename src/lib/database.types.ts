@@ -363,6 +363,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"certificate_verification_attempts": {
+                  Row: {
+                    "certificate_number": string,"created_at": string,"id": number,"ip_hash": string,"success": boolean
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "certificate_number": string,"created_at"?: string,"id"?: never,"ip_hash": string,"success": boolean
+                  }
+                  Update: {
+                    "certificate_number"?: string,"created_at"?: string,"id"?: never,"ip_hash"?: string,"success"?: boolean
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"certificates": {
                   Row: {
                     "approved_at": string | null,"approved_by": string | null,"certificate_number": string | null,"completion_date": string | null,"course_id": string,"created_at": string,"eligibility_snapshot": NonNullable<Json>,"enrollment_id": string,"grade": string | null,"id": string,"overall_pct": number | null,"requested_by": string | null,"revoked_at": string | null,"revoked_by": string | null,"revoked_reason": string | null,"signatory_name": string | null,"signatory_title": string | null,"status": string,"student_id": string,"updated_at": string,"verification_token": string
@@ -1201,9 +1215,6 @@ isOneToOne: true
               "eligibility": Json,"enrollment_id": string
             }[]
                            },
-"certificate_token_by_number":
-{ Args: { "p_number": string }; Returns: string
-                           },
 "enroll_student":
 { Args: { "p_batch": string,"p_fee_amount": number,"p_fee_due"?: string,"p_student": string }; Returns: string
                            },
@@ -1264,6 +1275,9 @@ isOneToOne: true
                            },
 "next_code":
 { Args: { "p_prefix": string,"p_scope": string,"p_year"?: number }; Returns: string
+                           },
+"normalize_person_name":
+{ Args: { "p": string }; Returns: string
                            },
 "notify":
 { Args: { "p_body"?: string,"p_link"?: string,"p_recipient": string,"p_title": string,"p_type": string }; Returns: undefined
@@ -1326,6 +1340,11 @@ isOneToOne: true
                            },
 "verify_certificate":
 { Args: { "p_token": string }; Returns: {
+              "certificate_number": string,"completion_date": string,"course_name": string,"grade": string,"status": string,"student_name": string
+            }[]
+                           },
+"verify_certificate_by_number":
+{ Args: { "p_name": string,"p_number": string }; Returns: {
               "certificate_number": string,"completion_date": string,"course_name": string,"grade": string,"status": string,"student_name": string
             }[]
                            }

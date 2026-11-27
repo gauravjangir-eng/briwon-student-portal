@@ -440,14 +440,20 @@ describe.skipIf(!run)("database security & business rules", () => {
     const t2 = (await trainer2.rpc("certificate_overview", {})).data ?? [];
     expect(all.length).toBeGreaterThan(t1.length);
     expect(t1.length).toBeGreaterThan(0);
-    expect(t1.some((r) => t2.some((x) => x.enrollment_id === r.enrollment_id))).toBe(false);
+    expect(t1.some((r: { enrollment_id: string }) => t2.some((x: { enrollment_id: string }) => x.enrollment_id === r.enrollment_id))).toBe(false);
     expect((await student.rpc("certificate_overview", {})).data ?? []).toHaveLength(0);
     expect((await anon.rpc("certificate_overview", {})).error).not.toBeNull();
-    const { data: issued } = await admin.from("certificates").select("certificate_number, verification_token").in("status", ["approved", "revoked"]).limit(1).maybeSingle();
+    // Lookup by number needs the holder's name and runs only on the server (service role)
+    const { data: issued } = await admin.from("certificates").select("certificate_number, students(full_name)").in("status", ["approved", "revoked"]).limit(1).maybeSingle();
     if (issued) {
-      expect((await anon.rpc("certificate_token_by_number", { p_number: issued.certificate_number!.toLowerCase() })).data).toBe(issued.verification_token);
+      const num = issued.certificate_number!.toLowerCase();
+      const name = (issued.students as unknown as { full_name: string }).full_name;
+      expect((await anon.rpc("verify_certificate_by_number", { p_number: num, p_name: name })).error).not.toBeNull();
+      expect((await student.rpc("verify_certificate_by_number", { p_number: num, p_name: name })).error).not.toBeNull();
+      expect((await service.rpc("verify_certificate_by_number", { p_number: num, p_name: `  ${name.toUpperCase()} ` })).data).toHaveLength(1);
+      expect((await service.rpc("verify_certificate_by_number", { p_number: num, p_name: "Someone Else" })).data).toHaveLength(0);
     }
-    expect((await anon.rpc("certificate_token_by_number", { p_number: "BRI-CERT-1999-9999" })).data).toBeNull();
+    expect((await anon.from("certificate_verification_attempts").select("id")).data ?? []).toHaveLength(0);
     expect((await student2.from("certificate_events").select("id")).data ?? []).toHaveLength(0);
   });
 

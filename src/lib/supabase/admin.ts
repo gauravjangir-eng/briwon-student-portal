@@ -5,7 +5,8 @@ import type { Database } from "@/lib/database.types";
 
 /**
  * Service-role client. SERVER ONLY — bypasses RLS.
- * Used solely for Auth admin operations (sending invitations).
+ * Used only for Auth admin operations (sending invitations) and the rate-limited
+ * public certificate lookup by number + name (src/lib/actions/verify.ts).
  * Always authorize the caller with requireRole() before using it.
  */
 export function createAdminClient() {
