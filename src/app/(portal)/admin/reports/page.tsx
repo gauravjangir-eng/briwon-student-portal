@@ -6,7 +6,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
-import { SimpleBarChart } from "@/components/charts";
+import { SimpleBarChart } from "@/components/charts-lazy";
 
 export const metadata = { title: "Reports & exports" };
 

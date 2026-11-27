@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader, StatCard, Progress } from "@/components/ui/misc";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { DonutChart, SimpleBarChart } from "@/components/charts";
+import { DonutChart, SimpleBarChart } from "@/components/charts-lazy";
 import { formatCurrency, humanize } from "@/lib/utils";
 import { RunAlertsButton } from "./run-alerts";
 
