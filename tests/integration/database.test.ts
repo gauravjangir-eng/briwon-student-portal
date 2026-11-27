@@ -124,7 +124,8 @@ describe.skipIf(!run)("database security & business rules", () => {
   });
 
   it("prevents duplicate active enrollment in the same course", async () => {
-    const r = await admin.rpc("enroll_student", { p_student: S1, p_batch: FSWD, p_fee_amount: 0 });
+    // S2 stays active in FSWD (S1 completes the course in the certificate test)
+    const r = await admin.rpc("enroll_student", { p_student: S2, p_batch: FSWD, p_fee_amount: 0 });
     expect(r.error?.code).toBe("23505");
   });
 
@@ -290,6 +291,19 @@ describe.skipIf(!run)("database security & business rules", () => {
     expect(trainerWaive.data ?? []).toEqual([]);
   });
 
+  it("never credits more than the fee: no overpayment, no waiver on top of payments", async () => {
+    const me = (await admin.auth.getUser()).data.user!.id;
+    const { data: fees } = await admin.from("fees").select("id, total_amount, amount_paid, waived_amount");
+    const open = fees!.find((f) => f.id.startsWith("f0000000") && Number(f.total_amount) - Number(f.amount_paid) - Number(f.waived_amount) > 0)!;
+    const balance = Number(open.total_amount) - Number(open.amount_paid) - Number(open.waived_amount);
+    const over = await admin.from("payment_records").insert({ fee_id: open.id, amount: balance + 1, method: "cash", recorded_by: me });
+    expect(over.error?.message).toMatch(/more than the balance/);
+    if (Number(open.amount_paid) > 0) {
+      const waive = await admin.from("fees").update({ waived_amount: open.total_amount, waiver_reason: "Full scholarship test" }).eq("id", open.id);
+      expect(waive.error?.message).toMatch(/more than the total fee/);
+    }
+  });
+
   // ---------- Storage ----------
   it("protects private files: students cannot read each other's uploads", async () => {
     const path = `${S1}/documents/test-${Date.now()}.txt`;
@@ -340,5 +354,23 @@ describe.skipIf(!run)("database security & business rules", () => {
     expect(forged.error).not.toBeNull();
     await admin.from("lead_activities").delete().eq("id", acts![0]!.id);
     expect((await admin.from("lead_activities").select("id").eq("lead_id", lead!.id)).data).toHaveLength(1);
+  });
+
+  // ---------- Invitations ----------
+  it("inviting an admitted student links the new account to their record", async () => {
+    const email = `invite.${Date.now()}@example.com`;
+    const { data: s, error } = await admin.from("students").insert({ full_name: "Invite Check", email, phone: "+91 90000 00001" }).select("id").single();
+    expect(error).toBeNull();
+    const inv = await service.auth.admin.inviteUserByEmail(email);
+    expect(inv.error).toBeNull();
+    try {
+      const { data: linked } = await admin.from("students").select("profile_id").eq("id", s!.id).single();
+      expect(linked!.profile_id).toBe(inv.data.user!.id);
+      const { data: profile } = await admin.from("profiles").select("role").eq("id", inv.data.user!.id).single();
+      expect(profile!.role).toBe("student");
+    } finally {
+      await service.auth.admin.deleteUser(inv.data.user!.id);
+      await service.from("students").delete().eq("id", s!.id);
+    }
   });
 });

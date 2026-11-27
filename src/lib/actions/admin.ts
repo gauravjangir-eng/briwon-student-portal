@@ -143,6 +143,8 @@ export async function setStudentArchived(_: Prev, formData: FormData): Promise<A
   const archive = parsed.data.archive === "true";
   const { error } = await supabase.from("students").update({ archived_at: archive ? new Date().toISOString() : null, ...(archive ? { status: "inactive" } : {}) }).eq("id", parsed.data.id);
   if (error) return dbError(error);
+  // Archiving set the status to inactive; restoring brings the student back as active.
+  if (!archive) await supabase.from("students").update({ status: "active" }).eq("id", parsed.data.id).eq("status", "inactive");
   revalidatePath("/students");
   return ok(archive ? "Student archived. All academic and financial history is kept." : "Student restored.");
 }

@@ -16,11 +16,13 @@ export default async function StudentDashboard() {
   const user = await requireStudent();
   const supabase = await createClient();
   const [{ data: me }, en] = await Promise.all([
-    supabase.from("students").select("full_name, student_code, status").eq("id", user.studentId).single(),
+    supabase.from("students").select("full_name, student_code, status, archived_at").eq("id", user.studentId).single(),
     currentEnrollment(supabase, user.studentId),
   ]);
   if (!en) {
-    return (<><PageHeader title={`Welcome, ${me?.full_name.split(" ")[0]}`} /><Card><EmptyState title="You are not enrolled in a course yet" description="Please contact the academy office." /></Card></>);
+    return (<><PageHeader title={`Welcome, ${me?.full_name.split(" ")[0]}`} /><Card>{me?.archived_at
+      ? <EmptyState title="Your student record is archived" description="Your course records are kept, but they are hidden while the record is archived. Please contact the academy office." />
+      : <EmptyState title="You are not enrolled in a course yet" description="Please contact the academy office." />}</Card></>);
   }
   const now = new Date().toISOString();
   const [elig, { data: next }, { data: assignments }, { data: subs }, { data: feedback }, { data: fee }, { data: internship }, { data: placements }, { data: ann }] = await Promise.all([

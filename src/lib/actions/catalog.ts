@@ -147,10 +147,15 @@ export async function transferStudent(_: Prev, formData: FormData): Promise<Acti
 
 export async function setEnrollmentStatus(_: Prev, formData: FormData): Promise<ActionResult> {
   await requireRole("admin");
-  const parsed = parseForm(z.object({ id: z.guid(), student_id: z.guid(), status: z.enum(["withdrawn", "active"]) }), formData);
+  const parsed = parseForm(z.object({
+    id: z.guid(), student_id: z.guid(), status: z.enum(["withdrawn", "active"]), reason: z.string().trim().optional(),
+  }).refine((v) => v.status !== "withdrawn" || (v.reason?.length ?? 0) >= 5, { message: "Give a reason (5+ characters)", path: ["reason"] }), formData);
   if (parsed.error) return parsed.error;
   const supabase = await createClient();
-  const { error } = await supabase.from("enrollments").update({ status: parsed.data.status, ended_on: parsed.data.status === "withdrawn" ? new Date().toISOString().slice(0, 10) : null }).eq("id", parsed.data.id);
+  const withdrawing = parsed.data.status === "withdrawn";
+  const { data: current } = await supabase.from("enrollments").select("notes").eq("id", parsed.data.id).single();
+  const notes = withdrawing ? [current?.notes, `Withdrawn: ${parsed.data.reason}`].filter(Boolean).join("\n") : current?.notes;
+  const { error } = await supabase.from("enrollments").update({ status: parsed.data.status, ended_on: withdrawing ? new Date().toISOString().slice(0, 10) : null, notes }).eq("id", parsed.data.id);
   if (error) return dbError(error);
   revalidatePath(`/students/${parsed.data.student_id}`);
   return ok(parsed.data.status === "withdrawn" ? "Enrollment withdrawn." : "Enrollment re-activated.");

@@ -11,6 +11,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Uploads go through server actions (default limit 1 MB). Files are capped at 10 MB each
+  // and the admission form takes up to four, so allow 45 MB per request.
+  // The middleware buffers request bodies too (default 10 MB), so raise that to match.
+  experimental: { serverActions: { bodySizeLimit: "45mb" }, middlewareClientMaxBodySize: "45mb" },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

@@ -20,12 +20,12 @@ Legend: ✅ done and tested · 🟡 built, not yet tested live · 🔶 partly bu
 | Admission form with all fields, fee amount/status | ✅ | |
 | Student ID from the database (BRI-2026-0001) | ✅ | |
 | Duplicate email blocked | ✅ | |
-| Invitation flow, student sets own password | 🟡 | worked earlier through Mailpit; not re-tested tonight |
-| Document upload on admission | 🟡 | |
-| Edit details, lifecycle statuses (active, inactive, suspended, graduated, withdrawn) | 🟡 | |
-| Archive instead of delete, history kept | 🟡 | |
+| Invitation flow, student sets own password | ✅ | fixed in Stage 2: inviting an admitted student always failed |
+| Document upload on admission and on the profile | ✅ | fixed in Stage 2: files over 1 MB crashed the page |
+| Edit details, lifecycle statuses (active, inactive, suspended, graduated, withdrawn) | ✅ | |
+| Archive instead of delete, history kept | ✅ | restore now sets the student back to active |
 | Search, filters, pagination, CSV export | ✅ | |
-| Admit from enquiry | 🟡 | |
+| Admit from enquiry | ✅ | |
 
 ## 5. Courses, modules, batches, enrollment
 | Item | Status | Notes |
@@ -36,7 +36,7 @@ Legend: ✅ done and tested · 🟡 built, not yet tested live · 🔶 partly bu
 | Module learning resources | ❌ | |
 | Batch code, course, dates, schedule, trainer, capacity, status | ✅ | |
 | Enroll, duplicate / full / inactive batch blocked | ✅ | |
-| Transfer and withdraw, enrollment history | 🟡 | |
+| Transfer and withdraw, enrollment history | ✅ | withdrawal now asks for a reason |
 | Fee record on withdraw / re-enroll | 🔶 | withdrawing leaves the fee pending; re-enrolling creates a second fee record |
 
 ## 6. Sessions and attendance
@@ -77,7 +77,7 @@ Legend: ✅ done and tested · 🟡 built, not yet tested live · 🔶 partly bu
 | Item | Status | Notes |
 | --- | --- | --- |
 | Total, paid, balance, due date, status, partial payments, history | 🟡 | integration tests |
-| Discounts / waivers, receipts, append-only payments, overdue report | 🟡 | |
+| Discounts / waivers, receipts, append-only payments, overdue report | 🟡 | Stage 2: payments and waivers can no longer exceed the fee |
 | No card data stored | ✅ | |
 
 ## 11–12. Internships and placements

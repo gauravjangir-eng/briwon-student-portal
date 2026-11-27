@@ -137,7 +137,7 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
                       <TD className="font-medium">{e.courses?.name}</TD>
                       <TD>{e.batches?.code}</TD>
                       <TD className="whitespace-nowrap">{formatDate(e.enrolled_on)}{e.ended_on && <span className="block text-xs text-muted">to {formatDate(e.ended_on)}</span>}</TD>
-                      <TD><StatusBadge status={e.status} />{e.transferred_from && <span className="mt-1 block text-xs text-muted">via transfer</span>}</TD>
+                      <TD><StatusBadge status={e.status} />{e.transferred_from && <span className="mt-1 block text-xs text-muted">via transfer</span>}{e.notes && <span className="mt-1 block max-w-56 whitespace-pre-line text-xs text-muted">{e.notes}</span>}</TD>
                       {isAdmin && (
                         <TD className="text-right">
                           {e.status === "active" && (
@@ -155,8 +155,13 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
                                   <div className="flex justify-end"><SubmitButton>Transfer</SubmitButton></div>
                                 </ActionForm>
                               </Dialog>
-                              <ConfirmAction action={setEnrollmentStatus} fields={{ id: e.id, student_id: s.id, status: "withdrawn" }} label="Withdraw" variant="ghost"
-                                title="Withdraw from this course?" description="The record is kept for history and fees." confirmVariant="danger" />
+                              <Dialog title="Withdraw from this course?" description="The enrollment is kept for history and fees." trigger={<Button size="sm" variant="ghost">Withdraw</Button>}>
+                                <ActionForm action={setEnrollmentStatus}>
+                                  <input type="hidden" name="id" value={e.id} /><input type="hidden" name="student_id" value={s.id} /><input type="hidden" name="status" value="withdrawn" />
+                                  <FormField label="Reason" name="reason" required><Textarea id="reason" name="reason" /></FormField>
+                                  <div className="flex justify-end"><SubmitButton variant="danger">Withdraw</SubmitButton></div>
+                                </ActionForm>
+                              </Dialog>
                             </div>
                           )}
                         </TD>
