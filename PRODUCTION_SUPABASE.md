@@ -51,7 +51,7 @@ Then apply them:
 npx supabase db push
 ```
 
-- `db push` runs only the files in `supabase/migrations/` (20 today), in order, and records them. It **does not** load `supabase/seed.sql` (demo accounts with a known password), so do not add `--include-seed`.
+- `db push` runs only the files in `supabase/migrations/` (23 today), in order, and records them. It **does not** load `supabase/seed.sql` (demo accounts with a known password), so do not add `--include-seed`.
 - Never run `supabase db reset --linked`, `supabase/seed.sql`, the integration tests or `scripts/test-data` against production.
 - Later updates: commit new migration files, run `--dry-run`, take a backup (Dashboard → Database → Backups, or `npx supabase db dump -f backup.sql`), then `db push`.
 - When you are done, link back to staging (`npx supabase link --project-ref <staging ref>`) so you don't push to production by accident. Linking never touches your local Docker database.
@@ -65,7 +65,7 @@ npx supabase db push
 - **Email Templates:** paste `supabase/templates/invite.html` into *Invite user* and `supabase/templates/recovery.html` into *Reset password*. They link to `/auth/confirm` with a `token_hash`, which the app requires.
 - **SMTP Settings:** set up a real sender (Resend, Postmark, Amazon SES or Brevo) with an address on your domain. The built-in sender is limited to a few emails an hour and is not for production.
 - **Attack Protection / Passwords:** minimum length 8 or more with letters and digits; turn on leaked-password protection (Pro); keep the default rate limits.
-- **Multi-factor:** recommended for admin accounts.
+- **Multi-factor:** check TOTP (App Authenticator) is enabled; see *Two-step sign-in* below.
 
 Create the first admin:
 1. **Authentication → Users → Invite user** → the admin's real email.
@@ -100,7 +100,7 @@ You don't create these by hand: the migrations do (`20261127000400_storage.sql`,
 | `course-files` | **No** | 10 MB | assignment attachments (folder = batch id) |
 | `admin-files` | **No** | 10 MB | fee waiver documents (admins only) |
 
-All three must show **Private**. Files are only reachable through short-lived signed links that the app hands out after checking who is asking. (On Vercel, uploads above 4.5 MB fail until the upload change described in DEPLOYMENT.md is made.)
+All three must show **Private**. Files are only reachable through short-lived signed links that the app hands out after checking who is asking. Uploads go straight from the browser to these buckets, so Vercel's 4.5 MB request limit does not apply.
 
 SQL check (SQL Editor):
 ```sql

@@ -1,138 +1,169 @@
-# Deploying to Vercel (preview first)
+# Vercel preview with a staging database
 
-Checked on 28 Nov 2026 against branch `claude/project-thread-3nzqxh`.
+Updated 29 Nov 2026 for branch `claude/project-thread-3nzqxh` (on GitHub at commit `65f4df6` or later).
+
+The goal: a **Preview** copy of the portal on Vercel that talks only to a **staging** Supabase project with test data. No production database exists yet, and nothing here creates one or deploys to production.
+
+```
+Your laptop  ──git push──►  GitHub branch claude/project-thread-3nzqxh
+                                   │
+                                   ▼
+                     Vercel PREVIEW deployment  ──►  Supabase "briwon-staging" (test data only)
+
+GitHub main (only a .gitignore today)  ──►  Vercel PRODUCTION  (not used until you merge, much later)
+```
+
+Buttons and menu names below match the Supabase and Vercel dashboards as of late 2026; if a label differs slightly, look for the closest match.
 
 ## What the project needs
 
 | Setting | Value |
 | --- | --- |
 | Framework | **Next.js 15.5** (App Router). Vercel detects it automatically. |
-| Install command | default (`npm install`; Vercel uses the committed `package-lock.json`) |
-| Build command | default (`next build`, same as `npm run build`) |
-| Output directory | default (leave empty; Next.js manages `.next`) |
-| Root directory | `./` (the repository root) |
-| Node.js version | **22.x** (or 20.x). `package.json` requires Node 20.9 or newer. |
-| Function region | **Mumbai (bom1)**, next to the Supabase project, for speed |
+| Install / build / output | Vercel defaults (`npm install`, `next build`, `.next`) |
+| Root directory | `./` |
+| Node.js version | **22.x** |
+| Function region | **Mumbai (bom1)**, next to the Supabase project |
 | `vercel.json` | not needed |
 
-The production build was run on a clean copy of this branch: **it compiles and generates all 53 pages**, including with no secrets present (none are needed to build).
+### Environment variables (names only; values never go in chat, commits or screenshots)
 
-### Environment variables (names only)
-
-| Name | Secret? | Notes |
+| Name | Secret? | Staging value comes from |
 | --- | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | No | The hosted Supabase project URL. Built into the browser code, so set it **before** building. |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | No (protected by RLS) | The project's anon / publishable key. Also built in. |
-| `SUPABASE_SERVICE_ROLE_KEY` | **Yes** | Server only: invitations and the public certificate lookup. Mark it **Sensitive** in Vercel. Never give it a `NEXT_PUBLIC_` prefix. |
-| `NEXT_PUBLIC_SITE_URL` | No | The site's public address, used in invite emails and certificate QR codes. Different for Preview and Production (see below). |
+| `NEXT_PUBLIC_SUPABASE_URL` | No | staging project → Project Settings → Data API → **Project URL** |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | No (RLS protects data) | staging project → Project Settings → API Keys → **Publishable** key (or legacy *anon*) |
+| `SUPABASE_SERVICE_ROLE_KEY` | **Yes** | staging project → Project Settings → API Keys → **Secret** key (or legacy *service_role*). Mark **Sensitive** in Vercel. Never add a `NEXT_PUBLIC_` prefix. |
+| `NEXT_PUBLIC_SITE_URL` | No | The preview address (Part C, step 4) |
 
-Never paste these values into chat, issues, commits or screenshots. Copy them straight from the Supabase dashboard into Vercel.
+The secret key is read only in `src/lib/supabase/admin.ts`, which is marked server-only, so the build fails if browser code ever imports it.
 
-## Before you start: one thing to fix before production
+## How "preview uses staging only" is guaranteed
 
-**Uploads over 4.5 MB will fail on Vercel.** Vercel limits every request to a server function to 4.5 MB. The portal currently sends files through the server and allows up to 10 MB per file (and the admission form can carry four files at once). Locally this works; on Vercel, files between 4.5 MB and 10 MB will be rejected.
-- For **preview testing**, use files under 4 MB.
-- Before **production**, either lower the limit to 4 MB per file or switch uploads to go straight from the browser to Supabase Storage with signed upload links (recommended; keeps the 10 MB limit). Ask Claude to make this change.
+1. In Vercel, every variable is ticked for **Preview only**. Production has **no** variables at all until go-live, so even an accidental production build could not reach any database.
+2. Only one Supabase project exists for now (`briwon-staging`). There is nothing production to leak into.
+3. Don't use the **Supabase ↔ Vercel integration** (the "Connect to Vercel" button in Supabase or "Supabase" in the Vercel Marketplace). It writes the same keys into Production and Preview at once. Add the variables by hand as below.
+4. After deploying, the portal's **Settings** page shows *Connected database: `<staging-ref>.supabase.co` (hosted)*. That is your proof.
 
-## Step 1. Create hosted Supabase projects
+---
 
-The local Supabase in Docker cannot be used by Vercel. Create hosted projects at https://supabase.com/dashboard:
-- **`briwon-staging`**: used by Preview deployments. Throwaway test data is fine here.
-- **`briwon-production`**: used only by Production, created when you are ready to go live. Real academy data only.
+## Part A. Create the staging Supabase project (about 10 minutes)
 
-Region: **South Asia (Mumbai)**. The free plan is enough for staging.
+1. Open https://supabase.com/dashboard and sign in.
+2. Click **New project**.
+   - Organization: yours. Name: **`briwon-staging`**.
+   - Database password: click **Generate a password** and save it in your password manager. You need it once in Part B.
+   - Region: **South Asia (Mumbai)**. Plan: **Free** is fine for staging.
+   - Click **Create new project** and wait until the dashboard says the project is ready (1–2 minutes).
+3. Note the **project ref**: it is the random part of the dashboard address, `supabase.com/dashboard/project/<ref>`. It isn't secret.
 
-Apply the database schema (migrations only, **no demo or test data**). From the project folder:
+## Part B. Put the database structure into staging (from your laptop)
 
-```bash
-npx supabase login
-```
+Open a terminal in the project folder (`briwon-portal-code`). These commands talk to the **staging** project only; your local Docker database is not touched.
 
-```bash
-npx supabase link --project-ref <your staging project ref>
-```
+1. Sign the CLI in to Supabase (a browser window opens; approve it):
+   ```powershell
+   npx supabase login
+   ```
+2. Link the folder to staging (asks for the staging database password from Part A):
+   ```powershell
+   npx supabase link --project-ref <staging ref>
+   ```
+3. See what would run, without changing anything. It should list the 23 migration files:
+   ```powershell
+   npx supabase db push --dry-run
+   ```
+4. Apply them:
+   ```powershell
+   npx supabase db push
+   ```
+   This creates the tables, security rules, storage buckets and the two scheduled jobs. It does **not** load `seed.sql` (demo accounts with a known password); never add `--include-seed`. If it stops with an error about `pg_cron`, open the staging dashboard → **Database → Extensions**, switch on **pg_cron**, and run the command again.
 
-```bash
-npx supabase db push
-```
+Never run `supabase db reset --linked`, `seed.sql`, the integration tests or `scripts/test-data` against a hosted project.
 
-`db push` applies the 20 files in `supabase/migrations/` (tables, security rules, storage buckets). It does **not** load `supabase/seed.sql`. Never run `seed.sql`, the integration tests or `scripts/test-data` against a hosted project. Your local Docker database is not affected by linking.
+## Part C. Staging sign-in settings (Supabase dashboard, staging project)
 
-Create the first admin:
-1. Supabase dashboard → **Authentication → Users → Invite user** → your admin email.
-2. **SQL Editor** → run (with your email):
-   `update public.profiles set role = 'admin' where email = '<admin email>';`
+1. **Authentication → Sign In / Providers → Email**: turn **Allow new users to sign up** **off**. Click **Save**.
+2. **Authentication → Emails → Templates**:
+   - *Invite user*: replace the body with the contents of `supabase/templates/invite.html`. **Save**.
+   - *Reset password*: replace the body with `supabase/templates/recovery.html`. **Save**.
+3. **Authentication → Multi-Factor**: check **TOTP (App Authenticator)** is enabled.
+4. **Authentication → URL Configuration**: leave for now; you fill it in Part F once you know the preview address.
 
-Auth settings (dashboard → **Authentication**):
-- **URL Configuration → Site URL:** the preview URL for staging (Step 4), later `https://portal.briwonacademy.com` for production.
-- **Redirect URLs:** add `https://*.vercel.app/auth/confirm**` for staging, and `https://<your domain>/auth/confirm**` for production.
-- **Email Templates:** paste `supabase/templates/invite.html` into *Invite user* and `supabase/templates/recovery.html` into *Reset password*.
-- **Sign In / Providers:** keep "Allow new users to sign up" **off**.
-- **Emails:** the built-in sender only sends a few emails per hour. That is enough for preview testing; production needs custom SMTP (Resend, Postmark, Amazon SES or Brevo).
+The built-in email sender only sends a few emails an hour. That is enough for preview testing.
 
-## Step 2. Connect GitHub to Vercel
+## Part D. Create the Vercel project without anything going live
 
-1. Make sure the branch is on GitHub: `git push -u origin claude/project-thread-3nzqxh`.
-2. Go to https://vercel.com/new and sign in (with GitHub is simplest).
-3. **Import Git Repository** → if the repo is not listed, click **Adjust GitHub App Permissions** and allow access to `gauravjangir-eng/briwon-student-portal` only.
-4. Select **briwon-student-portal** → **Import**.
+1. Open https://vercel.com/new and sign in with **GitHub**.
+2. Under **Import Git Repository**, find **briwon-student-portal**. If it isn't listed, click **Adjust GitHub App Permissions**, choose **Only select repositories**, pick `gauravjangir-eng/briwon-student-portal`, **Save**, and come back.
+3. Click **Import** next to it.
+4. On the configure screen:
+   - Project Name: `briwon-student-portal`
+   - Framework Preset: **Next.js**
+   - Root Directory: `./`
+   - Build and Output Settings: leave as they are
+   - Environment Variables: **leave empty**
+   - Click **Deploy**.
+5. **This first build is expected to fail**, and that is the safe outcome. Vercel always builds the `main` branch first, and `main` only contains a `.gitignore`, so there is no app to build and nothing goes live. Click **Continue to Dashboard** (or open the project from https://vercel.com/dashboard).
 
-## Step 3. Configure the project
+## Part E. Project settings (Vercel → your project → **Settings**)
 
-On the import screen:
-- **Project Name:** `briwon-student-portal`
-- **Framework Preset:** Next.js (auto-detected)
-- **Root Directory:** `./`
-- Build and Output Settings: leave defaults
-- Environment Variables: leave empty for now (you add them per environment in Step 4)
-- Click **Deploy**.
+1. **Environments → Production → Branch Tracking**: Production branch is **`main`**. (Older layout: **Git → Production Branch**.) Every other branch, including `claude/project-thread-3nzqxh`, becomes a Preview.
+2. **Build and Deployment → Node.js Version**: **22.x** → **Save**.
+3. **Functions → Function Region**: **Mumbai, India (bom1)** → **Save**.
+4. **Deployment Protection → Vercel Authentication**: **On** (Standard Protection). Only people signed in to your Vercel team can open previews.
+5. **Environment Variables**: add the four variables. For each one:
+   - Click **Add New** (or **Add Environment Variable**).
+   - **Key**: the name from the table above.
+   - **Value**: copy it from the **staging** Supabase project and paste it straight in.
+   - **Environments**: untick **Production** and **Development**; leave only **Preview** ticked.
+   - For `SUPABASE_SERVICE_ROLE_KEY` only: switch on **Sensitive**.
+   - **Save**.
 
-This first deployment builds `main`, which only contains the initial commit, so it will fail or deploy an empty page. That is expected and harmless: **nothing real goes to production**.
+   For `NEXT_PUBLIC_SITE_URL` use `https://example.invalid` as a placeholder for now; you replace it in Part F.
 
-Then, in the project's **Settings**:
-- **Git → Production Branch:** `main`. Every other branch (including `claude/project-thread-3nzqxh`) becomes a **Preview** deployment. Production only changes when something is merged into `main`.
-- **Build & Deployment → Node.js Version:** 22.x
-- **Functions → Function Region:** Mumbai, India (bom1)
-- **Deployment Protection:** keep **Vercel Authentication** on for previews, so only you (signed in to Vercel) can open them.
+   When you're done, the list shows four variables, each labelled **Preview** only. If any says *Production* or *All Environments*, edit it.
 
-## Step 4. Add environment variables (Preview only for now)
+## Part F. Deploy the preview
 
-**Settings → Environment Variables.** For each variable, tick **Preview** only (not Production), paste the value from the **staging** Supabase project, and for the service role key switch on **Sensitive**:
+1. Go to the **Deployments** tab → **Create Deployment** (top right; in some layouts it's under the **⋯** menu).
+2. Type the branch name `claude/project-thread-3nzqxh` → **Create Deployment**. (Pushing a new commit to that branch also starts a preview by itself.)
+3. Wait 2–4 minutes for **Ready**. Check that the deployment shows **Preview**, not Production.
+4. Open the deployment and copy the **branch domain**. It looks like `briwon-student-portal-git-claude-project-thread-3nzqxh-<team>.vercel.app` and stays the same for every new deploy of this branch (Vercel shortens very long names; use exactly what it shows).
+5. **Settings → Environment Variables** → `NEXT_PUBLIC_SITE_URL` → **Edit** → `https://<that branch domain>` (Preview only) → **Save**.
+6. **Supabase staging → Authentication → URL Configuration**:
+   - **Site URL**: `https://<that branch domain>` → **Save**.
+   - **Redirect URLs → Add URL**: `https://<that branch domain>/auth/confirm**` → **Save**.
+7. Back in Vercel → **Deployments** → the newest preview → **⋯ → Redeploy** (leave "Use existing Build Cache" off). The `NEXT_PUBLIC_` values are built into the app, so a redeploy is needed after changing them.
 
-- `NEXT_PUBLIC_SUPABASE_URL`: staging Project URL (Supabase → Project Settings → Data API)
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`: staging anon / publishable key (Project Settings → API Keys)
-- `SUPABASE_SERVICE_ROLE_KEY`: staging service_role / secret key (**Sensitive**)
-- `NEXT_PUBLIC_SITE_URL`: the branch preview address, for example
-  `https://briwon-student-portal-git-claude-project-thread-3nzqxh-<your-team>.vercel.app`
-  (copy the exact one from the deployment page after Step 5, then redeploy)
+## Part G. First admin on staging
 
-Production variables are added later, with values from the **production** Supabase project, when you are ready to go live.
+1. Supabase staging → **Authentication → Users → Add user → Send invitation** → an email address you own.
+2. **SQL Editor → New query**, run (with that email):
+   ```sql
+   update public.profiles set role = 'admin' where email = '<your email>';
+   ```
+3. Open the invitation email → the link opens the **preview** site → set a password → you land on the admin dashboard.
 
-## Step 5. Deploy the preview
+The local logins (`admin@example.com` / `Briwon@2026`) don't exist on staging and must not work there.
 
-Deployments tab → **Create Deployment** → branch `claude/project-thread-3nzqxh` (or push a new commit to that branch). Wait for **Ready**.
+## Part H. Test the preview
 
-If you set `NEXT_PUBLIC_SITE_URL` after this build, click **⋯ → Redeploy** so the new value is built in, and put the same address in Supabase **Site URL**.
+Use **TEST**-labelled records only.
+1. **Settings** shows *Connected database: `<staging ref>.supabase.co` (hosted)*. If it shows anything else, stop and check the variables.
+2. Sign in, refresh, sign out; open `/admin` while signed out → sign-in page.
+3. Settings: campus location and radius.
+4. Create a TEST course, TEST batch, a trainer and a TEST student. For the invite test use an email address you own.
+5. Invite → email arrives → link opens the preview → set password → student dashboard. Forgot password works too.
+6. **Uploads larger than 4.5 MB** (Vercel's limit for requests to the server): as the student upload a 6–9 MB PDF under Documents → it appears and opens. Try an 11 MB file → refused.
+7. Trainer: create a class, mark attendance, create an assignment; student submits; trainer reviews; the student gets a points notification.
+8. Wrong-role pages redirect (student → `/admin`, trainer → `/admin/fees`).
+9. Certificate PDF and `/verify` (number + holder's name).
+10. Admin → **Account → Set up two-step sign-in** → sign out and in again with the code.
+11. Supabase staging → **Integrations → Cron** (or SQL: `select jobname, active from cron.job;`): both jobs active; next day, runs show *succeeded*.
+12. Vercel → the deployment → **Logs**: no errors while you test.
 
-## Step 6. Test the preview (before any production deploy)
+Tell Claude what you saw. **Don't merge into `main` or add Production variables until the preview works.**
 
-Open the preview URL and check, using **TEST**-labelled records only:
-1. Sign in as the admin from Step 1. Refresh; sign out; open `/admin` signed out → sent to sign-in.
-2. Settings: set the campus location and radius.
-3. Create TEST Course, TEST batch, a trainer and a TEST student (`test.…@example.com` addresses cannot receive mail; for the invite test use an email you own).
-4. Send the student an invite → the email arrives → link opens the **preview** site → set password → student dashboard.
-5. Forgot password → email → reset works.
-6. Upload a document **under 4 MB** (see the warning above); open it.
-7. Trainer: create a session; mark attendance; create an assignment. Student: submit it. Trainer: review.
-8. Role checks: a student opening `/admin` and a trainer opening `/admin/fees` are redirected.
-9. Certificate PDF download and `/verify` (number + holder name) work.
-10. Vercel → the deployment → **Logs**: no errors while you test.
+## Later: production (only after you confirm the preview)
 
-Tell Claude what you saw. **Do not merge into `main` or add Production variables until the preview works.**
-
-## Later: going to production (only after you confirm)
-
-1. Create `briwon-production`, `link` it and `db push` (migrations only), create the admin, set Auth URLs and templates, configure SMTP.
-2. Vercel → Environment Variables → add the four variables for **Production** with the production values; `NEXT_PUBLIC_SITE_URL` = `https://portal.briwonacademy.com`.
-3. Vercel → Settings → Domains → add `portal.briwonacademy.com` and create the DNS record it shows.
-4. Merge the tested branch into `main` (pull request on GitHub). That triggers the production deployment.
+Follow [PRODUCTION_SUPABASE.md](./PRODUCTION_SUPABASE.md): a separate `briwon-production` project, migrations only, SMTP, Production-only variables in Vercel, your domain, and finally merging the pull request into `main`.
