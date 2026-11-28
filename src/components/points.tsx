@@ -15,7 +15,7 @@ export type PointsRow = { id: string; created_at: string; points: number; reques
 
 const SOURCE_LABELS: Record<string, string> = {
   attendance: "Attendance", late_streak: "Attendance", submission: "Assignment", assignment_missed: "Assignment",
-  project_submission: "Mini-project", assessment_result: "Assessment", behaviour: "Behaviour", manual: "Adjustment", reversal: "Correction",
+  project_submission: "Project", assessment_result: "Assessment", behaviour: "Behaviour", manual: "Adjustment", reversal: "Correction",
 };
 
 export const emptySummary: PointsSummary = { balance: 0, earned: 0, deducted: 0, corrections: 0 };
