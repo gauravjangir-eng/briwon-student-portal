@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { batchOptions, courseOptions } from "@/lib/queries";
@@ -30,6 +31,7 @@ export default async function NewAdmissionPage({ searchParams }: { searchParams:
         batches={batches.filter((b) => b.status === "planned" || b.status === "active").map((b) => ({ id: b.id, label: `${b.code} · ${b.name}`, course_id: b.course_id }))}
         canInvite={hasServiceRoleKey()}
         initial={initial}
+        studentId={randomUUID()}
       />
     </>
   );

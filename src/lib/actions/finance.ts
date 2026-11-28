@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { paymentSchema } from "@/lib/validation";
-import { getFile, uploadFile } from "@/lib/storage";
+import { takeFile } from "@/lib/storage";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
 
 type Prev = ActionResult | null;
@@ -45,13 +45,9 @@ export async function applyWaiver(_: Prev, formData: FormData): Promise<ActionRe
   const { data: fee } = await supabase.from("fees").select("total_amount, amount_paid").eq("id", v.fee_id).single();
   if (!fee) return fail("Fee record not found.");
   if (v.waived_amount > Number(fee.total_amount) - Number(fee.amount_paid)) return fail("Waiver cannot exceed the unpaid amount.", { waived_amount: ["Too large"] });
-  let docPath: string | undefined;
-  const file = getFile(formData, "document");
-  if (file) {
-    const up = await uploadFile(supabase, "admin-files", `waivers/${v.fee_id}`, file, ["pdf", "png", "jpg"]);
-    if ("error" in up) return fail(up.error!, { document: [up.error!] });
-    docPath = up.path;
-  }
+  const doc = await takeFile(supabase, formData, "document", "admin-files", `waivers/${v.fee_id}`, ["pdf", "png", "jpg"]);
+  if (doc && "error" in doc) return fail(doc.error, { document: [doc.error] });
+  const docPath = doc?.file.path;
   const { error } = await supabase.from("fees").update({ waived_amount: v.waived_amount, waiver_reason: v.waiver_reason, ...(docPath ? { waiver_document_path: docPath } : {}) }).eq("id", v.fee_id);
   if (error) return dbError(error);
   revalidatePath(`/admin/fees/${v.fee_id}`);

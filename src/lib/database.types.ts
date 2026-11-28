@@ -1366,7 +1366,7 @@ isOneToOne: false
           }
           Functions: {
             "admit_student":
-{ Args: { "p_address": string,"p_admission_date": string,"p_batch": string,"p_course": string,"p_date_of_birth"?: string,"p_email": string,"p_emergency_name": string,"p_emergency_phone": string,"p_fee_amount": number,"p_fee_due"?: string,"p_full_name": string,"p_phone": string,"p_status"?: string }; Returns: Json
+{ Args: { "p_address": string,"p_admission_date": string,"p_batch": string,"p_course": string,"p_date_of_birth"?: string,"p_email": string,"p_emergency_name": string,"p_emergency_phone": string,"p_fee_amount": number,"p_fee_due"?: string,"p_full_name": string,"p_phone": string,"p_status"?: string,"p_student_id"?: string }; Returns: Json
                            },
 "approve_certificate":
 { Args: { "p_completion_date"?: string,"p_enrollment": string }; Returns: string
@@ -1501,6 +1501,9 @@ isOneToOne: false
                            },
 "points_request_deduction":
 { Args: { "p_points": number,"p_reason": string,"p_student": string }; Returns: string
+                           },
+"points_reverse_like":
+{ Args: { "p_pattern": string,"p_reason": string,"p_source_type": string }; Returns: undefined
                            },
 "points_reverse_source":
 { Args: { "p_keep"?: (string)[],"p_reason": string,"p_source_id": string,"p_source_type": string }; Returns: undefined

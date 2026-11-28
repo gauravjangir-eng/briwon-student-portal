@@ -54,7 +54,7 @@ export default async function MyInternship() {
                           <FormField label="Hours worked" name="hours_worked"><Input id="hours_worked" name="hours_worked" type="number" min={0} max={168} step="0.5" /></FormField>
                         </div>
                         <FormField label="What did you work on and learn?" name="summary" required><Textarea id="summary" name="summary" /></FormField>
-                        <FormField label="Attachment (optional)" name="file"><Input id="file" name="file" type="file" className="py-1.5" /></FormField>
+                        <FormField label="Attachment (optional)" name="file"><Input id="file" name="file" type="file" className="py-1.5" data-bucket="student-files" data-folder={`${user.studentId}/internship`} /></FormField>
                         <div className="flex justify-end"><SubmitButton>Submit report</SubmitButton></div>
                       </ActionForm>
                     </CardBody>

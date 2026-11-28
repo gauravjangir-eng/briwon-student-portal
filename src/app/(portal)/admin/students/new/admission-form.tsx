@@ -4,16 +4,17 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
-import { SubmitButton, useKeepFormValues } from "@/components/ui/client";
+import { BusyProvider, SubmitButton, useKeepFormValues, useUploadingSubmit } from "@/components/ui/client";
 import { InfoNote } from "@/components/ui/misc";
 import { admitStudent } from "@/lib/actions/admin";
 import { todayInAcademy } from "@/lib/utils";
 
 export type AdmissionInitial = { lead_id: string; full_name: string; email: string | null; phone: string; course_id: string | null };
-type Props = { courses: { id: string; name: string; fee: number }[]; batches: { id: string; label: string; course_id: string }[]; canInvite: boolean; initial?: AdmissionInitial };
+type Props = { courses: { id: string; name: string; fee: number }[]; batches: { id: string; label: string; course_id: string }[]; canInvite: boolean; initial?: AdmissionInitial; studentId: string };
 
-export function AdmissionForm({ courses, batches, canInvite, initial }: Props) {
-  const [state, action] = useActionState(admitStudent, null);
+export function AdmissionForm({ courses, batches, canInvite, initial, studentId }: Props) {
+  const [state, action, isPending] = useActionState(admitStudent, null);
+  const { onSubmit, busy } = useUploadingSubmit(action, isPending);
   const initialCourse = initial?.course_id && courses.some((c) => c.id === initial.course_id) ? initial.course_id : "";
   const [course, setCourse] = useState(initialCourse);
   const [fee, setFee] = useState(initialCourse ? String(courses.find((c) => c.id === initialCourse)!.fee) : "");
@@ -28,7 +29,9 @@ export function AdmissionForm({ courses, batches, canInvite, initial }: Props) {
   }, [state, router]);
 
   return (
-    <form ref={ref} action={action} className="space-y-6" noValidate>
+    <BusyProvider value={busy}>
+    <form ref={ref} action={action} onSubmit={onSubmit} className="space-y-6" noValidate>
+      <input type="hidden" name="student_id" value={studentId} />
       {initial && <input type="hidden" name="lead_id" value={initial.lead_id} />}
       <Card>
         <CardHeader title="Student details" />
@@ -73,7 +76,8 @@ export function AdmissionForm({ courses, batches, canInvite, initial }: Props) {
         <CardHeader title="Admission documents" description="PDF, PNG, JPG or WEBP up to 10 MB each. Stored privately." />
         <CardBody className="grid gap-4 sm:grid-cols-2">
           {[["doc_id_proof", "ID proof"], ["doc_photo", "Profile photo (image)"], ["doc_education", "Education certificate"], ["doc_admission_form", "Signed admission form"]].map(([n, l]) => (
-            <Field key={n} label={l} name={n}><Input id={n} name={n} type="file" accept={n === "doc_photo" ? ".png,.jpg,.jpeg,.webp" : ".pdf,.png,.jpg,.jpeg,.webp"} className="py-1.5" /></Field>
+            <Field key={n} label={l} name={n}><Input id={n} name={n} type="file" accept={n === "doc_photo" ? ".png,.jpg,.jpeg,.webp" : ".pdf,.png,.jpg,.jpeg,.webp"} className="py-1.5"
+              data-bucket="student-files" data-folder={`${studentId}/documents`} data-allowed={n === "doc_photo" ? "png,jpg,webp" : "pdf,png,jpg,webp"} /></Field>
           ))}
         </CardBody>
       </Card>
@@ -90,5 +94,6 @@ export function AdmissionForm({ courses, batches, canInvite, initial }: Props) {
         </CardBody>
       </Card>
     </form>
+    </BusyProvider>
   );
 }

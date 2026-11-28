@@ -51,7 +51,7 @@ export function AssignmentForm({ a, batches, modules }: { a?: A; batches: { id: 
           ))}
         </div>
       </FormField>
-      <FormField label="Attachment (optional)" name="attachment" hint="Brief, starter files etc. Up to 10 MB."><Input id="attachment" name="attachment" type="file" className="py-1.5" /></FormField>
+      <FormField label="Attachment (optional)" name="attachment" hint="Brief, starter files etc. Up to 10 MB."><Input id="attachment" name="attachment" type="file" className="py-1.5" data-bucket="course-files" data-folder="{batch_id}" /></FormField>
       <div className="flex justify-end"><SubmitButton>{a ? "Save assignment" : "Create assignment"}</SubmitButton></div>
     </ActionForm>
   );

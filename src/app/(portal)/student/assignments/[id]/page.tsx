@@ -75,7 +75,7 @@ export default async function MyAssignment({ params }: { params: Promise<{ id: s
                   {now > deadline && sub?.status !== "revision_required" && <InfoNote tone="amber">The deadline has passed. This submission will be marked late.</InfoNote>}
                   {types.has("text") && <FormField label="Answer / notes" name="content_text"><Textarea id="content_text" name="content_text" defaultValue={sub?.content_text ?? ""} /></FormField>}
                   {(types.has("url") || types.has("project_link")) && <FormField label={types.has("project_link") ? "GitHub / portfolio / project link" : "Link"} name="external_url"><Input id="external_url" name="external_url" type="url" placeholder="https://" defaultValue={sub?.external_url ?? ""} /></FormField>}
-                  {types.has("file") && <FormField label="File" name="file" hint="PDF, image, ZIP, Word or PowerPoint up to 10 MB"><Input id="file" name="file" type="file" className="py-1.5" /></FormField>}
+                  {types.has("file") && <FormField label="File" name="file" hint="PDF, image, ZIP, Word or PowerPoint up to 10 MB"><Input id="file" name="file" type="file" className="py-1.5" data-bucket="student-files" data-folder={`${user.studentId}/submissions/${a.id}`} /></FormField>}
                   <SubmitButton className="w-full" pendingText="Submitting…">{sub ? "Resubmit" : "Submit"}</SubmitButton>
                 </ActionForm>
               ) : !sub ? <InfoNote tone="amber">Submissions are closed for this assignment.</InfoNote> : null}

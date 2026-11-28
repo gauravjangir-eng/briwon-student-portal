@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Loader2, X } from "lucide-react";
@@ -10,10 +10,61 @@ import { Button, type ButtonProps } from "./button";
 import { Field } from "./input";
 import { cn } from "@/lib/utils";
 import type { ActionResult } from "@/lib/actions/result";
+import { createClient } from "@/lib/supabase/client";
+import { UPLOADED_PREFIX, uploadPath, validateFile } from "@/lib/validation";
 
 type Action = (prev: ActionResult | null, formData: FormData) => Promise<ActionResult>;
 
 const FormStateContext = React.createContext<ActionResult | null>(null);
+/** True while a form's files are being uploaded or its action is running (submitted by code, not the browser). */
+const BusyContext = React.createContext<"uploading" | "saving" | null>(null);
+
+/**
+ * Uploads the files chosen in a form straight from the browser to Supabase Storage, so large files
+ * never pass through the web server (Vercel caps requests at 4.5 MB). It applies to file inputs with
+ * `data-bucket` and `data-folder` (`{field}` in the folder is replaced by that form field's value).
+ * Storage policies decide whether this user may write there, and the server action checks the
+ * result again (`takeFile`). Returns the form data with each file replaced by a reference.
+ */
+export async function prepareUploads(form: HTMLFormElement): Promise<{ formData: FormData } | { error: string; field: string }> {
+  const formData = new FormData(form);
+  const inputs = Array.from(form.querySelectorAll<HTMLInputElement>("input[type=file][data-bucket][data-folder]"));
+  for (const input of inputs) {
+    const file = input.files?.[0];
+    if (!file || file.size === 0) continue;
+    const problem = validateFile(file, input.dataset.allowed?.split(","));
+    if (problem) return { error: problem, field: input.name };
+    const folder = input.dataset.folder!.replace(/\{(\w+)\}/g, (_, k: string) => String(formData.get(k) ?? ""));
+    if (!folder || folder.split("/").some((part) => !part)) return { error: "Fill in the form before adding the file.", field: input.name };
+    const path = uploadPath(folder, file.name, file.type);
+    const { error } = await createClient().storage.from(input.dataset.bucket!).upload(path, file, { contentType: file.type, upsert: false });
+    if (error) return { error: "Upload failed. Check your connection, or you may not have permission to upload here.", field: input.name };
+    formData.set(input.name, UPLOADED_PREFIX + JSON.stringify({ path, name: file.name }));
+  }
+  return { formData };
+}
+
+/** Submit handler for forms with direct uploads: uploads first, then runs the action with the references. */
+export function useUploadingSubmit(formAction: (formData: FormData) => void, isPending: boolean, onError?: (message: string, field: string) => void) {
+  const [uploading, setUploading] = useState(false);
+  const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    const form = e.currentTarget;
+    const hasFiles = Array.from(form.querySelectorAll<HTMLInputElement>("input[type=file][data-bucket][data-folder]")).some((i) => (i.files?.length ?? 0) > 0);
+    if (!hasFiles) return; // no files: the browser submits the form normally
+    e.preventDefault();
+    if (uploading || isPending) return;
+    setUploading(true);
+    try {
+      const result = await prepareUploads(form);
+      if ("error" in result) { (onError ?? ((m: string) => toast.error(m)))(result.error, result.field); return; }
+      startTransition(() => formAction(result.formData));
+    } finally {
+      setUploading(false);
+    }
+  };
+  const busy: "uploading" | "saving" | null = uploading ? "uploading" : isPending ? "saving" : null;
+  return { onSubmit, busy };
+}
 const DialogCloseContext = React.createContext<(() => void) | null>(null);
 
 /**
@@ -38,8 +89,9 @@ export function useKeepFormValues() {
 export function ActionForm({
   action, children, className, resetOnSuccess = false, redirectTo, onSuccessClose = true, successToast = true,
 }: { action: Action; children: React.ReactNode; className?: string; resetOnSuccess?: boolean; redirectTo?: string; onSuccessClose?: boolean; successToast?: boolean }) {
-  const [state, formAction] = useActionState(action, null);
+  const [state, formAction, isPending] = useActionState(action, null);
   const { ref, reset } = useKeepFormValues();
+  const { onSubmit, busy } = useUploadingSubmit(formAction, isPending);
   const close = React.useContext(DialogCloseContext);
   const router = useRouter();
   useEffect(() => {
@@ -57,9 +109,11 @@ export function ActionForm({
   }, [state]);
   return (
     <FormStateContext.Provider value={state}>
-      <form ref={ref} action={formAction} className={cn("space-y-4", className)} noValidate>
-        {children}
-      </form>
+      <BusyContext.Provider value={busy}>
+        <form ref={ref} action={formAction} onSubmit={onSubmit} className={cn("space-y-4", className)} noValidate>
+          {children}
+        </form>
+      </BusyContext.Provider>
     </FormStateContext.Provider>
   );
 }
@@ -71,13 +125,20 @@ export function FormField(props: Omit<React.ComponentProps<typeof Field>, "error
 }
 
 export function SubmitButton({ children, pendingText, ...props }: ButtonProps & { pendingText?: string }) {
-  const { pending } = useFormStatus();
+  const { pending: formPending } = useFormStatus();
+  const busy = React.useContext(BusyContext);
+  const pending = formPending || busy !== null;
   return (
     <Button type="submit" disabled={pending || props.disabled} aria-busy={pending} {...props}>
       {pending && <Loader2 className="animate-spin" />}
-      {pending ? (pendingText ?? "Saving…") : children}
+      {pending ? (busy === "uploading" ? "Uploading…" : (pendingText ?? "Saving…")) : children}
     </Button>
   );
+}
+
+/** Lets a hand-written form (not ActionForm) show the uploading / saving state on its SubmitButton. */
+export function BusyProvider({ value, children }: { value: "uploading" | "saving" | null; children: React.ReactNode }) {
+  return <BusyContext.Provider value={value}>{children}</BusyContext.Provider>;
 }
 
 export function Dialog({ trigger, title, description, children, wide }: { trigger: React.ReactNode; title: string; description?: string; children: React.ReactNode; wide?: boolean }) {

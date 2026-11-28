@@ -27,7 +27,7 @@ export default async function MyDocuments() {
             <ActionForm action={uploadStudentDocument} resetOnSuccess>
               <input type="hidden" name="student_id" value={user.studentId} />
               <FormField label="Type" name="doc_type"><Select id="doc_type" name="doc_type">{["id_proof", "address_proof", "photo", "education", "other"].map((t) => <option key={t} value={t}>{humanize(t)}</option>)}</Select></FormField>
-              <FormField label="File" name="file" hint="PDF, PNG, JPG or WEBP up to 10 MB"><Input id="file" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" className="py-1.5" /></FormField>
+              <FormField label="File" name="file" hint="PDF, PNG, JPG or WEBP up to 10 MB"><Input id="file" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" className="py-1.5" data-bucket="student-files" data-folder={`${user.studentId}/documents`} data-allowed="pdf,png,jpg,webp" /></FormField>
               <SubmitButton className="w-full">Upload</SubmitButton>
             </ActionForm>
           </CardBody>

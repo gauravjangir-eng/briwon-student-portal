@@ -62,7 +62,7 @@ export default async function FeeDetail({ params }: { params: Promise<{ id: stri
                 <input type="hidden" name="fee_id" value={f.id} />
                 <input type="hidden" name="waived_amount" value={Number(f.waived_amount) + balance} />
                 <FormField label="Reason / approval reference" name="waiver_reason" required><Textarea id="waiver_reason" name="waiver_reason" placeholder="e.g. Withdrawal approved by director, balance written off" /></FormField>
-                <FormField label="Supporting document (optional)" name="document"><Input id="document" name="document" type="file" accept=".pdf,.png,.jpg,.jpeg" className="py-1.5" /></FormField>
+                <FormField label="Supporting document (optional)" name="document"><Input id="document" name="document" type="file" accept=".pdf,.png,.jpg,.jpeg" className="py-1.5" data-bucket="admin-files" data-folder={`waivers/${f.id}`} data-allowed="pdf,png,jpg" /></FormField>
                 <div className="flex justify-end"><SubmitButton>Waive {formatCurrency(balance)}</SubmitButton></div>
               </ActionForm>
             </Dialog>
@@ -93,7 +93,7 @@ export default async function FeeDetail({ params }: { params: Promise<{ id: stri
                   <input type="hidden" name="fee_id" value={f.id} />
                   <FormField label="Waived amount (₹)" name="waived_amount" required hint="Set to 0 to remove a waiver"><Input id="waived_amount" name="waived_amount" type="number" min={0} defaultValue={f.waived_amount} /></FormField>
                   <FormField label="Reason / approval reference" name="waiver_reason" required><Textarea id="waiver_reason" name="waiver_reason" defaultValue={f.waiver_reason ?? ""} /></FormField>
-                  <FormField label="Supporting document (optional)" name="document"><Input id="document" name="document" type="file" accept=".pdf,.png,.jpg,.jpeg" className="py-1.5" /></FormField>
+                  <FormField label="Supporting document (optional)" name="document"><Input id="document" name="document" type="file" accept=".pdf,.png,.jpg,.jpeg" className="py-1.5" data-bucket="admin-files" data-folder={`waivers/${f.id}`} data-allowed="pdf,png,jpg" /></FormField>
                   <div className="flex justify-end"><SubmitButton>Apply waiver</SubmitButton></div>
                 </ActionForm>
               </Dialog>

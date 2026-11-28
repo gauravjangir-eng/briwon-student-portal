@@ -73,7 +73,7 @@ export default async function MyProjects() {
                       <ActionForm action={submitProject}>
                         <input type="hidden" name="project_id" value={p.id} />
                         <FormField label="Project link (repository or live demo)" name="project_url"><Input id="project_url" name="project_url" type="url" placeholder="https://" defaultValue={s?.project_url ?? ""} /></FormField>
-                        <FormField label="File (optional)" name="file" hint="ZIP, PDF or slides up to 10 MB"><Input id="file" name="file" type="file" className="py-1.5" /></FormField>
+                        <FormField label="File (optional)" name="file" hint="ZIP, PDF or slides up to 10 MB"><Input id="file" name="file" type="file" className="py-1.5" data-bucket="student-files" data-folder={`${user.studentId}/projects/${p.id}`} /></FormField>
                         <FormField label="Notes for your trainer" name="notes"><Textarea id="notes" name="notes" defaultValue={s?.notes ?? ""} /></FormField>
                         <div className="flex justify-end"><SubmitButton>Submit</SubmitButton></div>
                       </ActionForm>

@@ -5,7 +5,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { academyInputToIso, academyLocalToIso } from "@/lib/utils";
 import { assessmentSchema, assignmentSchema, projectSchema, reviewSchema, sessionSchema } from "@/lib/validation";
-import { getFile, uploadFile } from "@/lib/storage";
+import { takeFile } from "@/lib/storage";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
 
 type Prev = ActionResult | null;
@@ -115,13 +115,9 @@ export async function saveAssignment(_: Prev, formData: FormData): Promise<Actio
     const { data: mod } = await supabase.from("modules").select("course_id").eq("id", v.module_id).single();
     if (mod?.course_id !== batch.course_id) return fail("That module belongs to a different course.", { module_id: ["Pick a module from this batch's course"] });
   }
-  const attachment = getFile(formData, "attachment");
-  let attachmentPaths: string[] | undefined;
-  if (attachment) {
-    const up = await uploadFile(supabase, "course-files", v.batch_id, attachment);
-    if ("error" in up) return fail(up.error!, { attachment: [up.error!] });
-    attachmentPaths = [up.path!];
-  }
+  const attachment = await takeFile(supabase, formData, "attachment", "course-files", v.batch_id);
+  if (attachment && "error" in attachment) return fail(attachment.error, { attachment: [attachment.error] });
+  const attachmentPaths = attachment ? [attachment.file.path] : undefined;
   const payload = {
     ...v, module_id: v.module_id ?? null, description: v.description ?? null, instructions: v.instructions ?? null,
     deadline: academyInputToIso(deadline), course_id: batch.course_id,

@@ -266,7 +266,7 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
                     <FormField label="Document type" name="doc_type">
                       <Select id="doc_type" name="doc_type">{["id_proof", "address_proof", "photo", "education", "admission_form", "other"].map((t) => <option key={t} value={t}>{humanize(t)}</option>)}</Select>
                     </FormField>
-                    <FormField label="File" name="file" hint="PDF, PNG, JPG or WEBP up to 10 MB"><Input id="file" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" className="py-1.5" /></FormField>
+                    <FormField label="File" name="file" hint="PDF, PNG, JPG or WEBP up to 10 MB"><Input id="file" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" className="py-1.5" data-bucket="student-files" data-folder={`${s.id}/documents`} data-allowed="pdf,png,jpg,webp" /></FormField>
                     <div className="flex justify-end"><SubmitButton>Upload</SubmitButton></div>
                   </ActionForm>
                 </Dialog>

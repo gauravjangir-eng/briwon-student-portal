@@ -57,7 +57,7 @@ export default async function MyProfile() {
               <FormField label="Portfolio URL" name="portfolio_url"><Input id="portfolio_url" name="portfolio_url" type="url" placeholder="https://" defaultValue={s.portfolio_url ?? ""} /></FormField>
               <FormField label="Online resume link (optional)" name="resume_url" hint="e.g. LinkedIn or a shared PDF link"><Input id="resume_url" name="resume_url" type="url" placeholder="https://" defaultValue={s.resume_url ?? ""} /></FormField>
               <FormField label="Resume" name="resume" hint={s.resume_path ? "A resume is on file. Upload a new one to replace it." : "PDF or Word, up to 10 MB"}>
-                <Input id="resume" name="resume" type="file" accept=".pdf,.doc,.docx" className="py-1.5" />
+                <Input id="resume" name="resume" type="file" accept=".pdf,.doc,.docx" className="py-1.5" data-bucket="student-files" data-folder={`${user.studentId}/resume`} data-allowed="pdf,doc,docx" />
               </FormField>
               {s.resume_path && <a className="text-sm text-brand-600 hover:underline" href={fileUrl("student-files", s.resume_path)!}>Download current resume</a>}
               <div className="flex justify-end"><SubmitButton>Save profile</SubmitButton></div>

@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 import { admissionSchema, settingsSchema, studentUpdateSchema, trainerSchema } from "@/lib/validation";
-import { uploadFile, getFile } from "@/lib/storage";
+import { takeFile } from "@/lib/storage";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
 
 type Prev = ActionResult | null;
@@ -90,9 +90,14 @@ export async function admitStudent(_: Prev, formData: FormData): Promise<ActionR
     p_full_name: v.full_name, p_email: v.email, p_phone: v.phone, p_course: v.course_id, p_batch: v.batch_id,
     p_admission_date: v.admission_date, p_address: v.address ?? "", p_emergency_name: v.emergency_contact_name,
     p_emergency_phone: v.emergency_contact_phone, p_fee_amount: v.fee_amount, p_fee_due: v.fee_due ?? undefined,
-    p_status: v.status, p_date_of_birth: v.date_of_birth ?? undefined,
+    p_status: v.status, p_date_of_birth: v.date_of_birth ?? undefined, p_student_id: v.student_id,
   });
-  if (error) return dbError(error);
+  if (error) {
+    // Documents the browser already uploaded into this (unused) student folder are removed again.
+    const { data: orphans } = await supabase.storage.from("student-files").list(`${v.student_id}/documents`);
+    if (orphans?.length) await supabase.storage.from("student-files").remove(orphans.map((o) => `${v.student_id}/documents/${o.name}`));
+    return dbError(error);
+  }
   const result = data as { student_id: string; student_code: string };
 
   // Admission from an enquiry: mark the lead as converted and link it to the new student.
@@ -107,14 +112,13 @@ export async function admitStudent(_: Prev, formData: FormData): Promise<ActionR
   const { data: me } = await supabase.auth.getUser();
   const uploadErrors: string[] = [];
   for (const [field, type] of docs) {
-    const file = getFile(formData, field);
-    if (!file) continue;
-    const up = await uploadFile(supabase, "student-files", `${result.student_id}/documents`, file, type === "photo" ? ["png", "jpg", "webp"] : undefined);
+    const up = await takeFile(supabase, formData, field, "student-files", `${result.student_id}/documents`, type === "photo" ? ["png", "jpg", "webp"] : undefined);
+    if (!up) continue;
     if ("error" in up) { uploadErrors.push(`${type}: ${up.error}`); continue; }
     await supabase.from("student_documents").insert({
-      student_id: result.student_id, doc_type: type, file_path: up.path!, file_name: file.name.slice(0, 200), mime_type: file.type, size_bytes: file.size, uploaded_by: me.user!.id,
+      student_id: result.student_id, doc_type: type, file_path: up.file.path, file_name: up.file.name, mime_type: up.file.type, size_bytes: up.file.size, uploaded_by: me.user!.id,
     });
-    if (type === "photo") await supabase.from("students").update({ photo_path: up.path }).eq("id", result.student_id);
+    if (type === "photo") await supabase.from("students").update({ photo_path: up.file.path }).eq("id", result.student_id);
   }
 
   let inviteMsg = "";
@@ -169,14 +173,13 @@ export async function uploadStudentDocument(_: Prev, formData: FormData): Promis
   const parsed = parseForm(z.object({ student_id: z.guid(), doc_type: z.enum(["id_proof", "address_proof", "photo", "education", "admission_form", "other"]) }), formData);
   if (parsed.error) return parsed.error;
   if (user.role === "student" && user.studentId !== parsed.data.student_id) return fail("Not allowed.");
-  const file = getFile(formData);
-  if (!file) return fail("Choose a file to upload.", { file: ["Required"] });
   const supabase = await createClient();
-  const up = await uploadFile(supabase, "student-files", `${parsed.data.student_id}/documents`, file, ["pdf", "png", "jpg", "webp"]);
-  if ("error" in up) return fail(up.error!, { file: [up.error!] });
+  const up = await takeFile(supabase, formData, "file", "student-files", `${parsed.data.student_id}/documents`, ["pdf", "png", "jpg", "webp"]);
+  if (!up) return fail("Choose a file to upload.", { file: ["Required"] });
+  if ("error" in up) return fail(up.error, { file: [up.error] });
   const { error } = await supabase.from("student_documents").insert({
-    student_id: parsed.data.student_id, doc_type: parsed.data.doc_type, file_path: up.path!, file_name: file.name.slice(0, 200),
-    mime_type: file.type, size_bytes: file.size, uploaded_by: user.id,
+    student_id: parsed.data.student_id, doc_type: parsed.data.doc_type, file_path: up.file.path, file_name: up.file.name,
+    mime_type: up.file.type, size_bytes: up.file.size, uploaded_by: user.id,
   });
   if (error) return dbError(error);
   revalidatePath(`/students/${parsed.data.student_id}`);

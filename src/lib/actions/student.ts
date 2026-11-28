@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { studentSelfSchema } from "@/lib/validation";
-import { getFile, uploadFile } from "@/lib/storage";
+import { takeFile } from "@/lib/storage";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
 
 type Prev = ActionResult | null;
@@ -30,13 +30,9 @@ export async function submitAssignment(_: Prev, formData: FormData): Promise<Act
   const parsed = parseForm(z.object({ assignment_id: z.guid(), content_text: z.string().max(20000).optional(), external_url: z.url("Enter a full link starting with https://").optional() }), formData);
   if (parsed.error) return parsed.error;
   const supabase = await createClient();
-  let filePath: string | undefined;
-  const file = getFile(formData);
-  if (file) {
-    const up = await uploadFile(supabase, "student-files", `${user.studentId}/submissions/${parsed.data.assignment_id}`, file);
-    if ("error" in up) return fail(up.error!, { file: [up.error!] });
-    filePath = up.path;
-  }
+  const up = await takeFile(supabase, formData, "file", "student-files", `${user.studentId}/submissions/${parsed.data.assignment_id}`);
+  if (up && "error" in up) return fail(up.error, { file: [up.error] });
+  const filePath = up?.file.path;
   const { data, error } = await supabase.rpc("submit_assignment", {
     p_assignment: parsed.data.assignment_id, p_text: nul(parsed.data.content_text), p_file_path: nul(filePath), p_url: nul(parsed.data.external_url),
   });
@@ -51,13 +47,9 @@ export async function submitProject(_: Prev, formData: FormData): Promise<Action
   const parsed = parseForm(z.object({ project_id: z.guid(), project_url: z.url("Enter a full link starting with https://").optional(), notes: z.string().max(2000).optional() }), formData);
   if (parsed.error) return parsed.error;
   const supabase = await createClient();
-  let filePath: string | undefined;
-  const file = getFile(formData);
-  if (file) {
-    const up = await uploadFile(supabase, "student-files", `${user.studentId}/projects/${parsed.data.project_id}`, file);
-    if ("error" in up) return fail(up.error!, { file: [up.error!] });
-    filePath = up.path;
-  }
+  const up = await takeFile(supabase, formData, "file", "student-files", `${user.studentId}/projects/${parsed.data.project_id}`);
+  if (up && "error" in up) return fail(up.error, { file: [up.error] });
+  const filePath = up?.file.path;
   const { error } = await supabase.rpc("submit_project", { p_project: parsed.data.project_id, p_file_path: nul(filePath), p_url: nul(parsed.data.project_url), p_notes: nul(parsed.data.notes) });
   if (error) return dbError(error);
   revalidatePath("/student/projects");
@@ -98,12 +90,9 @@ export async function updateMyProfile(_: Prev, formData: FormData): Promise<Acti
     skills: (v.skills ?? "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 30), portfolio_url: v.portfolio_url ?? null,
     resume_url: v.resume_url ?? null,
   };
-  const resume = getFile(formData, "resume");
-  if (resume) {
-    const up = await uploadFile(supabase, "student-files", `${user.studentId}/resume`, resume, ["pdf", "doc", "docx"]);
-    if ("error" in up) return fail(up.error!, { resume: [up.error!] });
-    update.resume_path = up.path!;
-  }
+  const resume = await takeFile(supabase, formData, "resume", "student-files", `${user.studentId}/resume`, ["pdf", "doc", "docx"]);
+  if (resume && "error" in resume) return fail(resume.error, { resume: [resume.error] });
+  if (resume) update.resume_path = resume.file.path;
   const { error } = await supabase.from("students").update(update).eq("id", user.studentId);
   if (error) return dbError(error);
   revalidatePath("/student/profile");
@@ -115,13 +104,9 @@ export async function submitInternshipReport(_: Prev, formData: FormData): Promi
   const parsed = parseForm(z.object({ internship_id: z.guid(), week_number: z.coerce.number().int().min(1).max(104), summary: z.string().min(10, "Write at least a few sentences").max(5000), hours_worked: z.coerce.number().min(0).max(168).optional() }), formData);
   if (parsed.error) return parsed.error;
   const supabase = await createClient();
-  let filePath: string | null = null;
-  const file = getFile(formData);
-  if (file) {
-    const up = await uploadFile(supabase, "student-files", `${user.studentId}/internship`, file);
-    if ("error" in up) return fail(up.error!, { file: [up.error!] });
-    filePath = up.path!;
-  }
+  const up = await takeFile(supabase, formData, "file", "student-files", `${user.studentId}/internship`);
+  if (up && "error" in up) return fail(up.error, { file: [up.error] });
+  const filePath = up?.file.path ?? null;
   const v = parsed.data;
   const { data: existing } = await supabase.from("internship_reports").select("id, status").eq("internship_id", v.internship_id).eq("week_number", v.week_number).maybeSingle();
   if (existing?.status === "approved") return fail(`Week ${v.week_number} is already approved.`);
