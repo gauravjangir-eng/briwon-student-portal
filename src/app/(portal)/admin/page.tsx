@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Award, BookOpen, Briefcase, ClipboardCheck, Layers, Plane, UserCheck, Users, UserSquare2, Wallet } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { PageHeader, StatCard, Progress } from "@/components/ui/misc";
+import { InfoNote, PageHeader, StatCard, Progress } from "@/components/ui/misc";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { DonutChart, SimpleBarChart } from "@/components/charts-lazy";
 import { formatCurrency, humanize } from "@/lib/utils";
@@ -11,7 +11,7 @@ import { RunAlertsButton } from "./run-alerts";
 export const metadata = { title: "Admin dashboard" };
 
 export default async function AdminDashboard() {
-  await requireRole("admin");
+  const me = await requireRole("admin");
   const supabase = await createClient();
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
   const head = { count: "exact" as const, head: true };
@@ -62,6 +62,7 @@ export default async function AdminDashboard() {
   return (
     <>
       <PageHeader title="Academy overview" description="Live numbers across admissions, learning, fees and outcomes." actions={<RunAlertsButton />} />
+      {!me.hasMfa && <div className="mb-6"><InfoNote tone="amber">Protect this admin account with two-step sign-in. <Link href="/account" className="font-semibold underline">Set it up on your Account page</Link>.</InfoNote></div>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total students" value={students.count ?? 0} hint={`${active.count ?? 0} active`} icon={Users} href="/students" />
         <StatCard label="Active trainers" value={trainers.count ?? 0} icon={UserSquare2} tone="violet" href="/admin/trainers" />

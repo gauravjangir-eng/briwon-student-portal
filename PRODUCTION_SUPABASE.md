@@ -138,9 +138,17 @@ Expected: `[]`. Try `fees`, `attendance`, `submissions` too; all return `[]`.
 4. **Round trip:** create one clearly named record (for example an announcement "Setup check", then delete it) and see it appear in Supabase → Table Editor of the **production** project.
 5. **Vercel:** the Production deployment's environment variables list the production URL; Preview lists the staging URL.
 
-## Optional: run the daily jobs automatically
+## Scheduled jobs (automatic)
 
-Today an admin presses **Run daily alerts** on the dashboard (attendance warnings, deadline reminders, finalising class attendance points, missed-assignment points). To run them every morning at 7:00 IST, enable the `pg_cron` extension (Database → Extensions) and run:
-```sql
-select cron.schedule('briwon-daily-alerts', '30 1 * * *', $$select public.run_daily_alerts(); select public.run_points_jobs();$$);
-```
+The migration `20261128000400_schedule_daily_jobs.sql` enables `pg_cron` and schedules two jobs inside the database, so nobody has to press a button and no outside service is needed:
+
+| Job | When | What |
+| --- | --- | --- |
+| `briwon-points-hourly` | Every hour at :05 | Finalises classes that ended over 24 h ago (attendance points) and applies missed-assignment penalties |
+| `briwon-daily-alerts` | 01:30 UTC = 07:00 IST | Attendance warnings, deadline reminders, low-performance alerts |
+
+Both are safe to run any number of times (each event can only be scored once). After `db push`, check them in **Integrations → Cron** (or `select jobname, schedule, active from cron.job;` in the SQL editor) and look at the run history the next day. The **Run daily alerts** button on the admin dashboard still works for an immediate run.
+
+## Two-step sign-in (MFA)
+
+Authenticator-app sign-in (TOTP) is on by default in hosted Supabase projects; check **Authentication → Multi-Factor** shows *TOTP: enabled*. Then each admin opens **Account** in the portal and sets it up (the admin dashboard shows a reminder until they do). A user who loses their phone can be reset by another admin under **Settings → Reset two-step sign-in**. Keep at least two admin accounts so this is always possible.

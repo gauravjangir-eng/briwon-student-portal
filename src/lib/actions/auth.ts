@@ -28,7 +28,11 @@ export async function signIn(_: ActionResult | null, formData: FormData): Promis
     return fail("Your account is inactive. Please contact the academy office.");
   }
   const next = parsed.data.next;
-  redirect(next && /^\/(?![/\\])/.test(next) ? next : homeFor(profile.role as Role));
+  const target = next && /^\/(?![/\\])/.test(next) ? next : homeFor(profile.role as Role);
+  // Accounts with two-step sign-in go to the code page first
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") redirect(`/mfa?next=${encodeURIComponent(target)}`);
+  redirect(target);
 }
 
 export async function signOut() {

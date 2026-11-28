@@ -29,5 +29,19 @@ export async function updateSession(request: NextRequest) {
     url.search = `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
     return NextResponse.redirect(url);
   }
+
+  // Two-step sign-in: someone with an authenticator set up must enter a code before
+  // using the portal or downloading files (aal1 → aal2). Read from the session, no network call.
+  const needsCode = PROTECTED.some((p) => path === p || path.startsWith(p + "/")) || path.startsWith("/api/");
+  if (user && needsCode) {
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+      if (path.startsWith("/api/")) return NextResponse.json({ error: "Enter your sign-in code first" }, { status: 401 });
+      const url = request.nextUrl.clone();
+      url.pathname = "/mfa";
+      url.search = `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
+      return NextResponse.redirect(url);
+    }
+  }
   return response;
 }

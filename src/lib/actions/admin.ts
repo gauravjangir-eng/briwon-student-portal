@@ -225,3 +225,27 @@ export async function saveSettings(_: Prev, formData: FormData): Promise<ActionR
   revalidatePath("/admin/settings");
   return ok("Settings saved. The previous version was kept in the policy history.");
 }
+
+// ---------- Two-step sign-in ----------
+/** Removes a user's authenticator (lost phone). They sign in with their password again and can set up a new one. */
+export async function resetTwoStep(_: Prev, formData: FormData): Promise<ActionResult> {
+  const me = await requireRole("admin");
+  const parsed = parseForm(z.object({ email: z.email(), reason: z.string().trim().min(5, "Give a reason") }), formData);
+  if (parsed.error) return parsed.error;
+  if (!hasServiceRoleKey()) return fail("This needs SUPABASE_SERVICE_ROLE_KEY on the server.");
+  const supabase = await createClient();
+  const { data: p } = await supabase.from("profiles").select("id, email").ilike("email", parsed.data.email).maybeSingle();
+  if (!p) return fail("No portal account uses that email.", { email: ["No portal account uses that email."] });
+  if (p.id === me.id) return fail("You cannot remove your own two-step sign-in here. Use the Account page.");
+  const admin = createAdminClient();
+  const { data: list, error } = await admin.auth.admin.mfa.listFactors({ userId: p.id });
+  if (error) { console.error("[mfa-reset]", error); return fail("Could not read this account's sign-in settings."); }
+  const factors = list?.factors ?? [];
+  if (!factors.length) return fail("This account does not use two-step sign-in.");
+  for (const f of factors) {
+    const { error: delError } = await admin.auth.admin.mfa.deleteFactor({ userId: p.id, id: f.id });
+    if (delError) { console.error("[mfa-reset]", delError); return fail("Could not remove the authenticator."); }
+  }
+  await supabase.rpc("log_action", { p_action: "mfa_reset", p_entity: "auth_user", p_entity_id: p.id, p_details: { email: p.email, reason: parsed.data.reason } });
+  return ok(`Two-step sign-in removed for ${p.email}. They should set it up again from their Account page.`);
+}

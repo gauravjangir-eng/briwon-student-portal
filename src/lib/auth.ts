@@ -13,6 +13,8 @@ export type CurrentUser = {
   fullName: string;
   studentId: string | null;
   trainerId: string | null;
+  /** Has a verified authenticator app (two-step sign-in) */
+  hasMfa: boolean;
 };
 
 /** Reads the signed-in user (validated with Supabase Auth) and their profile. Cached per request. */
@@ -21,6 +23,10 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
+  // Two-step sign-in set up but no code entered yet: not signed in as far as the portal is concerned
+  // (the middleware sends the browser to /mfa; this also covers server actions and API routes).
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") return null;
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -46,6 +52,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     fullName: profile.full_name || profile.email,
     studentId,
     trainerId,
+    hasMfa: (user.factors ?? []).some((f) => f.status === "verified"),
   };
 });
 

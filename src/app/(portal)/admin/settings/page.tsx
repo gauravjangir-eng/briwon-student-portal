@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/ui/misc";
 import { ActionForm, FormField, SubmitButton } from "@/components/ui/client";
 import { Input } from "@/components/ui/input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { saveSettings } from "@/lib/actions/admin";
+import { resetTwoStep, saveSettings } from "@/lib/actions/admin";
 import { formatDateTime } from "@/lib/utils";
 import { env } from "@/lib/env";
 import { hasServiceRoleKey } from "@/lib/supabase/admin";
@@ -84,6 +84,16 @@ export default async function SettingsPage() {
         <Table><THead><TR><TH>Changed</TH><TH>Version id</TH></TR></THead>
           <TBody>{(history ?? []).map((h) => <TR key={h.id}><TD>{formatDateTime(h.changed_at)}</TD><TD className="font-mono text-xs">#{h.id}</TD></TR>)}</TBody></Table>
         {!history?.length && <p className="p-5 text-sm text-muted">No changes yet.</p>}
+      </Card>
+      <Card className="mt-6 max-w-lg">
+        <CardHeader title="Reset two-step sign-in" description="For someone who lost the phone with their authenticator app. They sign in with their password and can set it up again. Recorded in the audit log." />
+        <CardBody>
+          <ActionForm action={resetTwoStep} resetOnSuccess>
+            <FormField label="Account email" name="email" required><Input id="email" name="email" type="email" /></FormField>
+            <FormField label="Reason" name="reason" required><Input id="reason" name="reason" placeholder="e.g. Lost phone, identity checked in person" /></FormField>
+            <div className="flex justify-end"><SubmitButton variant="outline">Remove authenticator</SubmitButton></div>
+          </ActionForm>
+        </CardBody>
       </Card>
     </>
   );
