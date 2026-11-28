@@ -56,7 +56,7 @@ npx supabase link --project-ref <your staging project ref>
 npx supabase db push
 ```
 
-`db push` applies the 25 files in `supabase/migrations/` (tables, security rules, storage buckets). It does **not** load `supabase/seed.sql`. Never run `seed.sql`, the integration tests or `scripts/test-data` against a hosted project. Your local Docker database is not affected by linking.
+`db push` applies the 20 files in `supabase/migrations/` (tables, security rules, storage buckets). It does **not** load `supabase/seed.sql`. Never run `seed.sql`, the integration tests or `scripts/test-data` against a hosted project. Your local Docker database is not affected by linking.
 
 Create the first admin:
 1. Supabase dashboard → **Authentication → Users → Invite user** → your admin email.
