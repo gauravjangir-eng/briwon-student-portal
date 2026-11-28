@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { saveSettings } from "@/lib/actions/admin";
 import { formatDateTime } from "@/lib/utils";
+import { env } from "@/lib/env";
+import { hasServiceRoleKey } from "@/lib/supabase/admin";
 
 export const metadata = { title: "Academy settings" };
 
@@ -22,6 +24,7 @@ export default async function SettingsPage() {
   return (
     <>
       <PageHeader title="Academy settings" description="Policies used across the portal. Every change is saved to the policy history." />
+      <ConnectionInfo />
       <ActionForm action={saveSettings} className="space-y-6">
         <Card>
           <CardHeader title="Academy" />
@@ -83,5 +86,19 @@ export default async function SettingsPage() {
         {!history?.length && <p className="p-5 text-sm text-muted">No changes yet.</p>}
       </Card>
     </>
+  );
+}
+
+/** Which database this deployment talks to. Only public values are shown (the project URL), never keys. */
+function ConnectionInfo() {
+  let host = "not configured";
+  try { host = new URL(env.supabaseUrl).host; } catch {}
+  const local = /^(127\.0\.0\.1|localhost)(:|$)/.test(host);
+  return (
+    <p className="mb-6 rounded-xl border border-line bg-white px-4 py-3 text-sm">
+      Connected database: <span className="font-mono font-semibold">{host}</span>
+      <span className={local ? "ml-2 text-amber-700" : "ml-2 text-muted"}>{local ? "(local development)" : "(hosted)"}</span>
+      <span className="ml-2 text-muted">· Site URL {env.siteUrl} · Invitations {hasServiceRoleKey() ? "enabled" : "not configured"}</span>
+    </p>
   );
 }
