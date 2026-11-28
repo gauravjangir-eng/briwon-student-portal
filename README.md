@@ -56,11 +56,11 @@ Emails sent by the local stack (invites, password resets) are captured by Mailpi
 | `npm run db:reset` | Re-create the local DB from migrations + seed |
 | `npm run db:types` | Regenerate `src/lib/database.types.ts` |
 
-Integration tests refuse to run against anything other than `127.0.0.1`/`localhost` and need the local keys:
+Integration tests refuse to run against anything other than `127.0.0.1`/`localhost`, need the local keys, and only run when you confirm the database is disposable (`SUPABASE_TEST_DISPOSABLE_DB=1`), because they add TEST rows and expect a fresh seed. See [TEST_DATA.md](./TEST_DATA.md) for how test data is labelled and removed:
 
 ```bash
 npm run db:reset
-SUPABASE_TEST_ANON_KEY=<local anon key> SUPABASE_TEST_SERVICE_KEY=<local service key> npm run test:integration
+SUPABASE_TEST_DISPOSABLE_DB=1 SUPABASE_TEST_ANON_KEY=<local anon key> SUPABASE_TEST_SERVICE_KEY=<local service key> npm run test:integration
 ```
 
 ## Project layout

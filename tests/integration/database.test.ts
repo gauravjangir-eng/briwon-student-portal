@@ -1,6 +1,7 @@
 /**
  * Integration tests against a LOCAL Supabase stack (never production).
- * Run:  npx supabase start && npx supabase db reset && npm run test:integration
+ * Run:  npx supabase start && npx supabase db reset && SUPABASE_TEST_DISPOSABLE_DB=1 npm run test:integration
+ * Only on a database you are happy to throw away: never on one holding data you want to keep.
  * They rely on the dev seed in supabase/seed.sql.
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -9,7 +10,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 const URL = process.env.SUPABASE_TEST_URL ?? "http://127.0.0.1:54321";
 const ANON = process.env.SUPABASE_TEST_ANON_KEY ?? "";
 const SERVICE = process.env.SUPABASE_TEST_SERVICE_KEY ?? "";
-const run = Boolean(ANON && SERVICE && /127\.0\.0\.1|localhost/.test(URL));
+// These tests add and change rows (all labelled TEST) and expect the demo seed in its original
+// state, so they only run when you say the database is a throwaway one (freshly reset).
+const run = Boolean(ANON && SERVICE && /127\.0\.0\.1|localhost/.test(URL) && process.env.SUPABASE_TEST_DISPOSABLE_DB === "1");
 const PASSWORD = "Briwon@2026";
 
 const S1 = "50000000-0000-0000-0000-000000000001"; // Aarav (FSWD batch, eligible)
@@ -111,7 +114,7 @@ describe.skipIf(!run)("database security & business rules", () => {
     for (const c of codes) expect(c).toMatch(/^BRI-\d{4}-\d{4}$/);
     const year = new Date().getFullYear();
     const r = await admin.rpc("admit_student", {
-      p_full_name: "Test Admission", p_email: `test.${Date.now()}@example.com`, p_phone: "+91 90000 99999", p_course: "c0000000-0000-0000-0000-000000000003",
+      p_full_name: "TEST Admission", p_email: `test.${Date.now()}@example.com`, p_phone: "+91 90000 99999", p_course: "c0000000-0000-0000-0000-000000000003",
       p_batch: "b0000000-0000-0000-0000-000000000003", p_admission_date: `${year}-06-01`, p_address: "", p_emergency_name: "Parent", p_emergency_phone: "+91 90000 88888", p_fee_amount: 50000,
     });
     expect(r.error).toBeNull();
@@ -138,7 +141,7 @@ describe.skipIf(!run)("database security & business rules", () => {
   // ---------- Attendance ----------
   async function sessionStartingMinutesAgo(min: number) {
     const starts = new Date(Date.now() - min * 60000 - 5000); // 5s margin
-    const { data, error } = await service.from("class_sessions").insert({ batch_id: FSWD, title: `Test ${min}`, starts_at: starts.toISOString(), ends_at: new Date(starts.getTime() + 2 * 3600000).toISOString() }).select("id").single();
+    const { data, error } = await service.from("class_sessions").insert({ batch_id: FSWD, title: `TEST ${min}`, starts_at: starts.toISOString(), ends_at: new Date(starts.getTime() + 2 * 3600000).toISOString() }).select("id").single();
     if (error) throw error;
     return data.id as string;
   }
@@ -168,7 +171,7 @@ describe.skipIf(!run)("database security & business rules", () => {
   });
 
   it("a student cannot check in to another batch's session", async () => {
-    const { data } = await service.from("class_sessions").insert({ batch_id: UIUX, title: "Other", starts_at: new Date().toISOString(), ends_at: new Date(Date.now() + 3600000).toISOString() }).select("id").single();
+    const { data } = await service.from("class_sessions").insert({ batch_id: UIUX, title: "TEST Other batch", starts_at: new Date().toISOString(), ends_at: new Date(Date.now() + 3600000).toISOString() }).select("id").single();
     const r = await student.rpc("student_check_in", { p_session: data!.id, p_lat: CAMPUS.lat, p_lng: CAMPUS.lng, p_accuracy: 10 });
     expect(r.data).toMatchObject({ ok: false, code: "not_found" });
   });
@@ -210,7 +213,7 @@ describe.skipIf(!run)("database security & business rules", () => {
   // ---------- Assignments ----------
   it("enforces deadlines and late policies, and preserves submission history", async () => {
     const mk = async (deadlineOffsetMs: number, late_policy: string) => (await trainer.from("assignments").insert({
-      batch_id: FSWD, course_id: "c0000000-0000-0000-0000-000000000001", title: `Policy ${late_policy} ${deadlineOffsetMs}`, deadline: new Date(Date.now() + deadlineOffsetMs).toISOString(), late_policy, max_marks: 10, is_required: false,
+      batch_id: FSWD, course_id: "c0000000-0000-0000-0000-000000000001", title: `TEST Policy ${late_policy} ${deadlineOffsetMs}`, deadline: new Date(Date.now() + deadlineOffsetMs).toISOString(), late_policy, max_marks: 10, is_required: false,
     }).select("id").single()).data!.id as string;
 
     const closed = await mk(-3600000, "none");
@@ -338,7 +341,7 @@ describe.skipIf(!run)("database security & business rules", () => {
     for (const c of [trainer, student, anon]) {
       const { data } = await c.from("leads").select("id");
       expect(data ?? []).toEqual([]);
-      const ins = await c.from("leads").insert({ full_name: "Sneaky Lead", phone: "+91 90000 00000", source: "website" });
+      const ins = await c.from("leads").insert({ full_name: "TEST Sneaky Lead", phone: "+91 90000 00000", source: "website" });
       expect(ins.error).not.toBeNull();
     }
     const { data: mine } = await admin.from("leads").select("id");
@@ -346,7 +349,7 @@ describe.skipIf(!run)("database security & business rules", () => {
   });
 
   it("records enquiry status changes in an append-only timeline", async () => {
-    const { data: lead } = await admin.from("leads").insert({ full_name: "Timeline Lead", phone: "+91 90000 11111", source: "phone" }).select("id").single();
+    const { data: lead } = await admin.from("leads").insert({ full_name: "TEST Timeline Lead", phone: "+91 90000 11111", source: "phone" }).select("id").single();
     const lost = await admin.from("leads").update({ status: "lost" }).eq("id", lead!.id);
     expect(lost.error).not.toBeNull(); // lost needs a reason
     expect((await admin.from("leads").update({ status: "lost", lost_reason: "Too far away" }).eq("id", lead!.id)).error).toBeNull();
@@ -388,7 +391,7 @@ describe.skipIf(!run)("database security & business rules", () => {
     const me2 = (await student2.from("students").select("id").single()).data!.id;
     const { data: t1 } = await trainer.from("trainers").select("id").eq("profile_id", (await trainer.auth.getUser()).data.user!.id).single();
     const { data: t2 } = await trainer2.from("trainers").select("id").eq("profile_id", (await trainer2.auth.getUser()).data.user!.id).single();
-    const base = { batch_id: FSWD, kind: "mini", sequence: 19, title: "Team test project", deadline: new Date(Date.now() + 7 * 86400000).toISOString(), max_marks: 50, is_team: true };
+    const base = { batch_id: FSWD, kind: "mini", sequence: 19, title: "TEST Team project", deadline: new Date(Date.now() + 7 * 86400000).toISOString(), max_marks: 50, is_team: true };
     const badMentor = await admin.from("projects").insert({ ...base, mentor_id: t2!.id }).select("id").single();
     expect(badMentor.error?.message).toMatch(/mentor must be a trainer assigned/);
     expect((await trainer2.from("projects").insert(base).select("id").single()).error).not.toBeNull(); // not their batch
@@ -420,10 +423,10 @@ describe.skipIf(!run)("database security & business rules", () => {
   });
 
   it("assessments: marks are validated, cancelled ones cannot be graded, grading history is private", async () => {
-    const { data: a, error } = await trainer.from("assessments").insert({ batch_id: FSWD, title: "Quiz test", assessment_date: "2026-12-01", max_marks: 10, assessment_type: "quiz", is_final: false }).select("id").single();
+    const { data: a, error } = await trainer.from("assessments").insert({ batch_id: FSWD, title: "TEST Quiz", assessment_date: "2026-12-01", max_marks: 10, assessment_type: "quiz", is_final: false }).select("id").single();
     expect(error).toBeNull();
     try {
-      const bad = await admin.from("assessments").insert({ batch_id: FSWD, title: "Mismatch", assessment_date: "2026-12-01", max_marks: 10, assessment_type: "quiz", is_final: true });
+      const bad = await admin.from("assessments").insert({ batch_id: FSWD, title: "TEST Mismatch", assessment_date: "2026-12-01", max_marks: 10, assessment_type: "quiz", is_final: true });
       expect(bad.error).not.toBeNull(); // only the "final" type is the final assessment
       expect((await trainer.rpc("record_assessment_result", { p_assessment: a!.id, p_student: S1, p_score: 11, p_feedback: null })).error).not.toBeNull();
       expect((await trainer.rpc("record_assessment_result", { p_assessment: a!.id, p_student: S1, p_score: -1, p_feedback: null })).error).not.toBeNull();
@@ -487,7 +490,7 @@ describe.skipIf(!run)("database security & business rules", () => {
   // ---------- Invitations ----------
   it("inviting an admitted student links the new account to their record", async () => {
     const email = `invite.${Date.now()}@example.com`;
-    const { data: s, error } = await admin.from("students").insert({ full_name: "Invite Check", email, phone: "+91 90000 00001" }).select("id").single();
+    const { data: s, error } = await admin.from("students").insert({ full_name: "TEST Invite Check", email, phone: "+91 90000 00001" }).select("id").single();
     expect(error).toBeNull();
     const inv = await service.auth.admin.inviteUserByEmail(email);
     expect(inv.error).toBeNull();
@@ -497,8 +500,9 @@ describe.skipIf(!run)("database security & business rules", () => {
       const { data: profile } = await admin.from("profiles").select("role").eq("id", inv.data.user!.id).single();
       expect(profile!.role).toBe("student");
     } finally {
-      await service.auth.admin.deleteUser(inv.data.user!.id);
+      // Student first: the login can only be removed once nothing points at its profile
       await service.from("students").delete().eq("id", s!.id);
+      await service.auth.admin.deleteUser(inv.data.user!.id);
     }
   });
 });
