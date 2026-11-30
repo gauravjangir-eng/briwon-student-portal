@@ -85,7 +85,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
                       <TD className="whitespace-nowrap">{s.phone}</TD>
                       <TD className="whitespace-nowrap">{formatDate(s.admission_date)}</TD>
                       <TD><StatusBadge status={s.status} /></TD>
-                      <TD className="text-xs">{s.profile_id ? <span className="text-emerald-700">Active</span> : <span className="text-muted">Not set up</span>}</TD>
+                      <TD className="text-xs">{s.profile_id ? <Link href="/admin/users" className="text-emerald-700 hover:underline">Account created</Link> : <span className="text-muted">Not set up</span>}</TD>
                     </TR>
                   );
                 })}

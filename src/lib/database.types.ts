@@ -1368,6 +1368,9 @@ isOneToOne: false
             "admit_student":
 { Args: { "p_address": string,"p_admission_date": string,"p_batch": string,"p_course": string,"p_date_of_birth"?: string,"p_email": string,"p_emergency_name": string,"p_emergency_phone": string,"p_fee_amount": number,"p_fee_due"?: string,"p_full_name": string,"p_phone": string,"p_status"?: string,"p_student_id"?: string }; Returns: Json
                            },
+"admin_account_status":
+{ Args: Record<PropertyKey, never>; Returns: { "profile_id": string,"invited_at": string | null,"email_confirmed_at": string | null,"last_sign_in_at": string | null }[]
+                           },
 "approve_certificate":
 { Args: { "p_completion_date"?: string,"p_enrollment": string }; Returns: string
                            },

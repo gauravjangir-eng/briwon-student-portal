@@ -1,0 +1,167 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireRole } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
+import { overLinkLimit, sendInvite, setPasswordRedirect } from "@/lib/invites";
+import { accountTargetSchema, mentorSchema } from "@/lib/validation";
+import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
+
+type Prev = ActionResult | null;
+type Target = z.infer<typeof accountTargetSchema>;
+
+/**
+ * Account actions for Admin → User management. Every action checks the admin role on the server first;
+ * the database (RLS + guards) checks it again. Passwords are never read, set or shown here:
+ * people always set their own password through a Supabase Auth link.
+ */
+
+async function loadRecord(t: Target) {
+  const supabase = await createClient();
+  if (t.kind === "student") {
+    const { data } = await supabase.from("students").select("id, full_name, email, profile_id, code:student_code").eq("id", t.id).maybeSingle();
+    return data;
+  }
+  const { data } = await supabase.from("trainers").select("id, full_name, email, profile_id, code:trainer_code").eq("id", t.id).maybeSingle();
+  return data;
+}
+
+/** True when the person has accepted their invitation (confirmed email or signed in). */
+async function hasAccepted(profileId: string): Promise<boolean | null> {
+  const { data, error } = await createAdminClient().auth.admin.getUserById(profileId);
+  if (error || !data.user) return null;
+  return Boolean(data.user.email_confirmed_at || data.user.last_sign_in_at);
+}
+
+const refresh = (t: Target) => {
+  revalidatePath("/admin/users");
+  revalidatePath(t.kind === "student" ? `/students/${t.id}` : "/admin/trainers");
+};
+
+export async function createMentor(_: Prev, formData: FormData): Promise<ActionResult> {
+  await requireRole("admin");
+  const parsed = parseForm(mentorSchema, formData);
+  if (parsed.error) return parsed.error;
+  const { batch_ids, send_invite, ...v } = parsed.data;
+  const supabase = await createClient();
+
+  const { data: dupe } = await supabase.from("trainers").select("id").eq("email", v.email).maybeSingle();
+  if (dupe) return fail("A mentor with this email already exists.", { email: ["Already registered"] });
+  const { data: asStudent } = await supabase.from("students").select("id").eq("email", v.email).maybeSingle();
+  if (asStudent) return fail("This email belongs to a student. Use a different email for the mentor account.", { email: ["Used by a student"] });
+
+  const { data: mentor, error } = await supabase.from("trainers").insert({ ...v, status: "active" }).select("id, trainer_code").single();
+  if (error) return dbError(error);
+
+  let batchMsg = "";
+  if (batch_ids.length) {
+    const { error: bErr } = await supabase.from("batch_trainers").insert(batch_ids.map((batch_id) => ({ batch_id, trainer_id: mentor.id, is_primary: false })));
+    batchMsg = bErr ? " Batches could not be assigned; assign them from the Batches page." : ` Assigned to ${batch_ids.length} batch(es).`;
+  }
+
+  let inviteMsg = "";
+  if (send_invite === "on") {
+    const inv = await sendInvite(v.email, v.full_name);
+    inviteMsg = inv.ok ? " Invitation email sent." : ` Invite not sent: ${inv.message}`;
+  }
+  revalidatePath("/admin/users");
+  revalidatePath("/admin/trainers");
+  return ok(`Mentor ${v.full_name} created as ${mentor.trainer_code}.${batchMsg}${inviteMsg}`);
+}
+
+/** First invitation, or a fresh one for someone who has not accepted yet. */
+export async function resendInvitation(_: Prev, formData: FormData): Promise<ActionResult> {
+  await requireRole("admin");
+  const parsed = parseForm(accountTargetSchema, formData);
+  if (parsed.error) return parsed.error;
+  if (!hasServiceRoleKey()) return fail("This needs SUPABASE_SERVICE_ROLE_KEY on the server.");
+  const r = await loadRecord(parsed.data);
+  if (!r) return fail("User not found.");
+  if (r.profile_id && (await hasAccepted(r.profile_id))) return fail("This person has already set up their account. Use Reset password instead.");
+  const res = await sendInvite(r.email, r.full_name);
+  if (res.ok && parsed.data.kind === "student") {
+    const supabase = await createClient();
+    await supabase.from("students").update({ invited_at: new Date().toISOString() }).eq("id", r.id);
+  }
+  refresh(parsed.data);
+  return res;
+}
+
+/** Emails a password reset link (Supabase Auth). Only for people who have already accepted their invitation. */
+export async function sendPasswordReset(_: Prev, formData: FormData): Promise<ActionResult> {
+  await requireRole("admin");
+  const parsed = parseForm(accountTargetSchema, formData);
+  if (parsed.error) return parsed.error;
+  if (!hasServiceRoleKey()) return fail("This needs SUPABASE_SERVICE_ROLE_KEY on the server.");
+  const r = await loadRecord(parsed.data);
+  if (!r) return fail("User not found.");
+  if (!r.profile_id) return fail("This person has no portal account yet. Send an invitation first.");
+  const accepted = await hasAccepted(r.profile_id);
+  if (accepted === null) return fail("Could not read this account.");
+  if (!accepted) return fail("This person has not accepted their invitation yet. Use Resend invitation instead.");
+  const limited = await overLinkLimit();
+  if (limited) return limited;
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(r.email, { redirectTo: setPasswordRedirect() });
+  if (error) {
+    if (/rate limit/i.test(error.message)) return fail("Supabase's email limit was reached. Try again in an hour, or set up custom SMTP in Supabase.");
+    console.error("[reset]", error);
+    return fail("Could not send the reset email.");
+  }
+  await supabase.rpc("log_action", { p_action: "password_reset_sent", p_entity: "auth_user", p_entity_id: r.profile_id, p_details: { email: r.email } });
+  return ok(`Password reset link sent to ${r.email}. The old password keeps working until they set a new one.`);
+}
+
+/**
+ * One-time password setup link for someone who has not accepted their invitation yet, to share by
+ * WhatsApp/SMS when email is slow or limited. Works once and expires (Supabase's email link expiry).
+ * Never offered for active accounts, so an admin cannot use it to sign in as an existing user.
+ */
+export async function createSetupLink(_: Prev, formData: FormData): Promise<ActionResult> {
+  await requireRole("admin");
+  const parsed = parseForm(accountTargetSchema, formData);
+  if (parsed.error) return parsed.error;
+  if (!hasServiceRoleKey()) return fail("This needs SUPABASE_SERVICE_ROLE_KEY on the server.");
+  const r = await loadRecord(parsed.data);
+  if (!r) return fail("User not found.");
+  if (r.profile_id) {
+    const accepted = await hasAccepted(r.profile_id);
+    if (accepted === null) return fail("Could not read this account.");
+    if (accepted) return fail("This person has already set up their account. Use Reset password instead.");
+  }
+  const limited = await overLinkLimit();
+  if (limited) return limited;
+
+  const { data, error } = await createAdminClient().auth.admin.generateLink({
+    type: "invite", email: r.email, options: { data: { full_name: r.full_name }, redirectTo: setPasswordRedirect() },
+  });
+  if (error || !data.properties?.action_link) {
+    console.error("[setup-link]", error);
+    return fail("Could not create the setup link.");
+  }
+  const supabase = await createClient();
+  if (parsed.data.kind === "student") await supabase.from("students").update({ invited_at: new Date().toISOString() }).eq("id", r.id);
+  await supabase.rpc("log_action", { p_action: "setup_link", p_entity: "auth_user", p_entity_id: r.email, p_details: { kind: parsed.data.kind, code: r.code } });
+  refresh(parsed.data);
+  return ok("Setup link created. It works once and expires; share it only with this person.", { link: data.properties.action_link });
+}
+
+/** Switches portal access on or off. Records are not affected. */
+export async function setUserActive(_: Prev, formData: FormData): Promise<ActionResult> {
+  const me = await requireRole("admin");
+  const parsed = parseForm(z.object({ profile_id: z.guid(), active: z.enum(["true", "false"]) }), formData);
+  if (parsed.error) return parsed.error;
+  if (parsed.data.profile_id === me.id) return fail("You cannot deactivate your own account.");
+  const supabase = await createClient();
+  const { data: p } = await supabase.from("profiles").select("role").eq("id", parsed.data.profile_id).maybeSingle();
+  if (!p) return fail("Account not found.");
+  if (p.role === "admin") return fail("Admin accounts are not managed from this page.");
+  const active = parsed.data.active === "true";
+  const { error } = await supabase.from("profiles").update({ is_active: active }).eq("id", parsed.data.profile_id);
+  if (error) return dbError(error);
+  revalidatePath("/admin/users");
+  revalidatePath("/students");
+  return ok(active ? "Account activated. They can sign in again." : "Account deactivated. They can no longer sign in; their records are kept.");
+}

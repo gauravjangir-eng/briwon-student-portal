@@ -60,6 +60,19 @@ export const trainerSchema = z.object({
   status: z.enum(["active", "inactive"]).default("active"),
 });
 
+/** New mentor from Admin → User management. Mentor ID (BRI-M-…) is assigned by the database. */
+export const mentorSchema = z.object({
+  full_name: z.string().min(2, "Enter the full name").max(120),
+  email: z.email("Enter a valid email").transform((v) => v.toLowerCase()),
+  phone: optPhone,
+  specialization: z.string().max(120).optional(),
+  batch_ids: z.array(uuid).max(50).default([]),
+  send_invite: z.string().optional(),
+});
+
+/** Target of an account action on the User management page. */
+export const accountTargetSchema = z.object({ kind: z.enum(["student", "mentor"]), id: uuid });
+
 export const courseSchema = z.object({
   id: uuid.optional(),
   code: z.string("Enter a course code").regex(/^[A-Za-z0-9-]{2,20}$/, "2–20 letters, numbers or dashes").transform((v) => v.toUpperCase()),
