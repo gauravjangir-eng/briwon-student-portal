@@ -11,6 +11,12 @@ export async function GET(request: NextRequest) {
   const nextParam = searchParams.get("next") ?? "/set-password";
   const next = /^\/(?![/\\])/.test(nextParam) ? nextParam : "/set-password";
 
+  // No token in the query: Supabase's default templates put the session in the URL fragment,
+  // which only the browser can read. The browser keeps the fragment across this redirect.
+  if (!(tokenHash && type) && !code && !searchParams.has("error")) {
+    return NextResponse.redirect(`${origin}/auth/callback?next=${encodeURIComponent(next)}`);
+  }
+
   const supabase = await createClient();
   let failed = true;
   if (tokenHash && type) {
