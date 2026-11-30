@@ -16,6 +16,16 @@ Reference for whoever maintains the Briwon Academy Student Portal. For setup see
 - **Files** live in three private Storage buckets. The first folder of every path is the owner (student id or batch id), and storage policies check it. The app hands out signed URLs that expire after a short time from `/api/files`, only after checking the user may see that file.
 - **Time zone**: the academy runs on India time (Asia/Kolkata, UTC+05:30). The database stores UTC; the app shows and accepts IST.
 
+## User management (Admin → User management)
+
+- One page (`/admin/users`) with **Students** and **Mentors** tabs. "Mentor" in the UI is the `trainer` role in the database.
+- **Account status:** Not invited (record only) → Invited (account exists, link not opened) → Active. Inactive = admin switched access off (`profiles.is_active = false`); records are kept. Invitation details come from `admin_account_status()`, an admin-only, read-only function over `auth.users`.
+- **IDs:** Student `BRI-2026-0001`, Mentor `BRI-M-2026-0001`, both from the `id_counters` table inside the database, so they never repeat. Older mentors keep their `BRI-TRN-…` codes.
+- **Share access:** copies the login URL, ID and email. People who have not accepted get *Resend invitation* and a one-time *setup link* (for WhatsApp/SMS); people who have accepted get *Email a password reset link*. Passwords are never shown or stored by the portal.
+- Mentors see only the batches they are assigned to (`batch_trainers`); the course comes from the batch.
+- An admin cannot deactivate or change the role of their own account (database guard). Admin accounts cannot be created from the portal.
+- Invites, reset emails and setup links are logged (`invite`, `password_reset_sent`, `setup_link`) and limited to 30 per admin per hour.
+
 ## Business rules and defaults
 
 Every value below is editable by an admin in **Settings**, and each change is kept in the settings history.

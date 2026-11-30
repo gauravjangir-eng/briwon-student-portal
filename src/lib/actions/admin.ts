@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
-import { env } from "@/lib/env";
+import { sendInvite } from "@/lib/invites";
 import { admissionSchema, settingsSchema, studentUpdateSchema, trainerSchema } from "@/lib/validation";
 import { takeFile } from "@/lib/storage";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
@@ -26,30 +26,6 @@ export async function runDailyAlerts(): Promise<ActionResult> {
 }
 
 // ---------- Invitations ----------
-async function sendInvite(email: string, fullName: string): Promise<ActionResult> {
-  if (!hasServiceRoleKey()) return fail("Invitations need SUPABASE_SERVICE_ROLE_KEY on the server. The record was saved; send the invite once it is configured.");
-  const supabase = await createClient();
-  // Rate limit: max 30 invitations per admin per hour
-  const since = new Date(Date.now() - 3600_000).toISOString();
-  const { data: me } = await supabase.auth.getUser();
-  const { count } = await supabase.from("audit_logs").select("id", { count: "exact", head: true })
-    .eq("action", "invite").eq("actor_id", me.user!.id).gte("created_at", since);
-  if ((count ?? 0) >= 30) return fail("Invitation limit reached (30 per hour). Please try again later.");
-
-  const admin = createAdminClient();
-  const { error } = await admin.auth.admin.inviteUserByEmail(email, {
-    data: { full_name: fullName },
-    redirectTo: `${env.siteUrl}/auth/confirm?next=/set-password`,
-  });
-  if (error) {
-    if (/already been registered|already exists/i.test(error.message)) return fail("This email already has a portal account.");
-    console.error("[invite]", error);
-    return fail("Could not send the invitation. Check the email settings in Supabase.");
-  }
-  await supabase.rpc("log_action", { p_action: "invite", p_entity: "auth_user", p_entity_id: email, p_details: {} });
-  return ok(`Invitation sent to ${email}.`);
-}
-
 export async function inviteStudent(_: Prev, formData: FormData): Promise<ActionResult> {
   await requireRole("admin");
   const parsed = parseForm(id, formData);
@@ -158,13 +134,15 @@ export async function setStudentArchived(_: Prev, formData: FormData): Promise<A
 }
 
 export async function setAccountActive(_: Prev, formData: FormData): Promise<ActionResult> {
-  await requireRole("admin");
+  const me = await requireRole("admin");
   const parsed = parseForm(z.object({ profile_id: z.guid(), active: z.enum(["true", "false"]) }), formData);
   if (parsed.error) return parsed.error;
+  if (parsed.data.profile_id === me.id) return fail("You cannot deactivate your own account.");
   const supabase = await createClient();
   const { error } = await supabase.from("profiles").update({ is_active: parsed.data.active === "true" }).eq("id", parsed.data.profile_id);
   if (error) return dbError(error);
   revalidatePath("/students");
+  revalidatePath("/admin/users");
   return ok(parsed.data.active === "true" ? "Portal access enabled." : "Portal access disabled.");
 }
 
