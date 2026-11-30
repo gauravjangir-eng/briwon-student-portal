@@ -1,10 +1,47 @@
 /** Public env (safe in the browser). Server-only secrets live in supabase/admin.ts. */
+
+const LOCAL_HOST = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i;
+
 export const env = {
   supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
   supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "",
-  siteUrl: (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, ""),
+  // Each variable is read by its literal name so Next.js can inline the public ones in browser code.
+  siteUrl: resolveSiteUrl({
+    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+    NEXT_PUBLIC_VERCEL_ENV: process.env.NEXT_PUBLIC_VERCEL_ENV,
+    NEXT_PUBLIC_VERCEL_BRANCH_URL: process.env.NEXT_PUBLIC_VERCEL_BRANCH_URL,
+    NEXT_PUBLIC_VERCEL_URL: process.env.NEXT_PUBLIC_VERCEL_URL,
+    NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL: process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL,
+    VERCEL: process.env.VERCEL,
+    VERCEL_ENV: process.env.VERCEL_ENV,
+    VERCEL_BRANCH_URL: process.env.VERCEL_BRANCH_URL,
+    VERCEL_URL: process.env.VERCEL_URL,
+    VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  }),
 };
 
 export const isSupabaseConfigured = Boolean(
   env.supabaseUrl && env.supabaseAnonKey && !env.supabaseUrl.includes("YOUR-PROJECT"),
 );
+
+/**
+ * The portal's public address, used in invite and password-reset links and certificate QR codes.
+ * 1. NEXT_PUBLIC_SITE_URL when set, unless it points to localhost on a Vercel build
+ *    (a value copied from .env.local by mistake would send every email link to localhost).
+ * 2. On Vercel without a usable value: the branch address for Preview, the production
+ *    address for Production, so links always point at the deployment that sent them.
+ * 3. Otherwise (local development): http://localhost:3000.
+ */
+export function resolveSiteUrl(e: Record<string, string | undefined>): string {
+  const onVercel = Boolean(e.VERCEL || e.NEXT_PUBLIC_VERCEL_ENV || e.VERCEL_ENV);
+  const configured = e.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configured && !(onVercel && LOCAL_HOST.test(configured))) return configured.replace(/\/+$/, "");
+  if (onVercel) {
+    const vercelEnv = e.NEXT_PUBLIC_VERCEL_ENV ?? e.VERCEL_ENV;
+    const host = vercelEnv === "production"
+      ? e.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL ?? e.VERCEL_PROJECT_PRODUCTION_URL
+      : e.NEXT_PUBLIC_VERCEL_BRANCH_URL ?? e.VERCEL_BRANCH_URL ?? e.NEXT_PUBLIC_VERCEL_URL ?? e.VERCEL_URL;
+    if (host) return `https://${host.replace(/^https?:\/\//, "").replace(/\/+$/, "")}`;
+  }
+  return "http://localhost:3000";
+}
