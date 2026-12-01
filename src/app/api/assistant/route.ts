@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { metricsSummary } from "@/lib/dashboard";
 import { aiConfig } from "@/lib/ai/config";
+import { assistantStatus, classifyProviderError, logSafe, statusMessage } from "@/lib/ai/status";
 import { ASSISTANT_PAGES, PORTAL_KNOWLEDGE, pageLabel } from "@/lib/ai/knowledge";
 
 export const runtime = "nodejs";
@@ -47,11 +48,17 @@ function rateLimited(userId: string) {
 
 const fail = (code: string, message: string, status: number) => NextResponse.json({ code, message }, { status });
 
-/** Tells the chat panel whether the assistant is set up. Never returns the key. */
-export async function GET() {
+/**
+ * Tells the chat panel (and an admin opening /api/assistant in the browser) whether Briwon AI works,
+ * and if not, why: missing key, rejected key, no API credit, model unavailable or an API error.
+ * Admins only. Returns codes and yes/no facts, never the key. Add ?refresh=1 to skip the short cache.
+ */
+export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
-  if (!user || user.role !== "admin") return fail("forbidden", "Only admins can use Briwon AI.", 403);
-  return NextResponse.json({ configured: aiConfig().configured });
+  if (!user) return fail("unauthorized", "Please sign in again as an admin.", 401);
+  if (user.role !== "admin") return fail("forbidden", "Only admins can use Briwon AI.", 403);
+  const status = await assistantStatus({ refresh: request.nextUrl.searchParams.has("refresh") });
+  return NextResponse.json(status, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: NextRequest) {
@@ -60,7 +67,7 @@ export async function POST(request: NextRequest) {
   if (user.role !== "admin") return fail("forbidden", "Only admins can use Briwon AI.", 403);
 
   const config = aiConfig();
-  if (!config.configured) return fail("not_configured", "Briwon AI is not set up yet. Add ANTHROPIC_API_KEY on the server.", 503);
+  if (!config.configured) return fail("missing_key", statusMessage("missing_key"), 503);
 
   let body: z.infer<typeof Body>;
   try { body = Body.parse(await request.json()); } catch { return fail("bad_request", "That message could not be read. Please try again.", 400); }
@@ -114,7 +121,7 @@ export async function POST(request: NextRequest) {
         for (let next = await events.next(); !next.done; next = await events.next()) handle(next.value);
         if (refused && !sentText) controller.enqueue(encoder.encode("Sorry, I can't help with that one. Try asking about a portal page or workflow."));
       } catch (e) {
-        console.error("[assistant] stream", e);
+        console.error("[assistant] stream", logSafe(e));
         controller.enqueue(encoder.encode("\u0000ERROR"));
       } finally {
         controller.close();
@@ -127,11 +134,7 @@ export async function POST(request: NextRequest) {
 }
 
 function providerError(e: unknown) {
-  console.error("[assistant]", e);
-  if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return fail("provider_auth", "The Anthropic API key was rejected. Check ANTHROPIC_API_KEY on the server.", 502);
-  if (e instanceof Anthropic.NotFoundError) return fail("provider_model", "The configured Claude model is not available for this API key. Check ANTHROPIC_MODEL.", 502);
-  if (e instanceof Anthropic.RateLimitError) return fail("provider_busy", "Briwon AI is busy right now. Please try again in a minute.", 503);
-  if (e instanceof Anthropic.APIError && e.status === 400 && /credit|billing/i.test(e.message)) return fail("provider_billing", "The Anthropic account has no API credit. Add credit in the Claude Console.", 502);
-  if (e instanceof Anthropic.APIConnectionError) return fail("provider_unreachable", "Couldn't reach the AI service. Please try again.", 503);
-  return fail("provider_error", "Briwon AI couldn't answer just now. Please try again.", 502);
+  console.error("[assistant] request failed", logSafe(e));
+  const f = classifyProviderError(e);
+  return fail(f.code, f.message, f.httpStatus);
 }

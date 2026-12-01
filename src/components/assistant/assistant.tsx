@@ -9,6 +9,16 @@ import { cn } from "@/lib/utils";
 type Msg = { role: "user" | "assistant"; content: string; error?: boolean };
 type View = "closed" | "open" | "minimized";
 
+/** What the server says about Briwon AI (see /api/assistant GET). Codes only, never the key. */
+type Health = {
+  status: string;
+  message: string;
+  httpStatus?: number;
+  deployment?: { environment: string; commit: string | null };
+};
+// These need a fix in Vercel or the Claude Console, so questions can't work until then.
+const BLOCKING = new Set(["missing_key", "invalid_key", "no_credit", "model_unavailable"]);
+
 const STORE_KEY = "briwon_ai_chat";
 
 const SUGGESTIONS = [
@@ -45,7 +55,9 @@ export function BriwonAssistant({ firstName }: { firstName: string }) {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [configured, setConfigured] = useState<boolean | null>(null);
+  const [health, setHealth] = useState<Health | null>(null);
+  const forceRecheck = useRef(false);
+  const configured = health === null ? null : !BLOCKING.has(health.status);
   const abort = useRef<AbortController | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -59,12 +71,18 @@ export function BriwonAssistant({ firstName }: { firstName: string }) {
   }, [messages]);
 
   useEffect(() => {
-    if (view !== "open" || configured !== null) return;
-    fetch("/api/assistant", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : { configured: false }))
-      .then((d: { configured?: boolean }) => setConfigured(Boolean(d.configured)))
-      .catch(() => setConfigured(true)); // network hiccup: let a question show the real error
-  }, [view, configured]);
+    if (view !== "open" || health !== null) return;
+    const url = forceRecheck.current ? "/api/assistant?refresh=1" : "/api/assistant";
+    forceRecheck.current = false;
+    fetch(url, { cache: "no-store" })
+      .then(async (r) => {
+        const d = (await r.json().catch(() => ({}))) as Partial<Health> & { code?: string };
+        // Only the server's own status decides "needs a key". A sign-in or server error is shown as that.
+        if (r.ok && typeof d.status === "string") setHealth({ status: d.status, message: d.message ?? "", deployment: d.deployment });
+        else setHealth({ status: "check_failed", httpStatus: r.status, message: d.message || "Couldn't check whether Briwon AI is set up." });
+      })
+      .catch(() => setHealth({ status: "check_failed", message: "Couldn't reach the portal to check Briwon AI. Check your connection." }));
+  }, [view, health]);
 
   useEffect(() => {
     if (view === "open") setTimeout(() => inputRef.current?.focus(), 50);
@@ -95,7 +113,7 @@ export function BriwonAssistant({ firstName }: { firstName: string }) {
       });
       if (!res.ok || !res.body) {
         const data = (await res.json().catch(() => ({}))) as { code?: string; message?: string };
-        if (data.code === "not_configured") setConfigured(false);
+        if (data.code && BLOCKING.has(data.code)) setHealth({ status: data.code, message: data.message ?? "" });
         throw new Error(data.message || "Briwon AI couldn't answer just now.");
       }
       const reader = res.body.getReader();
@@ -189,7 +207,7 @@ export function BriwonAssistant({ firstName }: { firstName: string }) {
           <p>Hi{firstName ? ` ${firstName}` : ""}! I&apos;m Briwon AI, your guide to this portal. Ask me how to do something, what a dashboard number means, or what to do next. I can explain and point you to the right page, but I can&apos;t change any records.</p>
         </Bubble>
 
-        {configured === false && <SetupNotice />}
+        {health && health.status !== "ok" && <StatusNotice health={health} onRecheck={() => { forceRecheck.current = true; setHealth(null); }} />}
 
         {fresh && configured !== false && (
           <div>
@@ -244,7 +262,7 @@ export function BriwonAssistant({ firstName }: { firstName: string }) {
             disabled={configured === false}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(input); } }}
-            placeholder={configured === false ? "Briwon AI is not set up yet" : "Ask about any page or workflow…"}
+            placeholder={configured === false ? "Briwon AI is unavailable until this is fixed" : "Ask about any page or workflow…"}
             className="max-h-32 min-h-[24px] flex-1 resize-none bg-transparent py-1 text-sm outline-none placeholder:text-slate-400 disabled:cursor-not-allowed"
           />
           {busy ? (
@@ -278,15 +296,34 @@ function TypingDots() {
   );
 }
 
-function SetupNotice() {
+const TITLES: Record<string, string> = {
+  missing_key: "Briwon AI needs an API key",
+  invalid_key: "The Anthropic API key was rejected",
+  no_credit: "The Anthropic account has no API credit",
+  model_unavailable: "The Claude model isn't available to this key",
+  rate_limited: "Briwon AI is busy",
+  unreachable: "Couldn't reach the AI service",
+  provider_error: "The AI service returned an error",
+  check_failed: "Couldn't check Briwon AI",
+};
+
+function StatusNotice({ health, onRecheck }: { health: Health; onRecheck: () => void }) {
+  const blocking = BLOCKING.has(health.status);
+  const d = health.deployment;
   return (
-    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">
-      <p className="flex items-center gap-2 font-semibold"><KeyRound className="size-4" aria-hidden /> Briwon AI needs an API key</p>
-      <ol className="mt-2 list-decimal space-y-1 pl-5 text-[13px]">
-        <li>Create an API key in the Claude Console (platform.claude.com) and add API credit. A Claude Pro subscription does not include API access.</li>
-        <li>In Vercel, open the project&apos;s Settings → Environment Variables and add <code className="rounded bg-white px-1 font-mono text-xs">ANTHROPIC_API_KEY</code>. Do not add a NEXT_PUBLIC_ prefix.</li>
-        <li>Redeploy. The rest of the portal works without it.</li>
-      </ol>
+    <div role="status" className={cn("rounded-xl border p-3.5 text-sm", blocking ? "border-amber-200 bg-amber-50 text-amber-900" : "border-slate-200 bg-white text-ink")}>
+      <p className="flex items-center gap-2 font-semibold"><KeyRound className="size-4" aria-hidden /> {TITLES[health.status] ?? "Briwon AI problem"}</p>
+      <p className="mt-1.5 text-[13px]">{health.message}{health.httpStatus ? ` (HTTP ${health.httpStatus})` : ""}</p>
+      {health.status === "missing_key" && (
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-[13px]">
+          <li>In Vercel, open Settings → Environment Variables and check that <code className="rounded bg-white px-1 font-mono text-xs">ANTHROPIC_API_KEY</code> is ticked for <strong>Production</strong> (no NEXT_PUBLIC_ prefix).</li>
+          <li>Redeploy the latest Production deployment so it picks up the variable.</li>
+        </ol>
+      )}
+      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] opacity-80">
+        {d && <span>Deployment: {d.environment}{d.commit ? ` · ${d.commit}` : ""}</span>}
+        <button type="button" onClick={onRecheck} className="inline-flex items-center gap-1 font-medium underline underline-offset-2"><RotateCw className="size-3" aria-hidden /> Check again</button>
+      </p>
     </div>
   );
 }
