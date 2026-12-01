@@ -41,6 +41,17 @@ Status as of 27 Nov 2026. Everything below was built and run **locally** (local 
 - **Settings** for every policy value, with a history of changes; **audit log** of sensitive changes.
 - **Emails (local only)**: the invite and password-reset emails were checked end to end through the local Mailpit inbox (email → link → set password → sign in). No real email provider is configured, so **no real emails are sent yet**.
 
+## Admin section review (1 Dec 2026)
+
+Checked every Admin area against the brief; nearly all of it already existed. Added or fixed:
+- **No duplicate accounts.** Add student (and New mentor / New trainer) now checks student records, mentor records and every portal account (admins included) before creating anything. The email field checks as soon as it is filled in and the server checks again on save. An email that already has a student portal account with no student record is linked to the new record instead of being invited again.
+- **Student profile:** shows the real invitation status (sent / accepted / disabled) and has **Share access** (resend invitation, one-time setup link, or password reset), the same as User management. Before, "Resend invite" disappeared after the first invite.
+- **Students list:** the Account column shows Not invited / Invited (date) / Active / Disabled.
+- The add-student button reads "Create account & send invitation" when the invite box is ticked. The menu item is now "Add student".
+- **Bug fix:** about half the time, admin forms (Add student, Edit student, Resend invitation and others) stayed on "Saving…" after the change had already been saved. Cause: actions called `revalidatePath`, which made Next.js re-render the current page inside the action response. Every form already refreshes or navigates on success, so those calls were removed. Repeated checks went from about 50% stuck to 0 of 22.
+
+Browser test (Playwright against local Supabase + Mailpit, not committed): 72 of 72 checks pass. It covers signed-out route protection, admin login and routing, every admin page, Add student with a server-made Student ID, the invitation email, resend, duplicate and staff-email blocking, linking an existing account, password setup from the email link, student and trainer login routing, students blocked from admin pages, RLS privacy, self-promotion attempts, edit student, and the mentor duplicate check.
+
 ## Tests run
 
 | Suite | Command | Result |

@@ -1,5 +1,4 @@
 "use server";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -16,7 +15,6 @@ export async function approveCertificate(_: Prev, formData: FormData): Promise<A
   const supabase = await createClient();
   const { error } = await supabase.rpc("approve_certificate", { p_enrollment: parsed.data.enrollment_id, p_completion_date: parsed.data.completion_date });
   if (error) return dbError(error);
-  revalidatePath("/admin/certificates");
   return ok("Certificate approved and issued. The student has been notified.");
 }
 
@@ -27,7 +25,6 @@ export async function revokeCertificate(_: Prev, formData: FormData): Promise<Ac
   const supabase = await createClient();
   const { error } = await supabase.rpc("revoke_certificate", { p_certificate: parsed.data.id, p_reason: parsed.data.reason });
   if (error) return dbError(error);
-  revalidatePath("/admin/certificates");
   return ok("Certificate revoked. The verification page now shows it as revoked.");
 }
 
@@ -40,7 +37,6 @@ export async function saveInternship(_: Prev, formData: FormData): Promise<Actio
   const payload = { ...v, organization: v.organization ?? null, end_date: v.end_date ?? null, mentor_id: v.mentor_id ?? null };
   const { error } = id ? await supabase.from("internships").update(payload).eq("id", id) : await supabase.from("internships").insert(payload);
   if (error) return dbError(error);
-  revalidatePath("/academics/internships");
   return ok(id ? "Internship updated." : "Internship created.");
 }
 
@@ -53,7 +49,6 @@ export async function savePlacement(_: Prev, formData: FormData): Promise<Action
   const payload = { ...v, applied_on: v.applied_on ?? null, offer_details: v.offer_details ?? null, outcome: v.outcome ?? null, notes: v.notes ?? null };
   const { error } = id ? await supabase.from("placements").update(payload).eq("id", id) : await supabase.from("placements").insert({ ...payload, created_by: user.id });
   if (error) return dbError(error);
-  revalidatePath("/admin/placements");
   return ok(id ? "Placement updated. The student has been notified of status changes." : "Placement record created.");
 }
 
@@ -69,7 +64,6 @@ export async function saveInterview(_: Prev, formData: FormData): Promise<Action
   const payload = { ...v, scheduled_at: v.scheduled_at ? academyInputToIso(v.scheduled_at) : null, feedback: v.feedback ?? null };
   const { error } = id ? await supabase.from("placement_interviews").update(payload).eq("id", id) : await supabase.from("placement_interviews").insert(payload);
   if (error) return dbError(error);
-  revalidatePath("/admin/placements");
   return ok("Interview round saved.");
 }
 
@@ -86,7 +80,5 @@ export async function saveMockInterview(_: Prev, formData: FormData): Promise<Ac
     : await supabase.from("mock_interviews").insert({ ...payload, conducted_by: user.id }).select("id");
   if (error) return dbError(error);
   if (!data?.length) return fail("You can only record mock interviews for your own students.");
-  revalidatePath("/admin/placements");
-  revalidatePath("/trainer/placements");
   return ok(id ? "Mock interview updated." : "Mock interview recorded. The student can see the feedback.");
 }

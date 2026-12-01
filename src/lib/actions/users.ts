@@ -1,11 +1,10 @@
 "use server";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { createEmailLinkClient } from "@/lib/supabase/email-links";
-import { overLinkLimit, sendInvite, setPasswordRedirect } from "@/lib/invites";
+import { findExistingAccount, overLinkLimit, sendInvite, setPasswordRedirect, staffEmailMessage } from "@/lib/invites";
 import { accountTargetSchema, mentorSchema } from "@/lib/validation";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
 
@@ -35,11 +34,6 @@ async function hasAccepted(profileId: string): Promise<boolean | null> {
   return Boolean(data.user.email_confirmed_at || data.user.last_sign_in_at);
 }
 
-const refresh = (t: Target) => {
-  revalidatePath("/admin/users");
-  revalidatePath(t.kind === "student" ? `/students/${t.id}` : "/admin/trainers");
-};
-
 export async function createMentor(_: Prev, formData: FormData): Promise<ActionResult> {
   await requireRole("admin");
   const parsed = parseForm(mentorSchema, formData);
@@ -47,10 +41,9 @@ export async function createMentor(_: Prev, formData: FormData): Promise<ActionR
   const { batch_ids, send_invite, ...v } = parsed.data;
   const supabase = await createClient();
 
-  const { data: dupe } = await supabase.from("trainers").select("id").eq("email", v.email).maybeSingle();
-  if (dupe) return fail("A mentor with this email already exists.", { email: ["Already registered"] });
-  const { data: asStudent } = await supabase.from("students").select("id").eq("email", v.email).maybeSingle();
-  if (asStudent) return fail("This email belongs to a student. Use a different email for the mentor account.", { email: ["Used by a student"] });
+  // Checks student and mentor records and every portal account (admins included), so no duplicate is created.
+  const existing = await findExistingAccount(v.email);
+  if (existing.kind !== "none") return fail(staffEmailMessage(existing), { email: ["Already in use"] });
 
   const { data: mentor, error } = await supabase.from("trainers").insert({ ...v, status: "active" }).select("id, trainer_code").single();
   if (error) return dbError(error);
@@ -66,8 +59,6 @@ export async function createMentor(_: Prev, formData: FormData): Promise<ActionR
     const inv = await sendInvite(v.email, v.full_name);
     inviteMsg = inv.ok ? " Invitation email sent." : ` Invite not sent: ${inv.message}`;
   }
-  revalidatePath("/admin/users");
-  revalidatePath("/admin/trainers");
   return ok(`Mentor ${v.full_name} created as ${mentor.trainer_code}.${batchMsg}${inviteMsg}`);
 }
 
@@ -85,7 +76,6 @@ export async function resendInvitation(_: Prev, formData: FormData): Promise<Act
     const supabase = await createClient();
     await supabase.from("students").update({ invited_at: new Date().toISOString() }).eq("id", r.id);
   }
-  refresh(parsed.data);
   return res;
 }
 
@@ -146,7 +136,6 @@ export async function createSetupLink(_: Prev, formData: FormData): Promise<Acti
   const supabase = await createClient();
   if (parsed.data.kind === "student") await supabase.from("students").update({ invited_at: new Date().toISOString() }).eq("id", r.id);
   await supabase.rpc("log_action", { p_action: "setup_link", p_entity: "auth_user", p_entity_id: r.email, p_details: { kind: parsed.data.kind, code: r.code } });
-  refresh(parsed.data);
   return ok("Setup link created. It works once and expires; share it only with this person.", { link: data.properties.action_link });
 }
 
@@ -163,7 +152,5 @@ export async function setUserActive(_: Prev, formData: FormData): Promise<Action
   const active = parsed.data.active === "true";
   const { error } = await supabase.from("profiles").update({ is_active: active }).eq("id", parsed.data.profile_id);
   if (error) return dbError(error);
-  revalidatePath("/admin/users");
-  revalidatePath("/students");
   return ok(active ? "Account activated. They can sign in again." : "Account deactivated. They can no longer sign in; their records are kept.");
 }

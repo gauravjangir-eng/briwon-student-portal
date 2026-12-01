@@ -7,7 +7,7 @@ import { hasServiceRoleKey } from "@/lib/supabase/admin";
 import { AdmissionForm, type AdmissionInitial } from "./admission-form";
 import { InfoNote } from "@/components/ui/misc";
 
-export const metadata = { title: "New admission" };
+export const metadata = { title: "Add student" };
 
 export default async function NewAdmissionPage({ searchParams }: { searchParams: Promise<{ lead?: string }> }) {
   const user = await requireRole("admin");
@@ -23,7 +23,7 @@ export default async function NewAdmissionPage({ searchParams }: { searchParams:
     ? { lead_id: lead.id, full_name: lead.full_name, email: lead.email, phone: lead.phone, course_id: lead.course_id } : undefined;
   return (
     <>
-      <PageHeader back={{ href: "/students", label: "Students" }} title="New admission"
+      <PageHeader back={{ href: "/students", label: "Students" }} title="Add student"
         description="Creates the student record, a unique Student ID, the enrollment and the fee record in one step." />
       {initial && <div className="mb-6"><InfoNote>Filled in from the enquiry for {initial.full_name}. Admitting will mark that enquiry as converted.</InfoNote></div>}
       <AdmissionForm

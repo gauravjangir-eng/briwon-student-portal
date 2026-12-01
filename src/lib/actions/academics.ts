@@ -1,5 +1,4 @@
 "use server";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -33,7 +32,6 @@ export async function saveSession(_: Prev, formData: FormData): Promise<ActionRe
   };
   const { error } = v.id ? await supabase.from("class_sessions").update(payload).eq("id", v.id) : await supabase.from("class_sessions").insert(payload);
   if (error) return dbError(error);
-  revalidatePath("/academics/sessions");
   return ok(v.id ? "Session updated. Students are notified of time changes." : "Session scheduled.");
 }
 
@@ -44,7 +42,6 @@ export async function setSessionStatus(_: Prev, formData: FormData): Promise<Act
   const supabase = await createClient();
   const { error } = await supabase.from("class_sessions").update({ status: parsed.data.status }).eq("id", parsed.data.id);
   if (error) return dbError(error);
-  revalidatePath(`/academics/sessions/${parsed.data.id}`);
   return ok(parsed.data.status === "cancelled" ? "Session cancelled. Students have been notified." : "Session updated.");
 }
 
@@ -62,7 +59,6 @@ export async function markAttendance(_: Prev, formData: FormData): Promise<Actio
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("staff_mark_attendance", { p_session: session.data, p_entries: entries, p_reason: nul(reason) });
   if (error) return dbError(error);
-  revalidatePath(`/academics/sessions/${session.data}`);
   return ok(`Attendance saved for ${data} student(s).`);
 }
 
@@ -73,7 +69,6 @@ export async function reviewCorrection(_: Prev, formData: FormData): Promise<Act
   const supabase = await createClient();
   const { error } = await supabase.rpc("review_attendance_correction", { p_request: parsed.data.id, p_approve: parsed.data.approve === "true", p_note: nul(parsed.data.note) });
   if (error) return dbError(error);
-  revalidatePath("/admin/attendance");
   return ok(parsed.data.approve === "true" ? "Correction approved and applied." : "Correction rejected.");
 }
 
@@ -84,7 +79,6 @@ export async function staffRequestCorrection(_: Prev, formData: FormData): Promi
   const supabase = await createClient();
   const { error } = await supabase.from("attendance_correction_requests").insert({ ...parsed.data, requested_by: user.id });
   if (error) return error.code === "23505" ? fail("A correction for this student and session is already pending.") : dbError(error);
-  revalidatePath(`/academics/sessions/${parsed.data.session_id}`);
   return ok("Correction request sent to the admin for approval.");
 }
 
@@ -97,8 +91,6 @@ export async function reviewLeave(_: Prev, formData: FormData): Promise<ActionRe
     .eq("id", parsed.data.id).eq("status", "pending").select("id");
   if (error) return dbError(error);
   if (!data?.length) return fail("This request was already reviewed or you cannot review it.");
-  revalidatePath("/academics/leave");
-  revalidatePath("/admin/attendance");
   return ok(`Leave request ${parsed.data.status}.`);
 }
 
@@ -127,7 +119,6 @@ export async function saveAssignment(_: Prev, formData: FormData): Promise<Actio
     ? await supabase.from("assignments").update(payload).eq("id", id).select("id").single()
     : await supabase.from("assignments").insert({ ...payload, created_by: user.id }).select("id").single();
   if (error) return dbError(error);
-  revalidatePath("/academics/assignments");
   return ok(id ? "Assignment updated." : v.status === "published" ? "Assignment published. Students have been notified." : "Draft saved.", { id: data.id });
 }
 
@@ -139,7 +130,6 @@ export async function reviewSubmission(_: Prev, formData: FormData): Promise<Act
   const supabase = await createClient();
   const { error } = await supabase.rpc("review_submission", { p_submission: v.id, p_decision: v.decision, p_marks: nul(v.marks), p_feedback: nul(v.feedback) });
   if (error) return dbError(error);
-  revalidatePath("/academics/assignments");
   return ok(v.decision === "approved" ? "Submission approved and feedback sent." : v.decision === "revision_required" ? "Revision requested. The student can resubmit." : "Marked as under review.");
 }
 
@@ -153,7 +143,6 @@ export async function saveProject(_: Prev, formData: FormData): Promise<ActionRe
   const payload = { ...v, description: v.description ?? null, instructions: v.instructions ?? null, start_date: v.start_date ?? null, mentor_id: v.mentor_id ?? null, deadline: academyInputToIso(deadline) };
   const { error } = id ? await supabase.from("projects").update(payload).eq("id", id) : await supabase.from("projects").insert({ ...payload, created_by: user.id });
   if (error) return error.code === "23505" ? fail("This batch already has a project with that type and number.", { sequence: ["Already used"] }) : dbError(error);
-  revalidatePath("/academics/projects");
   return ok(id ? "Project updated." : "Project created.");
 }
 
@@ -168,7 +157,6 @@ export async function reviewProject(_: Prev, formData: FormData): Promise<Action
     p_presentation_status: v.presentation_status, p_presentation_at: v.presentation_at ? academyInputToIso(v.presentation_at) : undefined,
   });
   if (error) return dbError(error);
-  revalidatePath("/academics/projects");
   return ok("Project review saved.");
 }
 
@@ -180,7 +168,6 @@ export async function createTeam(_: Prev, formData: FormData): Promise<ActionRes
   const supabase = await createClient();
   const { error } = await supabase.from("project_teams").insert(parsed.data);
   if (error) return error.code === "23505" ? fail("A team with that name already exists.", { name: ["Already used"] }) : dbError(error);
-  revalidatePath(`/academics/projects/${parsed.data.project_id}`);
   return ok("Team created.");
 }
 
@@ -191,7 +178,6 @@ export async function deleteTeam(_: Prev, formData: FormData): Promise<ActionRes
   const supabase = await createClient();
   const { error } = await supabase.from("project_teams").delete().eq("id", parsed.data.id);
   if (error) return dbError(error);
-  revalidatePath(`/academics/projects/${parsed.data.project_id}`);
   return ok("Team removed. Submissions already made are kept.");
 }
 
@@ -205,7 +191,6 @@ export async function setTeamMember(_: Prev, formData: FormData): Promise<Action
     ? await supabase.from("project_team_members").delete().eq("team_id", v.team_id).eq("student_id", v.student_id)
     : await supabase.from("project_team_members").insert(v);
   if (error) return error.code === "23505" ? fail("That student is already in a team for this project.") : dbError(error);
-  revalidatePath(`/academics/projects/${v.project_id}`);
   return ok(remove ? "Removed from the team." : "Added to the team.");
 }
 
@@ -225,7 +210,6 @@ export async function saveAssessment(_: Prev, formData: FormData): Promise<Actio
   }
   const { error } = id ? await supabase.from("assessments").update(v).eq("id", id) : await supabase.from("assessments").insert({ ...v, trainer_id: trainerId });
   if (error) return dbError(error);
-  revalidatePath("/academics/assessments");
   return ok(id ? "Assessment updated." : "Assessment scheduled.");
 }
 
@@ -254,7 +238,6 @@ export async function saveResults(_: Prev, formData: FormData): Promise<ActionRe
     if (error) return dbError(error);
     saved++;
   }
-  revalidatePath(`/academics/assessments/${assessment.data}`);
   return saved ? ok(`${saved} result(s) saved and students notified.`) : fail("Enter at least one score.");
 }
 
@@ -267,7 +250,6 @@ export async function reviewInternshipReport(_: Prev, formData: FormData): Promi
   const { data, error } = await supabase.from("internship_reports").update({ status: parsed.data.status, mentor_comment: parsed.data.mentor_comment ?? null }).eq("id", parsed.data.id).select("id");
   if (error) return dbError(error);
   if (!data?.length) return fail("You cannot review this report.");
-  revalidatePath("/academics/internships");
   return ok("Report reviewed and the student was notified.");
 }
 
@@ -289,7 +271,6 @@ export async function updateInternshipProgress(_: Prev, formData: FormData): Pro
   }).eq("id", v.id).select("id");
   if (error) return dbError(error);
   if (!data?.length) return fail("You cannot update this internship.");
-  revalidatePath(`/academics/internships/${v.id}`);
   return ok("Internship updated.");
 }
 
@@ -302,6 +283,5 @@ export async function saveInternshipTask(_: Prev, formData: FormData): Promise<A
   const payload = { ...v, due_date: v.due_date || null, description: v.description ?? null };
   const { error } = id ? await supabase.from("internship_tasks").update(payload).eq("id", id) : await supabase.from("internship_tasks").insert(payload);
   if (error) return dbError(error);
-  revalidatePath(`/academics/internships/${v.internship_id}`);
   return ok("Task saved.");
 }

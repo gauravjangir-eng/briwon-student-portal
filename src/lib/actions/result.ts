@@ -1,5 +1,12 @@
 import type { z } from "zod";
 
+/*
+ * Actions do not call revalidatePath. Every portal page is rendered per request (it reads the session),
+ * and every form refreshes or navigates on success (ActionForm, RunAction, the admission form).
+ * Revalidating made Next.js re-render the current page inside the action response, and about half the
+ * time the browser never finished applying it: the button stayed on "Saving…" although the change was saved.
+ */
+
 export type ActionResult = { ok: boolean; message?: string; errors?: Record<string, string[] | undefined>; data?: Record<string, unknown> };
 
 export const ok = (message: string, data?: Record<string, unknown>): ActionResult => ({ ok: true, message, data });
