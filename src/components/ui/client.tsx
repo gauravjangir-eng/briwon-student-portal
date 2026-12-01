@@ -141,8 +141,8 @@ export function BusyProvider({ value, children }: { value: "uploading" | "saving
   return <BusyContext.Provider value={value}>{children}</BusyContext.Provider>;
 }
 
-export function Dialog({ trigger, title, description, children, wide }: { trigger: React.ReactNode; title: string; description?: string; children: React.ReactNode; wide?: boolean }) {
-  const [open, setOpen] = React.useState(false);
+export function Dialog({ trigger, title, description, children, wide, defaultOpen = false }: { trigger: React.ReactNode; title: string; description?: string; children: React.ReactNode; wide?: boolean; defaultOpen?: boolean }) {
+  const [open, setOpen] = React.useState(defaultOpen);
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
       <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>

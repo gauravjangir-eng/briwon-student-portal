@@ -15,7 +15,7 @@ import { AssignmentForm } from "./assignment-form";
 
 export const metadata = { title: "Assignments" };
 
-export default async function AssignmentsPage({ searchParams }: { searchParams: Promise<{ q?: string; batch?: string; status?: string }> }) {
+export default async function AssignmentsPage({ searchParams }: { searchParams: Promise<{ q?: string; batch?: string; status?: string; new?: string }> }) {
   const user = await requireRole("admin", "trainer");
   const sp = await searchParams;
   const supabase = await createClient();
@@ -34,7 +34,7 @@ export default async function AssignmentsPage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHeader title="Assignments" description="Create assignments, follow submissions and review work."
-        actions={<Dialog wide title="New assignment" trigger={<Button><Plus /> New assignment</Button>}><AssignmentForm batches={batches} modules={modules ?? []} /></Dialog>} />
+        actions={<Dialog wide defaultOpen={sp.new === "1"} title="New assignment" trigger={<Button><Plus /> New assignment</Button>}><AssignmentForm batches={batches} modules={modules ?? []} /></Dialog>} />
       <Card>
         <FilterBar q={sp.q} values={sp} placeholder="Search assignment titles" filters={[
           { name: "batch", label: "Batch", options: batches.map((b) => ({ value: b.id, label: b.code })) },

@@ -12,22 +12,22 @@ export const NAV: Record<Role, NavSection[]> = {
   admin: [
     { items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }] },
     { title: "People", items: [
-      { href: "/admin/users", label: "User management", icon: UserCog },
+      { href: "/admin/users", label: "User Management", icon: UserCog },
       { href: "/students", label: "Students", icon: Users },
       { href: "/admin/leads", label: "Enquiries", icon: UserRoundSearch },
-      { href: "/admin/students/new", label: "Add student", icon: UserPlus },
-      { href: "/admin/trainers", label: "Trainers & mentors", icon: UserSquare2 },
+      { href: "/admin/students/new", label: "Add Student", icon: UserPlus },
+      { href: "/admin/trainers", label: "Trainers & Mentors", icon: UserSquare2 },
     ] },
     { title: "Academics", items: [
-      { href: "/admin/courses", label: "Courses & modules", icon: BookOpen },
+      { href: "/admin/courses", label: "Courses & Modules", icon: BookOpen },
       { href: "/admin/batches", label: "Batches", icon: Layers },
-      { href: "/academics/sessions", label: "Sessions & attendance", icon: CalendarCheck },
-      { href: "/admin/attendance", label: "Corrections & leave", icon: ClipboardCheck },
+      { href: "/academics/sessions", label: "Sessions & Attendance", icon: CalendarCheck },
+      { href: "/admin/attendance", label: "Corrections & Leave", icon: ClipboardCheck },
       { href: "/academics/assignments", label: "Assignments", icon: ClipboardList },
       { href: "/academics/projects", label: "Projects", icon: FolderKanban },
       { href: "/academics/assessments", label: "Assessments", icon: FileText },
     ] },
-    { title: "Outcomes", items: [
+    { title: "Fees & Outcomes", items: [
       { href: "/admin/fees", label: "Fees", icon: Wallet },
       { href: "/admin/certificates", label: "Certificates", icon: Award },
       { href: "/academics/internships", label: "Internships", icon: Plane },
@@ -35,9 +35,9 @@ export const NAV: Record<Role, NavSection[]> = {
     ] },
     { title: "Academy", items: [
       { href: "/announcements", label: "Announcements", icon: Megaphone },
-      { href: "/admin/points", label: "Points & rules", icon: Coins },
-      { href: "/admin/reports", label: "Reports & exports", icon: BarChart3 },
-      { href: "/admin/audit", label: "Audit log", icon: History },
+      { href: "/admin/points", label: "Points & Rules", icon: Coins },
+      { href: "/admin/reports", label: "Reports", icon: BarChart3 },
+      { href: "/admin/audit", label: "Audit Log", icon: History },
       { href: "/admin/settings", label: "Settings", icon: Settings },
     ] },
   ],
@@ -81,3 +81,21 @@ export const NAV: Record<Role, NavSection[]> = {
     { items: [{ href: "/announcements", label: "Announcements", icon: Megaphone }] },
   ],
 };
+
+/** Extra pages that are not in the menu, for breadcrumbs and search. */
+export const EXTRA_PAGES: Record<string, string> = {
+  "/notifications": "Notifications",
+  "/account": "Account & security",
+  "/academics/leave": "Leave & corrections",
+  "/academics/points": "Student points",
+};
+
+/** Label of the most specific menu entry that matches a path. */
+export function findNavItem(role: Role, path: string): NavItem | undefined {
+  return NAV[role].flatMap((s) => s.items)
+    .filter((i) => path === i.href || path.startsWith(i.href + "/"))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+}
+
+/** Cookie that remembers whether the desktop sidebar is collapsed. */
+export const SIDEBAR_COOKIE = "briwon_sidebar";

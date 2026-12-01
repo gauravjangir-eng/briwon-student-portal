@@ -7,3 +7,4 @@ const placeholder = (height = 240) => <div style={{ height }} className="w-full 
 
 export const SimpleBarChart = dynamic(() => import("./charts").then((m) => m.SimpleBarChart), { ssr: false, loading: () => placeholder() });
 export const DonutChart = dynamic(() => import("./charts").then((m) => m.DonutChart), { ssr: false, loading: () => placeholder(220) });
+export const TrendChart = dynamic(() => import("./charts").then((m) => m.TrendChart), { ssr: false, loading: () => placeholder() });
