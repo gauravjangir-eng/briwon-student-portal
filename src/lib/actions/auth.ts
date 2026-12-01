@@ -26,9 +26,18 @@ export async function signIn(_: ActionResult | null, formData: FormData): Promis
   if (error || !data.user) {
     return fail(error?.status === 429 ? "Too many attempts. Please wait a few minutes and try again." : "Incorrect email or password.");
   }
-  const { data: profile } = await supabase.from("profiles").select("role, is_active").eq("id", data.user.id).maybeSingle();
-  if (!profile?.is_active) {
+  // Three different problems used to share one "inactive" message, which hid the real cause.
+  const { data: profile, error: profileError } = await supabase.from("profiles").select("role, is_active").eq("id", data.user.id).maybeSingle();
+  if (profileError || !profile || !profile.is_active) {
     await supabase.auth.signOut();
+    if (profileError) {
+      console.error("[sign in] profile read failed", profileError.code);
+      return fail("Your password is correct, but your portal profile could not be loaded. Please try again in a minute.");
+    }
+    if (!profile) {
+      console.error("[sign in] no profile row for an existing auth user");
+      return fail("Your password is correct, but this sign-in has no portal profile yet. Please contact the academy office.");
+    }
     return fail("Your account is inactive. Please contact the academy office.");
   }
   const target = safeNextPath(parsed.data.next, homeFor(profile.role as Role));
