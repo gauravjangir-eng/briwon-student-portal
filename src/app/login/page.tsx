@@ -3,8 +3,9 @@ import { redirect } from "next/navigation";
 import { AuthShell } from "../auth-shell";
 import { LoginForm } from "./login-form";
 import { getCurrentUser, homeFor } from "@/lib/auth";
-import { isSupabaseConfigured } from "@/lib/env";
 import { InfoNote } from "@/components/ui/misc";
+import { LINK_ERRORS, type LinkError } from "@/lib/redirects";
+import { SupabaseSetupNote } from "../supabase-setup-note";
 
 export const metadata = { title: "Sign in" };
 
@@ -12,12 +13,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const user = await getCurrentUser();
   if (user) redirect(homeFor(user.role));
+  const linkError = sp.error && Object.hasOwn(LINK_ERRORS, sp.error) ? LINK_ERRORS[sp.error as LinkError] : null;
   return (
     <AuthShell title="Welcome back" subtitle="Sign in with the email registered at Briwon Academy.">
-      {!isSupabaseConfigured && (
-        <div className="mb-6"><InfoNote tone="amber">Supabase is not configured yet. Add the keys from <code>.env.example</code> to <code>.env.local</code>.</InfoNote></div>
-      )}
-      {sp.error === "link" && <div className="mb-6"><InfoNote tone="amber">That link is invalid or has expired. Ask the academy to resend your invitation, or reset your password.</InfoNote></div>}
+      <SupabaseSetupNote />
+      {linkError && <div className="mb-6"><InfoNote tone="amber">{linkError}</InfoNote></div>}
       <LoginForm next={sp.next} />
       <p className="mt-6 text-center text-sm text-muted">
         <Link href="/forgot-password" className="font-medium text-brand-600 hover:underline">Forgot your password?</Link>

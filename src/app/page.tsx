@@ -3,9 +3,14 @@ import { ArrowRight, Award, CalendarCheck, ClipboardList, MapPin, ShieldCheck, U
 import { BrandLogo } from "@/components/layout/brand";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser, homeFor } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { HashSession } from "./auth/callback/hash-session";
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
+  // A password-reset link lands here (with ?code=…) when its address is not on Supabase's
+  // Redirect URLs list: finish it in the usual place instead of ignoring it.
+  const { code } = await searchParams;
+  if (typeof code === "string" && code) redirect(`/auth/confirm?code=${encodeURIComponent(code)}&next=/set-password`);
   const user = await getCurrentUser();
   const features = [
     { icon: Users, title: "Admissions to alumni", text: "Student IDs, enrollments, batches and transfers with full history." },

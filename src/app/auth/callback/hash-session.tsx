@@ -1,6 +1,8 @@
 "use client";
 import { useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/env";
+import { safeNextPath, type LinkError } from "@/lib/redirects";
 
 /**
  * Supabase's default email templates (used when the hosted project has no custom SMTP, so its
@@ -10,6 +12,9 @@ import { createClient } from "@/lib/supabase/client";
  *
  * passive: only act when the fragment holds a session or an auth error (used on the homepage,
  * where Supabase sends the link when the redirect address is not on its allow list).
+ *
+ * Every failure ends on the sign-in page with a reason instead of throwing: an exception here
+ * would replace the whole page with Next.js's "client-side exception" screen.
  */
 export function HashSession({ next, passive = false }: { next: string; passive?: boolean }) {
   useEffect(() => {
@@ -19,14 +24,21 @@ export function HashSession({ next, passive = false }: { next: string; passive?:
     const hasError = hash.has("error") || hash.has("error_code");
     if (passive && !accessToken && !hasError) return;
 
-    const safeNext = /^\/(?![/\\])/.test(next) ? next : "/set-password";
-    if (!accessToken || !refreshToken) {
-      window.location.replace("/login?error=link");
-      return;
+    // location.replace also drops the fragment, so the tokens do not stay in the address bar or history.
+    const fail = (reason: LinkError) => window.location.replace(`/login?error=${reason}`);
+    if (!accessToken || !refreshToken) return fail("link");
+    if (!isSupabaseConfigured) return fail("config");
+
+    const target = safeNextPath(next, "/set-password");
+    let supabase;
+    try {
+      supabase = createClient();
+    } catch {
+      return fail("config");
     }
-    createClient().auth.setSession({ access_token: accessToken, refresh_token: refreshToken }).then(({ error }) => {
-      window.location.replace(error ? "/login?error=link" : safeNext);
-    });
+    supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
+      .then(({ error }) => (error ? fail("link") : window.location.replace(target)))
+      .catch(() => fail("link"));
   }, [next, passive]);
   return null;
 }
