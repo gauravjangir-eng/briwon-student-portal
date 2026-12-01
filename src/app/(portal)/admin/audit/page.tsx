@@ -37,7 +37,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       <Card>
         <FilterBar values={sp} placeholder="(filter below)" filters={[
           { name: "entity", label: "Record", options: ENTITIES.map((e) => ({ value: e, label: humanize(e) })) },
-          { name: "action", label: "Action", options: ["insert", "update", "delete", "invite"].map((a) => ({ value: a, label: humanize(a) })) },
+          { name: "action", label: "Action", options: ["insert", "update", "delete", "invite", "password_reset_sent", "setup_link", "mfa_reset"].map((a) => ({ value: a, label: humanize(a) })) },
         ]} />
         {!data?.length ? <EmptyState icon={History} title="No audit entries" /> : (
           <>

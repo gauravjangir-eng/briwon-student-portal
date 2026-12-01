@@ -24,6 +24,13 @@ export async function batchOptions(supabase: Supa, user: CurrentUser) {
   return data ?? [];
 }
 
+/** Trainers assigned to the given batches (for mentor pickers) */
+export async function batchTrainers(supabase: Supa, batchIds: string[]) {
+  if (!batchIds.length) return [];
+  const { data } = await supabase.from("batch_trainers").select("batch_id, trainer_id, trainers(full_name)").in("batch_id", batchIds);
+  return (data ?? []).map((r) => ({ batch_id: r.batch_id, trainer_id: r.trainer_id, full_name: r.trainers?.full_name ?? "Trainer" }));
+}
+
 export async function settings(supabase: Supa) {
   const { data } = await supabase.from("academy_settings").select("*").eq("id", 1).single();
   return data!;
@@ -67,7 +74,19 @@ export function searchTerm(q: string | undefined) {
 /** The student's current (active, else most recent) enrollment. */
 export async function currentEnrollment(supabase: Supa, studentId: string) {
   const { data } = await supabase.from("enrollments")
-    .select("id, status, batch_id, course_id, batches(id, code, name, class_start_time, class_end_time, schedule_days, location), courses(name)")
+    .select("id, status, batch_id, course_id, batches(id, code, name, class_start_time, class_end_time, schedule_days, location, end_date, status), courses(name)")
     .eq("student_id", studentId).in("status", ["active", "completed"]).order("status").order("created_at", { ascending: false }).limit(1).maybeSingle();
   return data;
+}
+
+/** Points summary and recent history for one student (access checked in the database). */
+export async function pointsFor(supabase: Supa, studentId: string, limit = 200) {
+  const [{ data: summary }, { data: rows }] = await Promise.all([
+    supabase.from("student_points_summary").select("balance, earned, deducted, corrections").eq("student_id", studentId).maybeSingle(),
+    supabase.rpc("points_history", { p_student: studentId, p_limit: limit }),
+  ]);
+  return {
+    summary: { balance: summary?.balance ?? 0, earned: summary?.earned ?? 0, deducted: summary?.deducted ?? 0, corrections: summary?.corrections ?? 0 },
+    rows: rows ?? [],
+  };
 }

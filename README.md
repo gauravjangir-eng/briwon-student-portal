@@ -44,6 +44,17 @@ All use the password `Briwon@2026`. These exist only in the local development da
 
 Emails sent by the local stack (invites, password resets) are captured by Mailpit at http://127.0.0.1:54324. No real email is sent.
 
+## Ask Briwon AI (optional)
+
+Admins get an "Ask Briwon AI" assistant (bottom-right button) that explains portal workflows and dashboard numbers. It runs on the server through the Anthropic API and only reads aggregate counts; it cannot change records.
+
+| Variable | Where | Notes |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | Server only (Vercel → Settings → Environment Variables) | An API key from the Claude Console (platform.claude.com) with API credit. A Claude Pro/Max subscription does **not** include API access. Never prefix it with `NEXT_PUBLIC_`. |
+| `ANTHROPIC_MODEL` | Optional | Defaults to `claude-opus-5-5`. |
+
+Without the key the portal works normally and the assistant shows a setup message. The assistant's knowledge of the portal lives in `src/lib/ai/knowledge.ts`; update it when features change.
+
 ## Scripts
 
 | Command | What it does |
@@ -56,11 +67,11 @@ Emails sent by the local stack (invites, password resets) are captured by Mailpi
 | `npm run db:reset` | Re-create the local DB from migrations + seed |
 | `npm run db:types` | Regenerate `src/lib/database.types.ts` |
 
-Integration tests refuse to run against anything other than `127.0.0.1`/`localhost` and need the local keys:
+Integration tests refuse to run against anything other than `127.0.0.1`/`localhost`, need the local keys, and only run when you confirm the database is disposable (`SUPABASE_TEST_DISPOSABLE_DB=1`), because they add TEST rows and expect a fresh seed. See [TEST_DATA.md](./TEST_DATA.md) for how test data is labelled and removed:
 
 ```bash
 npm run db:reset
-SUPABASE_TEST_ANON_KEY=<local anon key> SUPABASE_TEST_SERVICE_KEY=<local service key> npm run test:integration
+SUPABASE_TEST_DISPOSABLE_DB=1 SUPABASE_TEST_ANON_KEY=<local anon key> SUPABASE_TEST_SERVICE_KEY=<local service key> npm run test:integration
 ```
 
 ## Project layout

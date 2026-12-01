@@ -6,13 +6,18 @@ import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { StatusBadge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
+import { MockInterviews } from "@/components/mock-interviews";
 
 export const metadata = { title: "Placements" };
 
 export default async function TrainerPlacements() {
   await requireRole("trainer");
   const supabase = await createClient();
-  const { data } = await supabase.rpc("trainer_placement_overview");
+  const [{ data }, { data: students }, { data: mocks }] = await Promise.all([
+    supabase.rpc("trainer_placement_overview"),
+    supabase.from("students").select("id, full_name").is("archived_at", null).order("full_name"),
+    supabase.from("mock_interviews").select("*, students(full_name)").order("held_on", { ascending: false }).limit(50),
+  ]);
   return (
     <>
       <PageHeader title="Placement progress" description="Status of your students' applications. Offer details are confidential and not shown here." />
@@ -24,6 +29,7 @@ export default async function TrainerPlacements() {
           </Table>
         )}
       </Card>
+      <div className="mt-6"><MockInterviews items={mocks ?? []} students={students ?? []} /></div>
     </>
   );
 }

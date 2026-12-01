@@ -6,7 +6,7 @@ export const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 type B = { id: string; course_id: string; code: string; name: string; start_date: string; end_date: string; schedule_days: number[]; class_start_time: string; class_end_time: string; capacity: number; location: string | null; status: string };
 
-export function BatchForm({ b, courses }: { b?: B; courses: { id: string; name: string }[] }) {
+export function BatchForm({ b, courses, trainers }: { b?: B; courses: { id: string; name: string }[]; trainers?: { id: string; full_name: string }[] }) {
   return (
     <ActionForm action={saveBatch} resetOnSuccess={!b}>
       {b && <input type="hidden" name="id" value={b.id} />}
@@ -26,6 +26,14 @@ export function BatchForm({ b, courses }: { b?: B; courses: { id: string; name: 
         <FormField label="Class starts" name="class_start_time" required><Input id="class_start_time" name="class_start_time" type="time" defaultValue={b?.class_start_time?.slice(0, 5) ?? "10:00"} /></FormField>
         <FormField label="Class ends" name="class_end_time" required><Input id="class_end_time" name="class_end_time" type="time" defaultValue={b?.class_end_time?.slice(0, 5) ?? "12:00"} /></FormField>
         <FormField label="Capacity" name="capacity" required><Input id="capacity" name="capacity" type="number" min={1} defaultValue={b?.capacity ?? 30} /></FormField>
+        {!b && trainers && (
+          <FormField label="Trainer" name="trainer_id" hint="Optional. You can add more trainers later.">
+            <Select id="trainer_id" name="trainer_id" defaultValue="">
+              <option value="">Assign later</option>
+              {trainers.map((t) => <option key={t.id} value={t.id}>{t.full_name}</option>)}
+            </Select>
+          </FormField>
+        )}
         <FormField label="Status" name="status">
           <Select id="status" name="status" defaultValue={b?.status ?? "planned"}>{["planned", "active", "completed", "cancelled"].map((s) => <option key={s} value={s}>{s[0]!.toUpperCase() + s.slice(1)}</option>)}</Select>
         </FormField>

@@ -3,8 +3,14 @@ import { ArrowRight, Award, CalendarCheck, ClipboardList, MapPin, ShieldCheck, U
 import { BrandLogo } from "@/components/layout/brand";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser, homeFor } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { HashSession } from "./auth/callback/hash-session";
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
+  // A password-reset link lands here (with ?code=…) when its address is not on Supabase's
+  // Redirect URLs list: finish it in the usual place instead of ignoring it.
+  const { code } = await searchParams;
+  if (typeof code === "string" && code) redirect(`/auth/confirm?code=${encodeURIComponent(code)}&next=/set-password`);
   const user = await getCurrentUser();
   const features = [
     { icon: Users, title: "Admissions to alumni", text: "Student IDs, enrollments, batches and transfers with full history." },
@@ -16,6 +22,8 @@ export default async function Home() {
   ];
   return (
     <div className="min-h-dvh bg-white">
+      {/* Email links fall back to the homepage when their address is not on Supabase's allow list. */}
+      <HashSession next="/set-password" passive />
       <header className="brand-gradient relative overflow-hidden text-white">
         <div className="grid-pattern absolute inset-0" aria-hidden />
         <div className="relative mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6">

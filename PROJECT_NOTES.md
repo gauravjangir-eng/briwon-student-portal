@@ -16,6 +16,16 @@ Reference for whoever maintains the Briwon Academy Student Portal. For setup see
 - **Files** live in three private Storage buckets. The first folder of every path is the owner (student id or batch id), and storage policies check it. The app hands out signed URLs that expire after a short time from `/api/files`, only after checking the user may see that file.
 - **Time zone**: the academy runs on India time (Asia/Kolkata, UTC+05:30). The database stores UTC; the app shows and accepts IST.
 
+## User management (Admin → User management)
+
+- One page (`/admin/users`) with **Students** and **Mentors** tabs. "Mentor" in the UI is the `trainer` role in the database.
+- **Account status:** Not invited (record only) → Invited (account exists, link not opened) → Active. Inactive = admin switched access off (`profiles.is_active = false`); records are kept. Invitation details come from `admin_account_status()`, an admin-only, read-only function over `auth.users`.
+- **IDs:** Student `BRI-2026-0001`, Mentor `BRI-M-2026-0001`, both from the `id_counters` table inside the database, so they never repeat. Older mentors keep their `BRI-TRN-…` codes.
+- **Share access:** copies the login URL, ID and email. People who have not accepted get *Resend invitation* and a one-time *setup link* (for WhatsApp/SMS); people who have accepted get *Email a password reset link*. Passwords are never shown or stored by the portal.
+- Mentors see only the batches they are assigned to (`batch_trainers`); the course comes from the batch.
+- An admin cannot deactivate or change the role of their own account (database guard). Admin accounts cannot be created from the portal.
+- Invites, reset emails and setup links are logged (`invite`, `password_reset_sent`, `setup_link`) and limited to 30 per admin per hour.
+
 ## Business rules and defaults
 
 Every value below is editable by an admin in **Settings**, and each change is kept in the settings history.
@@ -66,6 +76,18 @@ Recommended before real use:
 - Add a strict Content-Security-Policy once the final domain and any analytics are known.
 - Add **rate limiting** on login and password reset. Supabase applies its own limits; consider Vercel's firewall too.
 - Ask admins to use multi-factor authentication. Supabase supports it, but the portal does not ask for it yet.
+
+## Admin access and roles
+
+- The dashboard is chosen on the server from `profiles.role` after Supabase Auth checks the session (`homeFor` in `src/lib/auth.ts`). Nothing the browser sends (form fields, URL, user metadata) can change it. Every `/admin` page is guarded by `requireRole("admin")` in the layout and the page, and RLS checks it again in the database.
+- A role can only be changed by an admin or by someone with database access, and an admin cannot change their own role.
+- **Making someone an admin** (the person must already have signed in once, so their profile exists). Check first, read-only:
+  ```sql
+  select p.email, p.role, p.is_active, u.email_confirmed_at, u.last_sign_in_at
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.email = lower('<their email>');
+  ```
+  Then, in the Supabase SQL editor: `update public.profiles set role = 'admin' where email = lower('<their email>');` They sign out and back in to reach `/admin`.
 
 ## Environment variables
 

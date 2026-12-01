@@ -4,7 +4,7 @@ import { FileDown, Plus } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { DescriptionList, EmptyState, PageHeader, Progress } from "@/components/ui/misc";
+import { DescriptionList, EmptyState, InfoNote, PageHeader, Progress } from "@/components/ui/misc";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,9 +21,13 @@ export default async function FeeDetail({ params }: { params: Promise<{ id: stri
   await requireRole("admin");
   const { id } = await params;
   const supabase = await createClient();
-  const { data: f } = await supabase.from("fees").select("*, students(id, full_name, student_code), enrollments(batches(code), courses(name))").eq("id", id).maybeSingle();
+  const { data: f } = await supabase.from("fees").select("*, students(id, full_name, student_code), enrollments(status, ended_on, batches(code), courses(name))").eq("id", id).maybeSingle();
   if (!f) notFound();
-  const { data: payments } = await supabase.from("payment_records").select("*").eq("fee_id", id).order("paid_on", { ascending: false }).order("created_at", { ascending: false });
+  const [{ data: payments }, { data: waivers }] = await Promise.all([
+    supabase.from("payment_records").select("*").eq("fee_id", id).order("paid_on", { ascending: false }).order("created_at", { ascending: false }),
+    supabase.from("fee_waiver_history").select("*").eq("fee_id", id).order("recorded_at", { ascending: false }),
+  ]);
+  const withdrawn = f.enrollments?.status === "withdrawn";
   const balance = Math.max(0, Number(f.total_amount) - Number(f.amount_paid) - Number(f.waived_amount));
 
   return (
@@ -45,6 +49,26 @@ export default async function FeeDetail({ params }: { params: Promise<{ id: stri
             </ActionForm>
           </Dialog>
         )} />
+      {withdrawn && (
+        <div className="mb-6">
+          <InfoNote tone="amber">
+            {f.students?.full_name} withdrew on {formatDate(f.enrollments?.ended_on)}. No further dues are added and payments already received are kept.
+            {balance > 0 ? <> The unpaid balance of <strong>{formatCurrency(balance)}</strong> stays outstanding until it is paid or waived. Payments are never refunded automatically.</> : " Nothing is outstanding."}
+          </InfoNote>
+          {balance > 0 && (
+            <Dialog title="Waive the remaining balance" description={`Waives ${formatCurrency(balance)}. Payments already received are kept. A reason is required and is recorded in the history and the audit log.`}
+              trigger={<Button size="sm" variant="outline" className="mt-3">Waive remaining balance</Button>}>
+              <ActionForm action={applyWaiver}>
+                <input type="hidden" name="fee_id" value={f.id} />
+                <input type="hidden" name="waived_amount" value={Number(f.waived_amount) + balance} />
+                <FormField label="Reason / approval reference" name="waiver_reason" required><Textarea id="waiver_reason" name="waiver_reason" placeholder="e.g. Withdrawal approved by director, balance written off" /></FormField>
+                <FormField label="Supporting document (optional)" name="document"><Input id="document" name="document" type="file" accept=".pdf,.png,.jpg,.jpeg" className="py-1.5" data-bucket="admin-files" data-folder={`waivers/${f.id}`} data-allowed="pdf,png,jpg" /></FormField>
+                <div className="flex justify-end"><SubmitButton>Waive {formatCurrency(balance)}</SubmitButton></div>
+              </ActionForm>
+            </Dialog>
+          )}
+        </div>
+      )}
       <div className="grid gap-6 lg:grid-cols-3">
         <Card>
           <CardHeader title="Summary" />
@@ -69,7 +93,7 @@ export default async function FeeDetail({ params }: { params: Promise<{ id: stri
                   <input type="hidden" name="fee_id" value={f.id} />
                   <FormField label="Waived amount (₹)" name="waived_amount" required hint="Set to 0 to remove a waiver"><Input id="waived_amount" name="waived_amount" type="number" min={0} defaultValue={f.waived_amount} /></FormField>
                   <FormField label="Reason / approval reference" name="waiver_reason" required><Textarea id="waiver_reason" name="waiver_reason" defaultValue={f.waiver_reason ?? ""} /></FormField>
-                  <FormField label="Supporting document (optional)" name="document"><Input id="document" name="document" type="file" accept=".pdf,.png,.jpg,.jpeg" className="py-1.5" /></FormField>
+                  <FormField label="Supporting document (optional)" name="document"><Input id="document" name="document" type="file" accept=".pdf,.png,.jpg,.jpeg" className="py-1.5" data-bucket="admin-files" data-folder={`waivers/${f.id}`} data-allowed="pdf,png,jpg" /></FormField>
                   <div className="flex justify-end"><SubmitButton>Apply waiver</SubmitButton></div>
                 </ActionForm>
               </Dialog>
@@ -78,6 +102,16 @@ export default async function FeeDetail({ params }: { params: Promise<{ id: stri
         </Card>
         <Card className="lg:col-span-2">
           <CardHeader title="Payment history" description="Payments cannot be edited or deleted. Void a wrong entry and record it again." />
+          {!!waivers?.length && (
+            <CardBody className="space-y-2 border-b border-line">
+              {waivers.map((w) => (
+                <div key={w.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span><Badge tone="violet">Waiver</Badge> <span className="font-semibold">{formatCurrency(w.waived_amount)}</span>{Number(w.previous_amount) > 0 && <span className="text-muted"> (was {formatCurrency(w.previous_amount)})</span>} · {w.reason ?? "—"}</span>
+                  <span className="text-xs text-muted">{formatDateTime(w.recorded_at)}</span>
+                </div>
+              ))}
+            </CardBody>
+          )}
           {!payments?.length ? <EmptyState title="No payments recorded" /> : (
             <Table>
               <THead><TR><TH>Receipt</TH><TH>Date</TH><TH>Amount</TH><TH>Method</TH><TH>Reference</TH><TH className="text-right">Actions</TH></TR></THead>

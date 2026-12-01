@@ -23,7 +23,7 @@ export default async function MyAttendance() {
     attendanceSummary(supabase, user.studentId, en.batch_id), settings(supabase),
     supabase.from("class_sessions").select("id, title, starts_at, status").eq("batch_id", en.batch_id).lte("starts_at", new Date().toISOString()).neq("status", "cancelled").order("starts_at", { ascending: false }).limit(60),
     supabase.from("attendance").select("session_id, status, check_in_at, source").eq("student_id", user.studentId),
-    supabase.from("attendance_correction_requests").select("session_id, status, requested_status, review_note").eq("student_id", user.studentId),
+    supabase.from("attendance_correction_requests").select("session_id, status, requested_status, review_note").eq("student_id", user.studentId).order("created_at"),
     supabase.from("leave_requests").select("*").eq("student_id", user.studentId).order("created_at", { ascending: false }),
   ]);
   const by = new Map((mine ?? []).map((a) => [a.session_id, a]));
@@ -69,7 +69,8 @@ export default async function MyAttendance() {
                       <TD>{s.title}{a?.check_in_at && <span className="block text-xs text-muted">Checked in {formatTime(a.check_in_at)}</span>}</TD>
                       <TD><StatusBadge status={a?.status ?? "absent"} />{!a && <span className="ml-1 text-xs text-muted">(not marked)</span>}</TD>
                       <TD className="text-right">
-                        {c ? <span className="text-xs">Request <StatusBadge status={c.status} /></span> : a?.status !== "present" && (
+                        {c && <span className="text-xs">Request <StatusBadge status={c.status} /></span>}
+                        {(!c || c.status === "rejected") && a?.status !== "present" && (
                           <Dialog title="Request attendance correction" description={`${s.title} · ${formatDate(s.starts_at)}`} trigger={<Button size="sm" variant="ghost">Request</Button>}>
                             <ActionForm action={requestCorrection}>
                               <input type="hidden" name="session_id" value={s.id} />

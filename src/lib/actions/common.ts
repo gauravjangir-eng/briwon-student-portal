@@ -1,5 +1,4 @@
 "use server";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -20,7 +19,6 @@ export async function createAnnouncement(_: Prev, formData: FormData): Promise<A
     expires_at: v.expires_at ? new Date(`${v.expires_at}T23:59:59+05:30`).toISOString() : null, created_by: user.id,
   });
   if (error) return dbError(error);
-  revalidatePath("/announcements");
   return ok("Announcement published and notifications sent.");
 }
 
@@ -31,7 +29,6 @@ export async function deleteAnnouncement(_: Prev, formData: FormData): Promise<A
   const supabase = await createClient();
   const { error } = await supabase.from("announcements").delete().eq("id", parsed.data.id);
   if (error) return dbError(error);
-  revalidatePath("/announcements");
   return ok("Announcement removed.");
 }
 
@@ -40,7 +37,6 @@ export async function markAllRead(): Promise<ActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("mark_notifications_read", {});
   if (error) return dbError(error);
-  revalidatePath("/notifications");
   return ok("All notifications marked as read.");
 }
 

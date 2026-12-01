@@ -1,4 +1,4 @@
-import { CalendarDays, MapPin } from "lucide-react";
+import { CalendarDays, MapPin, Video } from "lucide-react";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { currentEnrollment, settings } from "@/lib/queries";
@@ -18,7 +18,7 @@ export default async function TimetablePage() {
   const from = new Date(Date.now() - 86400000).toISOString();
   const to = new Date(Date.now() + 21 * 86400000).toISOString();
   const [{ data: sessions }, { data: mine }] = await Promise.all([
-    supabase.from("class_sessions").select("id, title, starts_at, ends_at, location, status, modules(title)").eq("batch_id", en.batch_id).gte("starts_at", from).lte("starts_at", to).order("starts_at"),
+    supabase.from("class_sessions").select("id, title, starts_at, ends_at, location, meeting_url, status, modules(title)").eq("batch_id", en.batch_id).gte("starts_at", from).lte("starts_at", to).order("starts_at"),
     supabase.from("attendance").select("session_id, status, check_in_at").eq("student_id", user.studentId),
   ]);
   const marked = new Map((mine ?? []).map((a) => [a.session_id, a]));
@@ -55,6 +55,9 @@ export default async function TimetablePage() {
                       <div>
                         <p className="font-semibold">{s.title}{s.modules?.title && <span className="font-normal text-muted"> · {s.modules.title}</span>}</p>
                         <p className="text-sm text-muted">{formatTime(s.starts_at)} – {formatTime(s.ends_at)}{s.location && ` · ${s.location}`}</p>
+                        {s.meeting_url && s.status !== "cancelled" && (
+                          <a href={s.meeting_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline"><Video className="size-4" /> Join online class</a>
+                        )}
                       </div>
                       <div className="flex items-center gap-2">
                         {s.status === "cancelled" ? <StatusBadge status="cancelled" />

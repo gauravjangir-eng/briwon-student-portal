@@ -2,7 +2,7 @@ import Link from "next/link";
 import { FolderKanban, Plus } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { batchOptions } from "@/lib/queries";
+import { batchOptions, batchTrainers } from "@/lib/queries";
 import { Card } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { FilterBar } from "@/components/ui/filter-bar";
@@ -20,13 +20,14 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const supabase = await createClient();
   const batches = await batchOptions(supabase, user);
+  const mentors = await batchTrainers(supabase, batches.map((b) => b.id));
   let q = supabase.from("projects").select("*, batches(code), project_submissions(status, presentation_status)").order("batch_id").order("kind", { ascending: false }).order("sequence");
   if (sp.batch) q = q.eq("batch_id", sp.batch);
   const { data } = await q;
   return (
     <>
       <PageHeader title="Projects" description="Four mini-projects and one capstone per batch, with reviews and presentations."
-        actions={<Dialog wide title="New project" trigger={<Button><Plus /> New project</Button>}><ProjectForm batches={batches} /></Dialog>} />
+        actions={<Dialog wide title="New project" trigger={<Button><Plus /> New project</Button>}><ProjectForm batches={batches} mentors={mentors} /></Dialog>} />
       <Card>
         <FilterBar values={sp} placeholder="(filter by batch)" filters={[{ name: "batch", label: "Batch", options: batches.map((b) => ({ value: b.id, label: b.code })) }]} />
         {!data?.length ? <EmptyState icon={FolderKanban} title="No projects yet" /> : (

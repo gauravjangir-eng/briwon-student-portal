@@ -1,0 +1,49 @@
+/** Portal pages the assistant may link to (safe to use in browser code). */
+
+/** Pages the assistant may link to. Links to anything else are shown as plain text. */
+export const ASSISTANT_PAGES: { href: string; label: string }[] = [
+  { href: "/admin", label: "Dashboard" },
+  { href: "/admin/users", label: "User Management" },
+  { href: "/students", label: "Students" },
+  { href: "/admin/leads", label: "Enquiries" },
+  { href: "/admin/students/new", label: "Add Student" },
+  { href: "/admin/trainers", label: "Trainers & Mentors" },
+  { href: "/admin/courses", label: "Courses & Modules" },
+  { href: "/admin/batches", label: "Batches" },
+  { href: "/admin/batches?new=1", label: "New batch form" },
+  { href: "/academics/sessions", label: "Sessions & Attendance" },
+  { href: "/admin/attendance", label: "Corrections & Leave" },
+  { href: "/academics/assignments", label: "Assignments" },
+  { href: "/academics/assignments?new=1", label: "New assignment form" },
+  { href: "/academics/projects", label: "Projects" },
+  { href: "/academics/assessments", label: "Assessments" },
+  { href: "/admin/fees", label: "Fees" },
+  { href: "/admin/fees?status=overdue", label: "Overdue fees" },
+  { href: "/admin/certificates", label: "Certificates" },
+  { href: "/academics/internships", label: "Internships" },
+  { href: "/admin/placements", label: "Placements" },
+  { href: "/announcements", label: "Announcements" },
+  { href: "/admin/points", label: "Points & Rules" },
+  { href: "/academics/points", label: "Student points" },
+  { href: "/admin/reports", label: "Reports" },
+  { href: "/admin/audit", label: "Audit Log" },
+  { href: "/admin/settings", label: "Settings" },
+  { href: "/notifications", label: "Notifications" },
+  { href: "/account", label: "Account & security" },
+  { href: "/verify", label: "Public certificate verification" },
+];
+
+const allowed = new Set(ASSISTANT_PAGES.map((p) => p.href));
+/** True for links the chat panel may render as clickable. Detail pages of known sections are allowed too. */
+export function isSafePortalLink(href: string) {
+  if (!href.startsWith("/") || href.startsWith("//")) return false;
+  if (allowed.has(href)) return true;
+  const path = href.split(/[?#]/)[0]!;
+  return /^\/(admin\/(batches|courses|fees|leads)|academics\/(sessions|assignments|projects|assessments|internships)|students)\/[A-Za-z0-9-]+$/.test(path) || allowed.has(path);
+}
+
+export function pageLabel(path: string) {
+  const match = ASSISTANT_PAGES.filter((p) => !p.href.includes("?") && (path === p.href || path.startsWith(p.href + "/"))).sort((a, b) => b.href.length - a.href.length)[0];
+  if (!match) return "an admin page";
+  return path === match.href ? match.label : `a detail page under ${match.label}`;
+}

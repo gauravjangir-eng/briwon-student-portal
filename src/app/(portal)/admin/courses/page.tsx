@@ -22,25 +22,29 @@ export default async function CoursesPage() {
         actions={<Dialog wide title="New course" trigger={<Button><Plus /> New course</Button>}><CourseForm /></Dialog>} />
       {!courses?.length ? <Card><EmptyState icon={BookOpen} title="No courses yet" /></Card> : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {courses.map((c) => (
-            <Link key={c.id} href={`/admin/courses/${c.id}`} className="group">
-              <Card className="h-full transition group-hover:border-brand-300">
-                <CardBody>
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="rounded-lg bg-brand-50 px-2 py-1 font-mono text-xs font-bold text-brand-700">{c.code}</span>
-                    <StatusBadge status={c.status} />
-                  </div>
-                  <h2 className="mt-3 text-lg font-bold group-hover:text-brand-700">{c.name}</h2>
-                  <p className="mt-1 line-clamp-2 text-sm text-muted">{c.description || "No description"}</p>
-                  <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
-                    <span>{c.duration_weeks} weeks</span><span>{formatCurrency(c.fee_amount)}</span>
-                    <span>{(c.modules as unknown as { count: number }[])[0]?.count ?? 0} modules</span>
-                    <span>{(c.batches as unknown as { count: number }[])[0]?.count ?? 0} batches</span>
-                  </div>
-                </CardBody>
-              </Card>
-            </Link>
-          ))}
+          {courses.map((c) => {
+            const moduleCount = (c.modules as unknown as { count: number }[])[0]?.count ?? 0;
+            const batchCount = (c.batches as unknown as { count: number }[])[0]?.count ?? 0;
+            return (
+              <Link key={c.id} href={`/admin/courses/${c.id}`} className="group">
+                <Card className="h-full transition group-hover:border-brand-300">
+                  <CardBody>
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="rounded-lg bg-brand-50 px-2 py-1 font-mono text-xs font-bold text-brand-700">{c.code}</span>
+                      <StatusBadge status={c.status} />
+                    </div>
+                    <h2 className="mt-3 text-lg font-bold group-hover:text-brand-700">{c.name}</h2>
+                    <p className="mt-1 line-clamp-2 text-sm text-muted">{c.description || "No description"}</p>
+                    <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+                      <span>{c.duration_weeks} weeks</span><span>{formatCurrency(c.fee_amount)}</span>
+                      <span>{moduleCount} {moduleCount === 1 ? "module" : "modules"}</span>
+                      <span>{batchCount} {batchCount === 1 ? "batch" : "batches"}</span>
+                    </div>
+                  </CardBody>
+                </Card>
+              </Link>
+            );
+          })}
         </div>
       )}
     </>

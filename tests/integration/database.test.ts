@@ -1,6 +1,7 @@
 /**
  * Integration tests against a LOCAL Supabase stack (never production).
- * Run:  npx supabase start && npx supabase db reset && npm run test:integration
+ * Run:  npx supabase start && npx supabase db reset && SUPABASE_TEST_DISPOSABLE_DB=1 npm run test:integration
+ * Only on a database you are happy to throw away: never on one holding data you want to keep.
  * They rely on the dev seed in supabase/seed.sql.
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -9,7 +10,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 const URL = process.env.SUPABASE_TEST_URL ?? "http://127.0.0.1:54321";
 const ANON = process.env.SUPABASE_TEST_ANON_KEY ?? "";
 const SERVICE = process.env.SUPABASE_TEST_SERVICE_KEY ?? "";
-const run = Boolean(ANON && SERVICE && /127\.0\.0\.1|localhost/.test(URL));
+// These tests add and change rows (all labelled TEST) and expect the demo seed in its original
+// state, so they only run when you say the database is a throwaway one (freshly reset).
+const run = Boolean(ANON && SERVICE && /127\.0\.0\.1|localhost/.test(URL) && process.env.SUPABASE_TEST_DISPOSABLE_DB === "1");
 const PASSWORD = "Briwon@2026";
 
 const S1 = "50000000-0000-0000-0000-000000000001"; // Aarav (FSWD batch, eligible)
@@ -111,11 +114,17 @@ describe.skipIf(!run)("database security & business rules", () => {
     for (const c of codes) expect(c).toMatch(/^BRI-\d{4}-\d{4}$/);
     const year = new Date().getFullYear();
     const r = await admin.rpc("admit_student", {
-      p_full_name: "Test Admission", p_email: `test.${Date.now()}@example.com`, p_phone: "+91 90000 99999", p_course: "c0000000-0000-0000-0000-000000000003",
+      p_full_name: "TEST Admission", p_email: `test.${Date.now()}@example.com`, p_phone: "+91 90000 99999", p_course: "c0000000-0000-0000-0000-000000000003",
       p_batch: "b0000000-0000-0000-0000-000000000003", p_admission_date: `${year}-06-01`, p_address: "", p_emergency_name: "Parent", p_emergency_phone: "+91 90000 88888", p_fee_amount: 50000,
     });
     expect(r.error).toBeNull();
     expect((r.data as { student_code: string }).student_code).toMatch(new RegExp(`^BRI-${year}-\\d{4}$`));
+    // Remove the throwaway student again so repeated runs don't pile up records (and fees) in the database
+    const sid = (r.data as { student_id: string }).student_id;
+    await service.from("fees").delete().eq("student_id", sid);
+    await service.from("enrollments").delete().eq("student_id", sid);
+    await service.from("students").delete().eq("id", sid);
+    expect((await service.from("students").select("id").eq("id", sid)).data).toHaveLength(0);
   });
 
   it("only admins can admit students", async () => {
@@ -124,14 +133,15 @@ describe.skipIf(!run)("database security & business rules", () => {
   });
 
   it("prevents duplicate active enrollment in the same course", async () => {
-    const r = await admin.rpc("enroll_student", { p_student: S1, p_batch: FSWD, p_fee_amount: 0 });
+    // S2 stays active in FSWD (S1 completes the course in the certificate test)
+    const r = await admin.rpc("enroll_student", { p_student: S2, p_batch: FSWD, p_fee_amount: 0 });
     expect(r.error?.code).toBe("23505");
   });
 
   // ---------- Attendance ----------
   async function sessionStartingMinutesAgo(min: number) {
     const starts = new Date(Date.now() - min * 60000 - 5000); // 5s margin
-    const { data, error } = await service.from("class_sessions").insert({ batch_id: FSWD, title: `Test ${min}`, starts_at: starts.toISOString(), ends_at: new Date(starts.getTime() + 2 * 3600000).toISOString() }).select("id").single();
+    const { data, error } = await service.from("class_sessions").insert({ batch_id: FSWD, title: `TEST ${min}`, starts_at: starts.toISOString(), ends_at: new Date(starts.getTime() + 2 * 3600000).toISOString() }).select("id").single();
     if (error) throw error;
     return data.id as string;
   }
@@ -161,7 +171,7 @@ describe.skipIf(!run)("database security & business rules", () => {
   });
 
   it("a student cannot check in to another batch's session", async () => {
-    const { data } = await service.from("class_sessions").insert({ batch_id: UIUX, title: "Other", starts_at: new Date().toISOString(), ends_at: new Date(Date.now() + 3600000).toISOString() }).select("id").single();
+    const { data } = await service.from("class_sessions").insert({ batch_id: UIUX, title: "TEST Other batch", starts_at: new Date().toISOString(), ends_at: new Date(Date.now() + 3600000).toISOString() }).select("id").single();
     const r = await student.rpc("student_check_in", { p_session: data!.id, p_lat: CAMPUS.lat, p_lng: CAMPUS.lng, p_accuracy: 10 });
     expect(r.data).toMatchObject({ ok: false, code: "not_found" });
   });
@@ -203,7 +213,7 @@ describe.skipIf(!run)("database security & business rules", () => {
   // ---------- Assignments ----------
   it("enforces deadlines and late policies, and preserves submission history", async () => {
     const mk = async (deadlineOffsetMs: number, late_policy: string) => (await trainer.from("assignments").insert({
-      batch_id: FSWD, course_id: "c0000000-0000-0000-0000-000000000001", title: `Policy ${late_policy} ${deadlineOffsetMs}`, deadline: new Date(Date.now() + deadlineOffsetMs).toISOString(), late_policy, max_marks: 10, is_required: false,
+      batch_id: FSWD, course_id: "c0000000-0000-0000-0000-000000000001", title: `TEST Policy ${late_policy} ${deadlineOffsetMs}`, deadline: new Date(Date.now() + deadlineOffsetMs).toISOString(), late_policy, max_marks: 10, is_required: false,
     }).select("id").single()).data!.id as string;
 
     const closed = await mk(-3600000, "none");
@@ -290,6 +300,19 @@ describe.skipIf(!run)("database security & business rules", () => {
     expect(trainerWaive.data ?? []).toEqual([]);
   });
 
+  it("never credits more than the fee: no overpayment, no waiver on top of payments", async () => {
+    const me = (await admin.auth.getUser()).data.user!.id;
+    const { data: fees } = await admin.from("fees").select("id, total_amount, amount_paid, waived_amount");
+    const open = fees!.find((f) => f.id.startsWith("f0000000") && Number(f.total_amount) - Number(f.amount_paid) - Number(f.waived_amount) > 0)!;
+    const balance = Number(open.total_amount) - Number(open.amount_paid) - Number(open.waived_amount);
+    const over = await admin.from("payment_records").insert({ fee_id: open.id, amount: balance + 1, method: "cash", recorded_by: me });
+    expect(over.error?.message).toMatch(/more than the balance/);
+    if (Number(open.amount_paid) > 0) {
+      const waive = await admin.from("fees").update({ waived_amount: open.total_amount, waiver_reason: "Full scholarship test" }).eq("id", open.id);
+      expect(waive.error?.message).toMatch(/more than the total fee/);
+    }
+  });
+
   // ---------- Storage ----------
   it("protects private files: students cannot read each other's uploads", async () => {
     const path = `${S1}/documents/test-${Date.now()}.txt`;
@@ -318,7 +341,7 @@ describe.skipIf(!run)("database security & business rules", () => {
     for (const c of [trainer, student, anon]) {
       const { data } = await c.from("leads").select("id");
       expect(data ?? []).toEqual([]);
-      const ins = await c.from("leads").insert({ full_name: "Sneaky Lead", phone: "+91 90000 00000", source: "website" });
+      const ins = await c.from("leads").insert({ full_name: "TEST Sneaky Lead", phone: "+91 90000 00000", source: "website" });
       expect(ins.error).not.toBeNull();
     }
     const { data: mine } = await admin.from("leads").select("id");
@@ -326,7 +349,7 @@ describe.skipIf(!run)("database security & business rules", () => {
   });
 
   it("records enquiry status changes in an append-only timeline", async () => {
-    const { data: lead } = await admin.from("leads").insert({ full_name: "Timeline Lead", phone: "+91 90000 11111", source: "phone" }).select("id").single();
+    const { data: lead } = await admin.from("leads").insert({ full_name: "TEST Timeline Lead", phone: "+91 90000 11111", source: "phone" }).select("id").single();
     const lost = await admin.from("leads").update({ status: "lost" }).eq("id", lead!.id);
     expect(lost.error).not.toBeNull(); // lost needs a reason
     expect((await admin.from("leads").update({ status: "lost", lost_reason: "Too far away" }).eq("id", lead!.id)).error).toBeNull();
@@ -340,5 +363,146 @@ describe.skipIf(!run)("database security & business rules", () => {
     expect(forged.error).not.toBeNull();
     await admin.from("lead_activities").delete().eq("id", acts![0]!.id);
     expect((await admin.from("lead_activities").select("id").eq("lead_id", lead!.id)).data).toHaveLength(1);
+  });
+
+  // ---------- Course content ----------
+  it("only admins add module resources, everyone signed in can read them, links must be http(s)", async () => {
+    const { data: mod } = await admin.from("modules").select("id").limit(1).single();
+    for (const c of [trainer, student]) {
+      const ins = await c.from("module_resources").insert({ module_id: mod!.id, title: "Sneaky", url: "https://example.com" });
+      expect(ins.error).not.toBeNull();
+    }
+    const bad = await admin.from("module_resources").insert({ module_id: mod!.id, title: "Bad link", url: "javascript:alert(1)" });
+    expect(bad.error).not.toBeNull();
+    const { data: r, error } = await admin.from("module_resources").insert({ module_id: mod!.id, title: "Intro video", url: "https://example.com/v", kind: "video" }).select("id").single();
+    expect(error).toBeNull();
+    try {
+      expect((await student.from("module_resources").select("id").eq("id", r!.id)).data).toHaveLength(1);
+      expect((await anon.from("module_resources").select("id").eq("id", r!.id)).data ?? []).toHaveLength(0);
+    } finally {
+      await admin.from("module_resources").delete().eq("id", r!.id);
+    }
+    const badMeeting = await admin.from("class_sessions").update({ meeting_url: "not a link" }).eq("batch_id", FSWD).select("id");
+    expect(badMeeting.error).not.toBeNull();
+  });
+
+  // ---------- Team projects and assessments (Stage 5) ----------
+  it("team projects: staff build teams, one member submits for all, reviews apply to the team, history is kept", async () => {
+    const me2 = (await student2.from("students").select("id").single()).data!.id;
+    const { data: t1 } = await trainer.from("trainers").select("id").eq("profile_id", (await trainer.auth.getUser()).data.user!.id).single();
+    const { data: t2 } = await trainer2.from("trainers").select("id").eq("profile_id", (await trainer2.auth.getUser()).data.user!.id).single();
+    const base = { batch_id: FSWD, kind: "mini", sequence: 19, title: "TEST Team project", deadline: new Date(Date.now() + 7 * 86400000).toISOString(), max_marks: 50, is_team: true };
+    const badMentor = await admin.from("projects").insert({ ...base, mentor_id: t2!.id }).select("id").single();
+    expect(badMentor.error?.message).toMatch(/mentor must be a trainer assigned/);
+    expect((await trainer2.from("projects").insert(base).select("id").single()).error).not.toBeNull(); // not their batch
+    const { data: p, error } = await trainer.from("projects").insert({ ...base, mentor_id: t1!.id }).select("id").single();
+    expect(error).toBeNull();
+    try {
+      const { data: team } = await trainer.from("project_teams").insert({ project_id: p!.id, name: "Team X" }).select("id").single();
+      expect((await student.from("project_team_members").insert({ team_id: team!.id, project_id: p!.id, student_id: S1 })).error).not.toBeNull();
+      expect((await trainer.from("project_team_members").insert([{ team_id: team!.id, project_id: p!.id, student_id: S1 }, { team_id: team!.id, project_id: p!.id, student_id: me2 }])).error).toBeNull();
+      expect((await trainer.from("project_team_members").insert({ team_id: team!.id, project_id: p!.id, student_id: S4 })).error).not.toBeNull(); // not in batch
+      const { data: mates } = await student.rpc("my_project_team", { p_project: p!.id });
+      expect(mates).toHaveLength(2);
+      const sub = await student.rpc("submit_project", { p_project: p!.id, p_file_path: null, p_url: "https://github.com/x/team", p_notes: null });
+      expect(sub.error).toBeNull();
+      const { data: mine2 } = await student2.from("project_submissions").select("id, project_url").eq("project_id", p!.id).single();
+      expect(mine2!.project_url).toBe("https://github.com/x/team");
+      expect((await trainer.rpc("review_project", { p_submission: sub.data, p_decision: "approved", p_marks: 51, p_feedback: "x" })).error).not.toBeNull();
+      expect((await trainer2.rpc("review_project", { p_submission: sub.data, p_decision: "approved", p_marks: 40, p_feedback: "x" })).error).not.toBeNull();
+      expect((await trainer.rpc("review_project", { p_submission: sub.data, p_decision: "approved", p_marks: 40, p_feedback: "Good" })).error).toBeNull();
+      expect((await student2.from("project_submissions").select("status, marks").eq("id", mine2!.id).single()).data).toMatchObject({ status: "approved", marks: 40 });
+      const { data: hist } = await student2.from("project_submission_history").select("event").eq("submission_id", mine2!.id);
+      expect(hist!.map((h) => h.event).sort()).toEqual(["reviewed", "submitted"]);
+      expect((await student.from("project_submission_history").select("id").eq("submission_id", mine2!.id)).data).toHaveLength(0);
+      const again = await student2.rpc("submit_project", { p_project: p!.id, p_file_path: null, p_url: "https://github.com/x/again", p_notes: null });
+      expect(again.error?.message).toMatch(/already under review or approved/);
+    } finally {
+      await admin.from("projects").delete().eq("id", p!.id);
+    }
+  });
+
+  it("assessments: marks are validated, cancelled ones cannot be graded, grading history is private", async () => {
+    const { data: a, error } = await trainer.from("assessments").insert({ batch_id: FSWD, title: "TEST Quiz", assessment_date: "2026-12-01", max_marks: 10, assessment_type: "quiz", is_final: false }).select("id").single();
+    expect(error).toBeNull();
+    try {
+      const bad = await admin.from("assessments").insert({ batch_id: FSWD, title: "TEST Mismatch", assessment_date: "2026-12-01", max_marks: 10, assessment_type: "quiz", is_final: true });
+      expect(bad.error).not.toBeNull(); // only the "final" type is the final assessment
+      expect((await trainer.rpc("record_assessment_result", { p_assessment: a!.id, p_student: S1, p_score: 11, p_feedback: null })).error).not.toBeNull();
+      expect((await trainer.rpc("record_assessment_result", { p_assessment: a!.id, p_student: S1, p_score: -1, p_feedback: null })).error).not.toBeNull();
+      expect((await trainer2.rpc("record_assessment_result", { p_assessment: a!.id, p_student: S1, p_score: 5, p_feedback: null })).error).not.toBeNull();
+      expect((await trainer.rpc("record_assessment_result", { p_assessment: a!.id, p_student: S1, p_score: 7, p_feedback: "ok" })).error).toBeNull();
+      expect((await trainer.rpc("record_assessment_result", { p_assessment: a!.id, p_student: S1, p_score: 8, p_feedback: "better" })).error).toBeNull();
+      expect((await student.from("assessment_result_history").select("score").eq("assessment_id", a!.id)).data).toHaveLength(2);
+      expect((await student2.from("assessment_result_history").select("score").eq("assessment_id", a!.id)).data).toHaveLength(0);
+      await trainer.from("assessments").update({ status: "cancelled" }).eq("id", a!.id);
+      expect((await trainer.rpc("record_assessment_result", { p_assessment: a!.id, p_student: S1, p_score: 9, p_feedback: null })).error?.message).toMatch(/cancelled/);
+    } finally {
+      await admin.from("assessments").delete().eq("id", a!.id);
+    }
+  });
+
+  // ---------- Certificate management (Stage 6) ----------
+  it("certificate overview is limited by role; number lookup is public but only for issued certificates", async () => {
+    const all = (await admin.rpc("certificate_overview", {})).data ?? [];
+    const t1 = (await trainer.rpc("certificate_overview", {})).data ?? [];
+    const t2 = (await trainer2.rpc("certificate_overview", {})).data ?? [];
+    expect(all.length).toBeGreaterThan(t1.length);
+    expect(t1.length).toBeGreaterThan(0);
+    expect(t1.some((r: { enrollment_id: string }) => t2.some((x: { enrollment_id: string }) => x.enrollment_id === r.enrollment_id))).toBe(false);
+    expect((await student.rpc("certificate_overview", {})).data ?? []).toHaveLength(0);
+    expect((await anon.rpc("certificate_overview", {})).error).not.toBeNull();
+    // Lookup by number needs the holder's name and runs only on the server (service role)
+    const { data: issued } = await admin.from("certificates").select("certificate_number, students(full_name)").in("status", ["approved", "revoked"]).limit(1).maybeSingle();
+    if (issued) {
+      const num = issued.certificate_number!.toLowerCase();
+      const name = (issued.students as unknown as { full_name: string }).full_name;
+      expect((await anon.rpc("verify_certificate_by_number", { p_number: num, p_name: name })).error).not.toBeNull();
+      expect((await student.rpc("verify_certificate_by_number", { p_number: num, p_name: name })).error).not.toBeNull();
+      expect((await service.rpc("verify_certificate_by_number", { p_number: num, p_name: `  ${name.toUpperCase()} ` })).data).toHaveLength(1);
+      expect((await service.rpc("verify_certificate_by_number", { p_number: num, p_name: "Someone Else" })).data).toHaveLength(0);
+    }
+    expect((await anon.from("certificate_verification_attempts").select("id")).data ?? []).toHaveLength(0);
+    expect((await student2.from("certificate_events").select("id")).data ?? []).toHaveLength(0);
+  });
+
+  // ---------- Student points ----------
+  it("points: ledger is written only by the database, idempotent, private, and append-only", async () => {
+    const key = crypto.randomUUID();
+    const first = await trainer.rpc("points_award_behaviour", { p_student: S1, p_points: 1, p_reason: "Integration test bonus", p_key: key });
+    expect(first.error).toBeNull();
+    const second = await trainer.rpc("points_award_behaviour", { p_student: S1, p_points: 1, p_reason: "Integration test bonus", p_key: key });
+    expect(second.data).toBe(first.data);
+    expect((await service.from("points_transactions").select("id").eq("source_id", key)).data).toHaveLength(1);
+    expect((await trainer2.rpc("points_award_behaviour", { p_student: S1, p_points: 1, p_reason: "Not my student", p_key: crypto.randomUUID() })).error).not.toBeNull();
+    expect((await student.rpc("points_award_behaviour", { p_student: S1, p_points: 1, p_reason: "Self award", p_key: crypto.randomUUID() })).error).not.toBeNull();
+    expect((await student.from("points_transactions").insert({ student_id: S1, points: 9, requested_points: 9, kind: "manual", source_type: "manual", source_id: "x", reason: "hack" })).error).not.toBeNull();
+    expect((await student.rpc("points_insert", { p_student: S1, p_points: 9, p_kind: "manual", p_rule: null, p_version: null, p_source_type: "manual", p_source_id: "y", p_reason: "hack" })).error).not.toBeNull();
+    expect((await student2.from("points_transactions").select("id").eq("id", first.data)).data).toHaveLength(0);
+    expect((await trainer2.from("points_transactions").select("id").eq("id", first.data)).data).toHaveLength(0);
+    expect((await student.from("points_transactions").select("id").eq("id", first.data)).data).toHaveLength(1);
+    expect((await trainer.from("points_rules").update({ points: 50 }).eq("key", "attendance_present").select("key")).data ?? []).toHaveLength(0);
+    expect((await service.from("points_transactions").delete().eq("id", first.data)).error).not.toBeNull();
+    expect((await admin.rpc("points_admin_reverse", { p_tx: first.data, p_reason: "Integration test cleanup" })).error).toBeNull();
+    expect((await admin.rpc("points_admin_reverse", { p_tx: first.data, p_reason: "Integration test cleanup" })).error).not.toBeNull();
+  });
+
+  // ---------- Invitations ----------
+  it("inviting an admitted student links the new account to their record", async () => {
+    const email = `invite.${Date.now()}@example.com`;
+    const { data: s, error } = await admin.from("students").insert({ full_name: "TEST Invite Check", email, phone: "+91 90000 00001" }).select("id").single();
+    expect(error).toBeNull();
+    const inv = await service.auth.admin.inviteUserByEmail(email);
+    expect(inv.error).toBeNull();
+    try {
+      const { data: linked } = await admin.from("students").select("profile_id").eq("id", s!.id).single();
+      expect(linked!.profile_id).toBe(inv.data.user!.id);
+      const { data: profile } = await admin.from("profiles").select("role").eq("id", inv.data.user!.id).single();
+      expect(profile!.role).toBe("student");
+    } finally {
+      // Student first: the login can only be removed once nothing points at its profile
+      await service.from("students").delete().eq("id", s!.id);
+      await service.auth.admin.deleteUser(inv.data.user!.id);
+    }
   });
 });

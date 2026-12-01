@@ -1,5 +1,4 @@
 "use server";
-import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { leadActivitySchema, leadSchema, leadStatusSchema } from "@/lib/validation";
@@ -26,8 +25,6 @@ export async function saveLead(_: Prev, formData: FormData): Promise<ActionResul
     ? await supabase.from("leads").update(payload).eq("id", id).select("id").single()
     : await supabase.from("leads").insert(payload).select("id").single();
   if (error) return dbError(error);
-  revalidatePath("/admin/leads");
-  if (id) revalidatePath(`/admin/leads/${id}`);
   return ok(id ? "Enquiry updated." : "Enquiry added.", { id: data.id });
 }
 
@@ -46,8 +43,6 @@ export async function updateLeadStatus(_: Prev, formData: FormData): Promise<Act
     lost_reason: v.status === "lost" ? v.lost_reason! : null,
   }).eq("id", v.id);
   if (error) return dbError(error);
-  revalidatePath("/admin/leads");
-  revalidatePath(`/admin/leads/${v.id}`);
   return ok("Status updated.");
 }
 
@@ -60,7 +55,5 @@ export async function addLeadActivity(_: Prev, formData: FormData): Promise<Acti
   if (error) return dbError(error);
   // A first call, message or visit moves a brand-new enquiry to "contacted".
   if (parsed.data.kind !== "note") await supabase.from("leads").update({ status: "contacted" }).eq("id", parsed.data.lead_id).eq("status", "new");
-  revalidatePath(`/admin/leads/${parsed.data.lead_id}`);
-  revalidatePath("/admin/leads");
   return ok("Activity added.");
 }

@@ -6,8 +6,10 @@ import { PageHeader } from "@/components/ui/misc";
 import { ActionForm, FormField, SubmitButton } from "@/components/ui/client";
 import { Input } from "@/components/ui/input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { saveSettings } from "@/lib/actions/admin";
+import { resetTwoStep, saveSettings } from "@/lib/actions/admin";
 import { formatDateTime } from "@/lib/utils";
+import { env } from "@/lib/env";
+import { hasServiceRoleKey } from "@/lib/supabase/admin";
 
 export const metadata = { title: "Academy settings" };
 
@@ -22,6 +24,7 @@ export default async function SettingsPage() {
   return (
     <>
       <PageHeader title="Academy settings" description="Policies used across the portal. Every change is saved to the policy history." />
+      <ConnectionInfo />
       <ActionForm action={saveSettings} className="space-y-6">
         <Card>
           <CardHeader title="Academy" />
@@ -82,6 +85,30 @@ export default async function SettingsPage() {
           <TBody>{(history ?? []).map((h) => <TR key={h.id}><TD>{formatDateTime(h.changed_at)}</TD><TD className="font-mono text-xs">#{h.id}</TD></TR>)}</TBody></Table>
         {!history?.length && <p className="p-5 text-sm text-muted">No changes yet.</p>}
       </Card>
+      <Card className="mt-6 max-w-lg">
+        <CardHeader title="Reset two-step sign-in" description="For someone who lost the phone with their authenticator app. They sign in with their password and can set it up again. Recorded in the audit log." />
+        <CardBody>
+          <ActionForm action={resetTwoStep} resetOnSuccess>
+            <FormField label="Account email" name="email" required><Input id="email" name="email" type="email" /></FormField>
+            <FormField label="Reason" name="reason" required><Input id="reason" name="reason" placeholder="e.g. Lost phone, identity checked in person" /></FormField>
+            <div className="flex justify-end"><SubmitButton variant="outline">Remove authenticator</SubmitButton></div>
+          </ActionForm>
+        </CardBody>
+      </Card>
     </>
+  );
+}
+
+/** Which database this deployment talks to. Only public values are shown (the project URL), never keys. */
+function ConnectionInfo() {
+  let host = "not configured";
+  try { host = new URL(env.supabaseUrl).host; } catch {}
+  const local = /^(127\.0\.0\.1|localhost)(:|$)/.test(host);
+  return (
+    <p className="mb-6 rounded-xl border border-line bg-white px-4 py-3 text-sm">
+      Connected database: <span className="font-mono font-semibold">{host}</span>
+      <span className={local ? "ml-2 text-amber-700" : "ml-2 text-muted"}>{local ? "(local development)" : "(hosted)"}</span>
+      <span className="ml-2 text-muted">· Site URL {env.siteUrl} · Invitations {hasServiceRoleKey() ? "enabled" : "not configured"}</span>
+    </p>
   );
 }

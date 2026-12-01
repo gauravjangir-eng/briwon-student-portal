@@ -12,12 +12,27 @@ function centered(page: PDFPage, text: string, y: number, font: PDFFont, size: n
   page.drawText(text, { x: (page.getWidth() - w) / 2, y, size, font, color });
 }
 
+// Brand mark from components/layout/brand.tsx (40x40 SVG units)
+const MARK_B = "M11 10h10.5c4.4 0 7 2.2 7 5.6 0 2.3-1.3 3.9-3.3 4.6 2.6.6 4.3 2.5 4.3 5.2 0 3.8-2.9 6.1-7.6 6.1H11V10Zm5.2 4.3v4.4h4.6c1.6 0 2.6-.8 2.6-2.2s-1-2.2-2.6-2.2h-4.6Zm0 8.4v4.9h5.2c1.8 0 2.9-.9 2.9-2.5s-1.1-2.4-2.9-2.4h-5.2Z";
+const MARK_BOX = "M11 0h18a11 11 0 0 1 11 11v18a11 11 0 0 1-11 11H11A11 11 0 0 1 0 29V11A11 11 0 0 1 11 0Z";
+
+/** Draws the brand mark with its top-left corner at (x, y), `size` points wide. */
+function drawMark(page: PDFPage, x: number, y: number, size: number, onDark: boolean) {
+  const scale = size / 40;
+  page.drawSvgPath(MARK_BOX, { x, y, scale, color: onDark ? rgb(1, 1, 1) : DARK });
+  page.drawSvgPath(MARK_B, { x, y, scale, color: onDark ? DARK : rgb(1, 1, 1) });
+  page.drawCircle({ x: x + 31 * scale, y: y - 10 * scale, size: 3.2 * scale, color: LIGHT });
+}
+
+/** Largest font size (up to `max`) at which `text` fits in `maxWidth`, so long names never run off the page. */
+const fitSize = (font: PDFFont, text: string, max: number, maxWidth: number) => Math.max(12, Math.min(max, (max * maxWidth) / Math.max(1, font.widthOfTextAtSize(text, max))));
+
 /** pdf-lib standard fonts are WinAnsi only: strip characters they cannot encode. */
 const safe = (s: string) => s.normalize("NFKD").replace(/[^\x20-\x7E -ÿ]/g, "");
 
 export async function certificatePdf(c: {
   academy: string; studentName: string; studentCode: string; courseName: string; completionDate: string;
-  certificateNumber: string; grade: string; signatoryName: string; signatoryTitle: string; verifyUrl: string;
+  certificateNumber: string; grade: string; signatoryName: string; signatoryTitle: string; verifyUrl: string; issuedDate: string;
 }) {
   const doc = await PDFDocument.create();
   doc.setTitle(`Certificate ${c.certificateNumber}`);
@@ -33,34 +48,42 @@ export async function certificatePdf(c: {
   page.drawRectangle({ x: 18, y: 18, width: width - 36, height: height - 36, borderColor: DARK, borderWidth: 3 });
   page.drawRectangle({ x: 28, y: 28, width: width - 56, height: height - 56, borderColor: LIGHT, borderWidth: 1 });
   page.drawRectangle({ x: 28, y: height - 110, width: width - 56, height: 82, color: DARK });
-  centered(page, safe(c.academy).toUpperCase(), height - 70, sansBold, 22, rgb(1, 1, 1));
-  centered(page, "EXCELLENCE IN PRACTICAL LEARNING", height - 92, sans, 9, rgb(0.8, 0.88, 0.97));
+  // Header: brand mark + academy name, centred as one group
+  const title = safe(c.academy).toUpperCase();
+  const markSize = 40, gap = 14;
+  const groupW = markSize + gap + sansBold.widthOfTextAtSize(title, 22);
+  const gx = (width - groupW) / 2;
+  drawMark(page, gx, height - 42, markSize, true);
+  page.drawText(title, { x: gx + markSize + gap, y: height - 70, size: 22, font: sansBold, color: rgb(1, 1, 1) });
+  page.drawText("EXCELLENCE IN PRACTICAL LEARNING", { x: gx + markSize + gap, y: height - 86, size: 8, font: sans, color: rgb(0.8, 0.88, 0.97) });
 
   centered(page, "Certificate of Completion", height - 165, serif, 34, DARK);
   centered(page, "This is to certify that", height - 200, serifItalic, 14, MUTED);
-  centered(page, safe(c.studentName), height - 245, serif, 36, INK);
+  centered(page, safe(c.studentName), height - 245, serif, fitSize(serif, safe(c.studentName), 36, width - 160), INK);
   page.drawLine({ start: { x: width / 2 - 200, y: height - 255 }, end: { x: width / 2 + 200, y: height - 255 }, thickness: 1, color: LIGHT });
   centered(page, `Student ID ${c.studentCode}`, height - 272, sans, 10, MUTED);
   centered(page, "has successfully completed the course", height - 300, serifItalic, 14, MUTED);
-  centered(page, safe(c.courseName), height - 335, serif, 24, DARK);
+  centered(page, safe(c.courseName), height - 335, serif, fitSize(serif, safe(c.courseName), 24, width - 160), DARK);
   centered(page, `with the grade of ${c.grade}`, height - 362, sansBold, 13, LIGHT);
 
   // Footer: details, QR, signature
   const fy = 95;
-  page.drawText("Completion date", { x: 70, y: fy + 30, size: 9, font: sans, color: MUTED });
-  page.drawText(c.completionDate, { x: 70, y: fy + 14, size: 12, font: sansBold, color: INK });
-  page.drawText("Certificate no.", { x: 70, y: fy - 8, size: 9, font: sans, color: MUTED });
-  page.drawText(c.certificateNumber, { x: 70, y: fy - 24, size: 12, font: sansBold, color: INK });
+  page.drawText("Completion date", { x: 70, y: fy + 42, size: 8, font: sans, color: MUTED });
+  page.drawText(c.completionDate, { x: 70, y: fy + 29, size: 11, font: sansBold, color: INK });
+  page.drawText("Issued on", { x: 70, y: fy + 11, size: 8, font: sans, color: MUTED });
+  page.drawText(c.issuedDate, { x: 70, y: fy - 2, size: 11, font: sansBold, color: INK });
+  page.drawText("Certificate no.", { x: 70, y: fy - 20, size: 8, font: sans, color: MUTED });
+  page.drawText(c.certificateNumber, { x: 70, y: fy - 33, size: 11, font: sansBold, color: INK });
 
   const qr = await QRCode.toBuffer(c.verifyUrl, { margin: 1, width: 240, color: { dark: "#244879", light: "#ffffff" } });
   const qrImg = await doc.embedPng(qr);
-  page.drawImage(qrImg, { x: width / 2 - 45, y: fy - 40, width: 90, height: 90 });
-  centered(page, "Scan to verify", fy - 54, sans, 8, MUTED);
+  page.drawImage(qrImg, { x: width / 2 - 45, y: fy - 26, width: 90, height: 90 });
+  centered(page, "Scan to verify", fy - 38, sans, 8, MUTED);
 
   page.drawLine({ start: { x: width - 270, y: fy + 10 }, end: { x: width - 70, y: fy + 10 }, thickness: 1, color: INK });
   page.drawText(safe(c.signatoryName), { x: width - 270, y: fy - 6, size: 11, font: sansBold, color: INK });
   page.drawText(safe(c.signatoryTitle), { x: width - 270, y: fy - 20, size: 9, font: sans, color: MUTED });
-  page.drawText(safe(c.verifyUrl), { x: 70, y: 40, size: 7, font: sans, color: MUTED });
+  centered(page, `Verify at ${safe(c.verifyUrl)}`, 38, sans, 7, MUTED);
   return doc.save();
 }
 

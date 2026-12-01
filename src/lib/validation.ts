@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-const phone = z.string().regex(/^[+\d][\d\s-]{6,18}$/, "Enter a valid phone number");
+const phone = z.string("Enter a valid phone number").regex(/^[+\d][\d\s-]{6,18}$/, "Enter a valid phone number");
 const optPhone = phone.optional();
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date");
+const date = z.string("Enter a valid date").regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date");
 const uuid = z.guid("Select a value");
 const money = z.coerce.number({ message: "Enter an amount" }).min(0, "Must be 0 or more").max(10_000_000, "Amount is too large");
 const url = z.url("Enter a full link starting with https://").refine((v) => /^https?:\/\//i.test(v), "Link must start with http:// or https://");
@@ -18,13 +18,15 @@ export const admissionSchema = z.object({
   batch_id: uuid,
   admission_date: date,
   address: z.string().max(500).optional(),
-  emergency_contact_name: z.string().min(2, "Enter a contact name").max(120),
+  emergency_contact_name: z.string("Enter a contact name").min(2, "Enter a contact name").max(120),
   emergency_contact_phone: phone,
   fee_amount: money,
   fee_due: date.optional(),
   status: z.enum(STUDENT_STATUSES).default("active"),
   send_invite: z.string().optional(),
   lead_id: z.guid().optional(),
+  // Chosen by the admission page so documents can be uploaded into the student's folder first
+  student_id: z.guid(),
 });
 
 export const studentUpdateSchema = z.object({
@@ -46,6 +48,7 @@ export const studentSelfSchema = z.object({
   emergency_contact_phone: optPhone,
   skills: z.string().max(500).optional(),
   portfolio_url: url.optional(),
+  resume_url: url.optional(),
 });
 
 export const trainerSchema = z.object({
@@ -57,13 +60,29 @@ export const trainerSchema = z.object({
   status: z.enum(["active", "inactive"]).default("active"),
 });
 
+/** New mentor from Admin → User management. Mentor ID (BRI-M-…) is assigned by the database. */
+export const mentorSchema = z.object({
+  full_name: z.string().min(2, "Enter the full name").max(120),
+  email: z.email("Enter a valid email").transform((v) => v.toLowerCase()),
+  phone: optPhone,
+  specialization: z.string().max(120).optional(),
+  batch_ids: z.array(uuid).max(50).default([]),
+  send_invite: z.string().optional(),
+});
+
+/** Target of an account action on the User management page. */
+export const accountTargetSchema = z.object({ kind: z.enum(["student", "mentor"]), id: uuid });
+
 export const courseSchema = z.object({
   id: uuid.optional(),
-  code: z.string().regex(/^[A-Za-z0-9-]{2,20}$/, "2–20 letters, numbers or dashes").transform((v) => v.toUpperCase()),
-  name: z.string().min(2).max(150),
-  description: z.string().max(2000).optional(),
-  requirements: z.string().max(1000).optional(),
-  duration_weeks: z.coerce.number().int().min(1).max(260),
+  code: z.string("Enter a course code").regex(/^[A-Za-z0-9-]{2,20}$/, "2–20 letters, numbers or dashes").transform((v) => v.toUpperCase()),
+  name: z.string("Enter the course name").min(2, "Enter the course name").max(150, "Keep the name under 150 characters"),
+  description: z.string().max(2000, "Keep the description under 2000 characters").optional(),
+  requirements: z.string().max(1000, "Keep the requirements under 1000 characters").optional(),
+  // Textarea, one objective per line
+  learning_objectives: z.string().optional().transform((v) => (v ?? "").split(/\r?\n/).map((l) => l.replace(/^\s*[-*•]\s*/, "").trim()).filter(Boolean))
+    .pipe(z.array(z.string().max(300, "Keep each objective under 300 characters")).max(30, "Use at most 30 objectives")),
+  duration_weeks: z.coerce.number({ message: "Enter the duration in weeks" }).int("Use whole weeks").min(1, "At least 1 week").max(260, "At most 260 weeks"),
   fee_amount: money,
   status: z.enum(["active", "archived"]).default("active"),
 });
@@ -71,23 +90,34 @@ export const courseSchema = z.object({
 export const moduleSchema = z.object({
   id: uuid.optional(),
   course_id: uuid,
-  title: z.string().min(2).max(150),
-  description: z.string().max(1000).optional(),
-  position: z.coerce.number().int().min(1).max(200),
+  title: z.string("Enter a module title").min(2, "Enter a module title").max(150, "Keep the title under 150 characters"),
+  description: z.string().max(1000, "Keep the description under 1000 characters").optional(),
+  position: z.coerce.number({ message: "Enter a position" }).int("Use a whole number").min(1, "Position starts at 1").max(200, "Position is too large"),
+});
+
+export const RESOURCE_KINDS = ["video", "reading", "slides", "repository", "tool", "link"] as const;
+
+export const moduleResourceSchema = z.object({
+  module_id: uuid,
+  course_id: uuid,
+  title: z.string("Enter a title").min(2, "Enter a title").max(150, "Keep the title under 150 characters"),
+  url,
+  kind: z.enum(RESOURCE_KINDS).default("link"),
 });
 
 export const batchSchema = z.object({
   id: uuid.optional(),
-  course_id: uuid,
-  code: z.string().regex(/^[A-Za-z0-9-]{2,30}$/, "2–30 letters, numbers or dashes").transform((v) => v.toUpperCase()),
-  name: z.string().min(2).max(120),
+  course_id: z.guid("Select a course"),
+  code: z.string("Enter a batch code").regex(/^[A-Za-z0-9-]{2,30}$/, "2–30 letters, numbers or dashes").transform((v) => v.toUpperCase()),
+  name: z.string("Enter the batch name").min(2, "Enter the batch name").max(120, "Keep the name under 120 characters"),
   start_date: date,
   end_date: date,
-  schedule_days: z.array(z.coerce.number().int().min(0).max(6)).min(1, "Pick at least one day"),
-  class_start_time: z.string().regex(/^\d{2}:\d{2}$/),
-  class_end_time: z.string().regex(/^\d{2}:\d{2}$/),
-  capacity: z.coerce.number().int().min(1).max(500),
-  location: z.string().max(120).optional(),
+  schedule_days: z.array(z.coerce.number().int().min(0).max(6), "Pick at least one day").min(1, "Pick at least one day"),
+  class_start_time: z.string("Enter a start time").regex(/^\d{2}:\d{2}$/, "Enter a start time"),
+  class_end_time: z.string("Enter an end time").regex(/^\d{2}:\d{2}$/, "Enter an end time"),
+  capacity: z.coerce.number({ message: "Enter the capacity" }).int("Use a whole number").min(1, "At least 1 seat").max(500, "At most 500 seats"),
+  location: z.string().max(120, "Keep the location under 120 characters").optional(),
+  trainer_id: z.guid().optional(),
   status: z.enum(["planned", "active", "completed", "cancelled"]).default("planned"),
 }).refine((v) => v.end_date >= v.start_date, { message: "End date must be after start date", path: ["end_date"] })
   .refine((v) => v.class_end_time > v.class_start_time, { message: "End time must be after start time", path: ["class_end_time"] });
@@ -101,6 +131,7 @@ export const sessionSchema = z.object({
   start_time: z.string().regex(/^\d{2}:\d{2}$/),
   end_time: z.string().regex(/^\d{2}:\d{2}$/),
   location: z.string().max(120).optional(),
+  meeting_url: url.optional(),
 }).refine((v) => v.end_time > v.start_time, { message: "End time must be after start time", path: ["end_time"] });
 
 export const assignmentSchema = z.object({
@@ -132,11 +163,17 @@ export const projectSchema = z.object({
   kind: z.enum(["mini", "capstone"]),
   sequence: z.coerce.number().int().min(1).max(20),
   title: z.string().min(3).max(200),
+  description: z.string().max(5000).optional(),
   instructions: z.string().max(10000).optional(),
+  start_date: date.optional(),
   deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Enter a deadline"),
   max_marks: z.coerce.number().positive().max(1000),
   requires_presentation: z.string().optional().transform((v) => v === "on" || v === "true"),
+  is_team: z.string().optional().transform((v) => v === "on" || v === "true"),
+  mentor_id: uuid.optional(),
 });
+
+export const ASSESSMENT_TYPES = ["quiz", "practical", "theory", "capstone_presentation", "final"] as const;
 
 export const assessmentSchema = z.object({
   id: uuid.optional(),
@@ -145,8 +182,12 @@ export const assessmentSchema = z.object({
   assessment_date: date,
   max_marks: z.coerce.number().positive().max(1000),
   pass_pct: z.coerce.number().min(0).max(100),
-  is_final: z.string().optional().transform((v) => v === "on" || v === "true"),
-});
+  description: z.string().max(5000).optional(),
+  instructions: z.string().max(10000).optional(),
+  status: z.enum(["scheduled", "completed", "cancelled"]).default("scheduled"),
+  // Only the "final" type counts towards certificate eligibility
+  assessment_type: z.enum(ASSESSMENT_TYPES, "Choose a type"),
+}).transform((v) => ({ ...v, is_final: v.assessment_type === "final" }));
 
 export const paymentSchema = z.object({
   fee_id: uuid,
@@ -168,7 +209,20 @@ export const internshipSchema = z.object({
   status: z.enum(["planned", "ongoing", "completed", "terminated"]).default("planned"),
 });
 
-export const PLACEMENT_STATUSES = ["preparing", "applied", "interview_scheduled", "interviewing", "selected", "offer_received", "rejected", "joined", "not_placed"] as const;
+export const PLACEMENT_STATUSES = ["preparing", "applied", "interview_scheduled", "interviewed", "selected", "offer_received", "rejected", "placed", "not_placed"] as const;
+export const OFFER_STATUSES = ["none", "offered", "accepted", "declined", "withdrawn"] as const;
+export const MOCK_INTERVIEW_KINDS = ["technical", "hr", "behavioural", "aptitude", "portfolio", "other"] as const;
+
+export const mockInterviewSchema = z.object({
+  id: uuid.optional(),
+  student_id: z.guid("Select a student"),
+  held_on: date,
+  kind: z.enum(MOCK_INTERVIEW_KINDS),
+  score: z.coerce.number().int("Whole number").min(0, "0 to 10").max(10, "0 to 10").optional(),
+  feedback: z.string("Write feedback").trim().min(10, "Write at least a sentence of feedback").max(3000),
+  strengths: z.string().max(2000).optional(),
+  improvements: z.string().max(2000).optional(),
+});
 
 export const placementSchema = z.object({
   id: uuid.optional(),
@@ -176,6 +230,7 @@ export const placementSchema = z.object({
   company: z.string().min(2).max(150),
   job_role: z.string().min(2).max(150),
   status: z.enum(PLACEMENT_STATUSES),
+  offer_status: z.enum(OFFER_STATUSES).default("none"),
   applied_on: date.optional(),
   offer_details: z.string().max(2000).optional(),
   outcome: z.string().max(500).optional(),
@@ -235,11 +290,25 @@ export const FILE_RULES = {
 
 export function validateFile(file: File | null | undefined, allowed?: string[]): string | null {
   if (!file || file.size === 0) return null;
-  if (file.size > FILE_RULES.maxBytes) return "File is larger than 10 MB";
-  const ext = FILE_RULES.types[file.type];
+  return validateFileMeta(file.size, file.type, allowed);
+}
+
+/** Same rules for a file described only by its size and type (e.g. one already in Storage). */
+export function validateFileMeta(size: number, type: string, allowed?: string[]): string | null {
+  if (size > FILE_RULES.maxBytes) return "File is larger than 10 MB";
+  const ext = FILE_RULES.types[type];
   if (!ext || (allowed && !allowed.includes(ext))) return `This file type is not allowed${allowed ? ` (use ${allowed.join(", ")})` : ""}`;
   return null;
 }
+
+/** Storage path for a new upload in `folder` (the first folder is the owner, which Storage policies check). */
+export function uploadPath(folder: string, fileName: string, type: string) {
+  const rand = Math.random().toString(36).slice(2, 10);
+  return `${folder}/${Date.now()}-${rand}-${safeFileName(fileName)}.${FILE_RULES.types[type]}`;
+}
+
+/** Marks a form field whose file the browser already uploaded to Storage: `uploaded:{"path","name"}`. */
+export const UPLOADED_PREFIX = "uploaded:";
 
 export function safeFileName(name: string) {
   const base = name.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9_-]+/g, "-").slice(0, 60) || "file";

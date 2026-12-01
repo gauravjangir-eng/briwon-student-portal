@@ -30,7 +30,8 @@ export default async function MyInternship() {
                   <CardHeader title={i.title} description={i.organization ?? undefined} action={<StatusBadge status={i.status} />} />
                   <CardBody className="space-y-4">
                     <Progress value={i.progress_pct} />
-                    <DescriptionList cols={1} items={[["Mentor", i.trainers?.full_name], ["Dates", `${formatDate(i.start_date)} – ${formatDate(i.end_date)}`], ["Progress", `${i.progress_pct}%`], ["Completion", humanize(i.completion_status)], ["Mentor feedback", i.feedback]]} />
+                    <DescriptionList cols={1} items={[["Mentor", i.trainers?.full_name], ["Dates", `${formatDate(i.start_date)} – ${formatDate(i.end_date)}`], ["Progress", `${i.progress_pct}%`], ["Completion", humanize(i.completion_status)], ["Mentor feedback", i.feedback],
+                      ["Final evaluation", i.final_score != null ? <span key="e"><span className="font-semibold">{i.final_score}/100</span><span className="block whitespace-pre-wrap">{i.final_evaluation}</span></span> : "Given at the end of the internship"]]} />
                   </CardBody>
                 </Card>
                 <Card>
@@ -53,7 +54,7 @@ export default async function MyInternship() {
                           <FormField label="Hours worked" name="hours_worked"><Input id="hours_worked" name="hours_worked" type="number" min={0} max={168} step="0.5" /></FormField>
                         </div>
                         <FormField label="What did you work on and learn?" name="summary" required><Textarea id="summary" name="summary" /></FormField>
-                        <FormField label="Attachment (optional)" name="file"><Input id="file" name="file" type="file" className="py-1.5" /></FormField>
+                        <FormField label="Attachment (optional)" name="file"><Input id="file" name="file" type="file" className="py-1.5" data-bucket="student-files" data-folder={`${user.studentId}/internship`} /></FormField>
                         <div className="flex justify-end"><SubmitButton>Submit report</SubmitButton></div>
                       </ActionForm>
                     </CardBody>

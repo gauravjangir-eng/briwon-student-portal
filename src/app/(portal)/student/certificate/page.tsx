@@ -6,7 +6,7 @@ import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState, InfoNote, PageHeader } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { EligibilityCard, GradeBadge } from "@/components/eligibility";
-import { formatDate } from "@/lib/utils";
+import { formatDate, todayInAcademy } from "@/lib/utils";
 
 export const metadata = { title: "My certificate" };
 
@@ -42,7 +42,7 @@ export default async function MyCertificate() {
       ) : (
         <Card className="mb-6"><CardBody className="flex items-center gap-3"><GradeBadge grade="Not Yet Complete" /><p className="text-sm text-muted">Complete the remaining requirements below to become eligible.</p></CardBody></Card>
       )}
-      <EligibilityCard e={elig} title="Eligibility checklist" />
+      <EligibilityCard e={elig} title="Eligibility checklist" courseEnded={en.status === "completed" || en.batches?.status === "completed" || (!!en.batches?.end_date && en.batches.end_date < todayInAcademy())} />
       <p className="mt-4 text-xs text-muted">Grades: Distinction 85%+, Merit 70–84%, Pass 50–69%. The overall score combines assignments, projects and the final assessment. Any missing requirement shows “Not Yet Complete”.</p>
     </>
   );

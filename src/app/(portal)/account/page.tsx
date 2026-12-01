@@ -4,6 +4,7 @@ import { InfoNote, PageHeader } from "@/components/ui/misc";
 import { ActionForm, FormField, SubmitButton } from "@/components/ui/client";
 import { Input } from "@/components/ui/input";
 import { changePassword } from "@/lib/actions/common";
+import { TwoStepCard } from "./two-step";
 
 export const metadata = { title: "Account" };
 
@@ -24,6 +25,10 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             <div className="flex justify-end"><SubmitButton>Change password</SubmitButton></div>
           </ActionForm>
         </CardBody>
+      </Card>
+      <Card className="mt-6 max-w-lg">
+        <CardHeader title="Two-step sign-in" description="A code from an authenticator app on your phone, asked for after your password." />
+        <CardBody><TwoStepCard enabled={user.hasMfa} recommended={user.role === "admin"} /></CardBody>
       </Card>
     </>
   );

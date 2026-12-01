@@ -2,7 +2,8 @@ import Link from "next/link";
 import { CalendarCheck, ClipboardList, FolderKanban, GraduationCap, IdCard, Wallet } from "lucide-react";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { currentEnrollment, eligibilityFor } from "@/lib/queries";
+import { currentEnrollment, eligibilityFor, pointsFor } from "@/lib/queries";
+import { PointsCard } from "@/components/points";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState, InfoNote, PageHeader, Progress, StatCard } from "@/components/ui/misc";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -16,16 +17,18 @@ export default async function StudentDashboard() {
   const user = await requireStudent();
   const supabase = await createClient();
   const [{ data: me }, en] = await Promise.all([
-    supabase.from("students").select("full_name, student_code, status").eq("id", user.studentId).single(),
+    supabase.from("students").select("full_name, student_code, status, archived_at").eq("id", user.studentId).single(),
     currentEnrollment(supabase, user.studentId),
   ]);
   if (!en) {
-    return (<><PageHeader title={`Welcome, ${me?.full_name.split(" ")[0]}`} /><Card><EmptyState title="You are not enrolled in a course yet" description="Please contact the academy office." /></Card></>);
+    return (<><PageHeader title={`Welcome, ${me?.full_name.split(" ")[0]}`} /><Card>{me?.archived_at
+      ? <EmptyState title="Your student record is archived" description="Your course records are kept, but they are hidden while the record is archived. Please contact the academy office." />
+      : <EmptyState title="You are not enrolled in a course yet" description="Please contact the academy office." />}</Card></>);
   }
   const now = new Date().toISOString();
   const [elig, { data: next }, { data: assignments }, { data: subs }, { data: feedback }, { data: fee }, { data: internship }, { data: placements }, { data: ann }] = await Promise.all([
     eligibilityFor(supabase, en.id),
-    supabase.from("class_sessions").select("id, title, starts_at, ends_at, location, status").eq("batch_id", en.batch_id).gte("ends_at", now).neq("status", "cancelled").order("starts_at").limit(3),
+    supabase.from("class_sessions").select("id, title, starts_at, ends_at, location, meeting_url, status").eq("batch_id", en.batch_id).gte("ends_at", now).neq("status", "cancelled").order("starts_at").limit(3),
     supabase.from("assignments").select("id, title, deadline, is_required").eq("batch_id", en.batch_id).eq("status", "published").order("deadline"),
     supabase.from("submissions").select("assignment_id, status, marks").eq("student_id", user.studentId),
     supabase.from("submissions").select("id, marks, feedback, reviewed_at, status, assignments(id, title, max_marks)").eq("student_id", user.studentId).not("reviewed_at", "is", null).order("reviewed_at", { ascending: false }).limit(3),
@@ -34,6 +37,7 @@ export default async function StudentDashboard() {
     supabase.rpc("my_placements"),
     supabase.from("announcements").select("id, title, body, published_at").order("is_pinned", { ascending: false }).order("published_at", { ascending: false }).limit(2),
   ]);
+  const points = await pointsFor(supabase, user.studentId, 5);
   const submitted = new Set((subs ?? []).map((s) => s.assignment_id));
   const pending = (assignments ?? []).filter((a) => !submitted.has(a.id) && a.deadline > now);
   const doneCount = (assignments ?? []).filter((a) => submitted.has(a.id)).length;
@@ -63,7 +67,7 @@ export default async function StudentDashboard() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Attendance" value={pct(att, 1)} hint={`${elig?.metrics.attendance.present ?? 0} present · ${elig?.metrics.attendance.late ?? 0} late · ${elig?.metrics.attendance.absent ?? 0} absent`} icon={CalendarCheck} tone={att >= 75 ? "green" : "amber"} href="/student/attendance" />
         <StatCard label="Assignments" value={`${doneCount}/${assignments?.length ?? 0}`} hint={`${pending.length} pending`} icon={ClipboardList} href="/student/assignments" />
-        <StatCard label="Projects" value={`${elig?.metrics.mini_projects_submitted ?? 0}/4 mini`} hint={elig?.metrics.capstone_pct != null ? `Capstone ${elig.metrics.capstone_pct}/100` : "Capstone pending"} icon={FolderKanban} tone="violet" href="/student/projects" />
+        <StatCard label="Projects" value={`${elig?.metrics.mini_projects_submitted ?? 0}/4 mini approved`} hint={elig?.metrics.capstone_pct != null ? `Capstone ${elig.metrics.capstone_pct}/100` : "Capstone pending"} icon={FolderKanban} tone="violet" href="/student/projects" />
         <StatCard label="Fees" value={balance ? formatCurrency(balance) : "Cleared"} hint={fee ? humanize(fee.status) : "—"} icon={Wallet} tone={balance ? "amber" : "green"} href="/student/fees" />
       </div>
 
@@ -75,7 +79,10 @@ export default async function StudentDashboard() {
             {next?.map((s) => (
               <div key={s.id} className="flex items-center justify-between gap-3 rounded-xl border border-line p-3">
                 <div><p className="font-medium">{s.title}</p><p className="text-xs text-muted">{formatDateTime(s.starts_at)} – {formatTime(s.ends_at)}{s.location && ` · ${s.location}`}</p></div>
-                {new Date(s.starts_at).getTime() - Date.now() < 15 * 60000 && <Button asChild size="sm" variant="accent"><Link href="/student/timetable">Check in</Link></Button>}
+                <div className="flex gap-2">
+                  {s.meeting_url && <Button asChild size="sm" variant="outline"><a href={s.meeting_url} target="_blank" rel="noopener noreferrer">Join online</a></Button>}
+                  {new Date(s.starts_at).getTime() - Date.now() < 15 * 60000 && <Button asChild size="sm" variant="accent"><Link href="/student/timetable">Check in</Link></Button>}
+                </div>
               </div>
             ))}
           </CardBody>
@@ -133,6 +140,11 @@ export default async function StudentDashboard() {
             ) : <p className="text-muted">No placement activity yet.</p>}
           </CardBody>
         </Card>
+      </div>
+
+      <div className="mt-6">
+        <PointsCard summary={points.summary} rows={points.rows} title="My points"
+          action={<Link href="/student/points" className="text-sm font-medium text-brand-600 hover:underline">Full history</Link>} />
       </div>
 
       {!!ann?.length && (

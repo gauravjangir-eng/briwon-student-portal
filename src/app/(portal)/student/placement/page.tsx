@@ -7,27 +7,29 @@ import { EmptyState, InfoNote, PageHeader } from "@/components/ui/misc";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatDateTime } from "@/lib/utils";
+import { MockInterviews } from "@/components/mock-interviews";
 
 export const metadata = { title: "My placement" };
 
 export default async function MyPlacement() {
   const user = await requireStudent();
   const supabase = await createClient();
-  const [{ data: list }, { data: rounds }, { data: me }] = await Promise.all([
+  const [{ data: list }, { data: rounds }, { data: me }, { data: mocks }] = await Promise.all([
     supabase.rpc("my_placements"),
     supabase.from("placement_interviews").select("*").order("round_number"),
-    supabase.from("students").select("skills, portfolio_url, resume_path").eq("id", user.studentId).single(),
+    supabase.from("students").select("skills, portfolio_url, resume_path, resume_url").eq("id", user.studentId).single(),
+    supabase.from("mock_interviews").select("*").eq("student_id", user.studentId).order("held_on", { ascending: false }),
   ]);
   return (
     <>
       <PageHeader title="My placement" description="Track your applications and interview rounds." actions={<Button asChild variant="outline"><Link href="/student/profile">Update resume & skills</Link></Button>} />
       <div className="mb-6"><InfoNote>The academy supports your job search with preparation and referrals. Placement outcomes depend on employers and are not guaranteed.</InfoNote></div>
-      {(!me?.resume_path || !me?.skills?.length) && <div className="mb-6"><InfoNote tone="amber">Add your resume and skills to your profile so the placement team can match you with opportunities.</InfoNote></div>}
+      {(!(me?.resume_path || me?.resume_url) || !me?.skills?.length) && <div className="mb-6"><InfoNote tone="amber">Add your resume and skills to your profile so the placement team can match you with opportunities.</InfoNote></div>}
       {!list?.length ? <Card><EmptyState icon={Building2} title="No applications yet" /></Card> : (
         <div className="grid gap-4 md:grid-cols-2">
           {list.map((p) => (
             <Card key={p.id}>
-              <CardHeader title={p.job_role} description={p.company} action={<StatusBadge status={p.status} />} />
+              <CardHeader title={p.job_role} description={p.company} action={<div className="flex gap-1"><StatusBadge status={p.status} />{p.offer_status !== "none" && <StatusBadge status={p.offer_status} />}</div>} />
               <CardBody className="space-y-2 text-sm">
                 <p className="text-muted">Applied {formatDate(p.applied_on)} · updated {formatDate(p.updated_at)}</p>
                 {p.offer_details && <p className="rounded-lg bg-emerald-50 p-2 text-emerald-800">Offer: {p.offer_details}</p>}
@@ -42,6 +44,7 @@ export default async function MyPlacement() {
           ))}
         </div>
       )}
+      <div className="mt-6"><MockInterviews items={mocks ?? []} showStudent={false} /></div>
     </>
   );
 }

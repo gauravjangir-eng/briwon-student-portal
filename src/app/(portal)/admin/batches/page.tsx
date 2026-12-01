@@ -15,11 +15,14 @@ import { BatchForm, DAYS } from "./batch-form";
 
 export const metadata = { title: "Batches" };
 
-export default async function BatchesPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; course?: string }> }) {
+export default async function BatchesPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; course?: string; new?: string }> }) {
   await requireRole("admin");
   const sp = await searchParams;
   const supabase = await createClient();
-  const courses = await courseOptions(supabase, false);
+  const [courses, { data: trainers }] = await Promise.all([
+    courseOptions(supabase, false),
+    supabase.from("trainers").select("id, full_name").eq("status", "active").order("full_name"),
+  ]);
   let q = supabase.from("batches").select("*, courses(name), batch_trainers(trainers(full_name)), enrollments(status)").order("start_date", { ascending: false });
   if (sp.status) q = q.eq("status", sp.status);
   if (sp.course) q = q.eq("course_id", sp.course);
@@ -28,7 +31,7 @@ export default async function BatchesPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title="Batches" description="Schedules, trainers, capacity and enrollment."
-        actions={<Dialog wide title="New batch" trigger={<Button><Plus /> New batch</Button>}><BatchForm courses={courses} /></Dialog>} />
+        actions={<Dialog wide defaultOpen={sp.new === "1"} title="New batch" trigger={<Button><Plus /> New batch</Button>}><BatchForm courses={courses} trainers={trainers ?? []} /></Dialog>} />
       <Card>
         <FilterBar q={sp.q} values={sp} placeholder="Batch code or name" filters={[
           { name: "status", label: "Status", options: ["planned", "active", "completed", "cancelled"].map((s) => ({ value: s, label: s[0]!.toUpperCase() + s.slice(1) })) },

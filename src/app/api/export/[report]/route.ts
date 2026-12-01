@@ -91,6 +91,20 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       rows = (data ?? []).map((l) => ({ name: l.full_name, phone: l.phone, email: l.email, city: l.city, course: l.courses?.name, source: l.source, status: l.status, next_follow_up: l.next_follow_up, lost_reason: l.lost_reason, student_id: l.students?.student_code, created_at: l.created_at }));
       break;
     }
+    case "points": {
+      let q = supabase.from("points_transactions")
+        .select("created_at, points, requested_points, kind, rule_key, rule_version, source_type, source_id, reason, reversed_at, students(student_code, full_name), profiles!points_transactions_created_by_fkey(full_name)")
+        .order("created_at");
+      if (from) q = q.gte("created_at", from);
+      if (to) q = q.lte("created_at", to);
+      const { data } = await q;
+      rows = (data ?? []).map((t) => ({
+        date: t.created_at, student_id: t.students?.student_code, name: t.students?.full_name, points: t.points, requested_points: t.requested_points,
+        type: t.kind, rule: t.rule_key, rule_version: t.rule_version, related_to: t.source_type, related_id: t.source_id, reason: t.reason,
+        by: t.profiles?.full_name || "System", reversed: t.reversed_at ? "yes" : "no",
+      }));
+      break;
+    }
     default:
       return NextResponse.json({ error: "Unknown report" }, { status: 404 });
   }

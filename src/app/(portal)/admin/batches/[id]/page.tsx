@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarPlus, Pencil, UserPlus, X } from "lucide-react";
+import { CalendarPlus, Pencil, Plus, UserPlus, X } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { courseOptions } from "@/lib/queries";
@@ -11,7 +11,7 @@ import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ActionForm, ConfirmAction, Dialog, FormField, SubmitButton } from "@/components/ui/client";
 import { Input, Select } from "@/components/ui/input";
-import { assignTrainer, generateSessions, removeTrainer } from "@/lib/actions/catalog";
+import { assignTrainer, enrollStudent, generateSessions, removeTrainer } from "@/lib/actions/catalog";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { BatchForm, DAYS } from "../batch-form";
 
@@ -21,17 +21,21 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
   await requireRole("admin");
   const { id } = await params;
   const supabase = await createClient();
-  const [{ data: b }, { data: bt }, { data: trainers }, { data: roster }, { data: sessions }, courses] = await Promise.all([
-    supabase.from("batches").select("*, courses(name)").eq("id", id).maybeSingle(),
+  const [{ data: b }, { data: bt }, { data: trainers }, { data: roster }, { data: sessions }, courses, { data: students }] = await Promise.all([
+    supabase.from("batches").select("*, courses(name, fee_amount)").eq("id", id).maybeSingle(),
     supabase.from("batch_trainers").select("trainer_id, is_primary, trainers(full_name, email)").eq("batch_id", id),
     supabase.from("trainers").select("id, full_name").eq("status", "active").order("full_name"),
     supabase.from("enrollments").select("id, status, enrolled_on, students(id, full_name, student_code, status)").eq("batch_id", id).order("created_at"),
     supabase.from("class_sessions").select("id, title, starts_at, status").eq("batch_id", id).gte("starts_at", new Date(Date.now() - 86400000).toISOString()).order("starts_at").limit(8),
     courseOptions(supabase, false),
+    supabase.from("students").select("id, full_name, student_code, enrollments(course_id, status)").eq("status", "active").order("full_name"),
   ]);
   if (!b) notFound();
   const assigned = new Set((bt ?? []).map((t) => t.trainer_id));
   const activeCount = (roster ?? []).filter((r) => r.status === "active").length;
+  // Students who could join: not already active in this course (the database enforces the same rule).
+  const enrollable = (students ?? []).filter((st) => !st.enrollments.some((e) => e.course_id === b.course_id && e.status === "active"));
+  const canEnroll = b.status !== "completed" && b.status !== "cancelled" && activeCount < b.capacity;
 
   return (
     <>
@@ -99,7 +103,30 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
           </Card>
         </div>
         <Card className="lg:col-span-2">
-          <CardHeader title="Students" description={`${activeCount} active`} action={<Button asChild size="sm"><Link href="/admin/students/new"><UserPlus /> Admit</Link></Button>} />
+          <CardHeader title="Students" description={`${activeCount} active`} action={
+            <div className="flex items-center gap-2">
+              {!canEnroll && <Badge tone="amber">{activeCount >= b.capacity ? "Batch full" : "Closed for enrollment"}</Badge>}
+              {canEnroll && (
+                <Dialog title="Enroll an existing student" description="Adds the student to this batch and creates their fee record." trigger={<Button size="sm" variant="outline"><Plus /> Enroll</Button>}>
+                  <ActionForm action={enrollStudent} resetOnSuccess>
+                    <input type="hidden" name="batch_id" value={b.id} />
+                    <FormField label="Student" name="student_id" required hint={enrollable.length ? undefined : "Every active student is already enrolled in this course."}>
+                      <Select id="student_id" name="student_id" defaultValue="">
+                        <option value="" disabled>Select a student</option>
+                        {enrollable.map((st) => <option key={st.id} value={st.id}>{st.full_name} · {st.student_code}</option>)}
+                      </Select>
+                    </FormField>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <FormField label="Course fee (₹)" name="fee_amount" required><Input id="fee_amount" name="fee_amount" type="number" min={0} step="1" defaultValue={b.courses?.fee_amount ?? 0} /></FormField>
+                      <FormField label="Fee due date" name="fee_due"><Input id="fee_due" name="fee_due" type="date" /></FormField>
+                    </div>
+                    <div className="flex justify-end"><SubmitButton>Enroll student</SubmitButton></div>
+                  </ActionForm>
+                </Dialog>
+              )}
+              <Button asChild size="sm"><Link href="/admin/students/new"><UserPlus /> Admit</Link></Button>
+            </div>
+          } />
           {!roster?.length ? <EmptyState title="No students enrolled yet" /> : (
             <Table>
               <THead><TR><TH>Student</TH><TH>ID</TH><TH>Enrolled</TH><TH>Enrollment</TH></TR></THead>

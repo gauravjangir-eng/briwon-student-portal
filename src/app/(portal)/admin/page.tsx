@@ -1,142 +1,475 @@
 import Link from "next/link";
-import { Award, BookOpen, Briefcase, ClipboardCheck, Layers, Plane, UserCheck, Users, UserSquare2, Wallet } from "lucide-react";
+import { Suspense } from "react";
+import {
+  ArrowRight, ArrowUpRight, Award, BookOpen, Briefcase, CalendarCheck, CalendarClock, CheckCircle2, ClipboardCheck, ClipboardList,
+  GraduationCap, History, Layers, MapPin, Plane, ShieldAlert, UserCheck, UserPlus, Users, UserSquare2, Video, Wallet, type LucideIcon,
+} from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { PageHeader, StatCard, Progress } from "@/components/ui/misc";
+import {
+  loadAdmissions, loadAlerts, loadAssignmentCompletion, loadAttendance, loadFees, loadKpis, loadProgress, loadRecentActivity, loadUpcomingSessions,
+} from "@/lib/dashboard";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { DonutChart, SimpleBarChart } from "@/components/charts";
-import { formatCurrency, humanize } from "@/lib/utils";
+import { EmptyState, Progress } from "@/components/ui/misc";
+import { DonutChart, SimpleBarChart, TrendChart } from "@/components/charts-lazy";
+import { ACADEMY_TZ, cn, formatCurrency, formatTime, humanize } from "@/lib/utils";
 import { RunAlertsButton } from "./run-alerts";
+import { SectionError } from "./dashboard-ui";
 
 export const metadata = { title: "Admin dashboard" };
 
+type DB = Awaited<ReturnType<typeof createClient>>;
+
+function greeting() {
+  const hour = Number(new Intl.DateTimeFormat("en-IN", { hour: "numeric", hourCycle: "h23", timeZone: ACADEMY_TZ }).format(new Date()));
+  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+}
+
 export default async function AdminDashboard() {
-  await requireRole("admin");
+  const me = await requireRole("admin");
   const supabase = await createClient();
-  const since = new Date(Date.now() - 30 * 86400000).toISOString();
-  const head = { count: "exact" as const, head: true };
-
-  const [students, active, trainers, courses, batches, pendingSubs, pendingProjects, certs, att, fees, placements, internships, assignments, subs, enrollments, corrections] = await Promise.all([
-    supabase.from("students").select("id", head).is("archived_at", null),
-    supabase.from("students").select("id", head).is("archived_at", null).eq("status", "active"),
-    supabase.from("trainers").select("id", head).eq("status", "active"),
-    supabase.from("courses").select("id", head).eq("status", "active"),
-    supabase.from("batches").select("id", head).eq("status", "active"),
-    supabase.from("submissions").select("id", head).in("status", ["submitted", "late", "under_review"]),
-    supabase.from("project_submissions").select("id", head).in("status", ["submitted", "under_review"]),
-    supabase.from("certificates").select("status"),
-    supabase.from("attendance").select("status, class_sessions!inner(starts_at)").gte("class_sessions.starts_at", since),
-    supabase.from("fees").select("total_amount, amount_paid, waived_amount, status"),
-    supabase.from("placements").select("status"),
-    supabase.from("internships").select("status"),
-    supabase.from("assignments").select("id, batch_id").eq("status", "published").lt("deadline", new Date().toISOString()),
-    supabase.from("submissions").select("assignment_id"),
-    supabase.from("enrollments").select("batch_id").eq("status", "active"),
-    supabase.from("attendance_correction_requests").select("id", head).eq("status", "pending"),
-  ]);
-
-  const count = <T extends { status: string }>(rows: T[] | null) =>
-    (rows ?? []).reduce<Record<string, number>>((m, r) => ((m[r.status] = (m[r.status] ?? 0) + 1), m), {});
-
-  const attCounts = count(att.data);
-  const attTotal = Object.values(attCounts).reduce((a, b) => a + b, 0);
-  const attRate = attTotal ? Math.round((((attCounts.present ?? 0) + (attCounts.late ?? 0)) * 100) / attTotal) : 0;
-
-  const feeRows = fees.data ?? [];
-  const billed = feeRows.reduce((s, f) => s + Number(f.total_amount), 0);
-  const collected = feeRows.reduce((s, f) => s + Number(f.amount_paid), 0);
-  const waived = feeRows.reduce((s, f) => s + Number(f.waived_amount), 0);
-  const outstanding = Math.max(0, billed - collected - waived);
-  const feeCounts = count(feeRows);
-
-  const perBatch = (enrollments.data ?? []).reduce<Record<string, number>>((m, e) => ((m[e.batch_id] = (m[e.batch_id] ?? 0) + 1), m), {});
-  const subIds = new Set((assignments.data ?? []).map((a) => a.id));
-  const expected = (assignments.data ?? []).reduce((s, a) => s + (perBatch[a.batch_id] ?? 0), 0);
-  const submitted = (subs.data ?? []).filter((s) => subIds.has(s.assignment_id)).length;
-  const completion = expected ? Math.round((submitted * 100) / expected) : 0;
-
-  const placementCounts = count(placements.data);
-  const internshipCounts = count(internships.data);
-  const certCounts = count(certs.data);
+  const today = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: ACADEMY_TZ }).format(new Date());
+  const firstName = me.fullName.split(/\s+/)[0];
 
   return (
-    <>
-      <PageHeader title="Academy overview" description="Live numbers across admissions, learning, fees and outcomes." actions={<RunAlertsButton />} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total students" value={students.count ?? 0} hint={`${active.count ?? 0} active`} icon={Users} href="/students" />
-        <StatCard label="Active trainers" value={trainers.count ?? 0} icon={UserSquare2} tone="violet" href="/admin/trainers" />
-        <StatCard label="Courses / batches" value={`${courses.count ?? 0} / ${batches.count ?? 0}`} hint="Active courses / running batches" icon={BookOpen} tone="green" href="/admin/batches" />
-        <StatCard label="Pending reviews" value={(pendingSubs.count ?? 0) + (pendingProjects.count ?? 0)} hint={`${pendingSubs.count ?? 0} assignments · ${pendingProjects.count ?? 0} projects`} icon={ClipboardCheck} tone="amber" href="/academics/assignments" />
+    <div className="space-y-6">
+      {/* Welcome */}
+      <section className="relative overflow-hidden rounded-2xl bg-brand-900 px-6 py-6 text-white shadow-card sm:px-8 sm:py-7">
+        <div className="grid-pattern pointer-events-none absolute inset-0 opacity-60" aria-hidden />
+        <div className="relative flex flex-wrap items-end justify-between gap-6">
+          <div className="min-w-0 max-w-2xl">
+            <p className="text-sm font-medium text-brand-200">{today}</p>
+            <h1 className="mt-1 text-2xl font-bold text-white sm:text-[1.75rem]">{greeting()}, {firstName}</h1>
+            <Suspense fallback={<p className="mt-2 h-5 w-80 max-w-full animate-pulse rounded bg-white/10" />}>
+              <Overview supabase={supabase} />
+            </Suspense>
+          </div>
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+            <QuickAction href="/admin/students/new" icon={UserPlus} primary>Add Student</QuickAction>
+            <QuickAction href="/admin/batches?new=1" icon={Layers}>Create Batch</QuickAction>
+            <QuickAction href="/academics/assignments?new=1" icon={ClipboardList}>Assign Task</QuickAction>
+            <QuickAction href="/academics/sessions" icon={CalendarCheck}>Manage Attendance</QuickAction>
+          </div>
+        </div>
+      </section>
+
+      {!me.hasMfa && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <ShieldAlert className="size-4 shrink-0" aria-hidden />
+          <span className="flex-1">Protect this admin account with two-step sign-in.</span>
+          <Link href="/account" className="font-semibold underline underline-offset-2">Set it up</Link>
+        </div>
+      )}
+
+      <Suspense fallback={<KpiSkeleton />}><KpiRow supabase={supabase} /></Suspense>
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        <Suspense fallback={<PanelSkeleton className="xl:col-span-2" />}><AdmissionsPanel supabase={supabase} /></Suspense>
+        <Suspense fallback={<PanelSkeleton />}><AlertsPanel supabase={supabase} /></Suspense>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-1">
-          <CardHeader title="Attendance (30 days)" description={`${attRate}% attended (present + late)`} />
-          <CardBody>
-            <DonutChart centerLabel={`${attRate}%`} data={[
-              { label: "Present", value: attCounts.present ?? 0, color: "#10b981" },
-              { label: "Late", value: attCounts.late ?? 0, color: "#f59e0b" },
-              { label: "Absent", value: attCounts.absent ?? 0, color: "#ef4444" },
-              { label: "Excused", value: attCounts.excused ?? 0, color: "#8b5cf6" },
-            ]} />
-            {!!corrections.count && <p className="mt-4 text-sm"><Link className="font-medium text-brand-600 hover:underline" href="/admin/attendance">{corrections.count} correction request(s) awaiting approval →</Link></p>}
-          </CardBody>
-        </Card>
-        <Card>
-          <CardHeader title="Fee collection" description={`${formatCurrency(collected)} of ${formatCurrency(billed)} collected`} />
-          <CardBody className="space-y-4">
-            <Progress value={billed ? (collected * 100) / billed : 0} tone="green" />
-            <div className="grid grid-cols-3 gap-3 text-sm">
-              <div><p className="text-muted">Collected</p><p className="font-semibold">{formatCurrency(collected)}</p></div>
-              <div><p className="text-muted">Outstanding</p><p className="font-semibold text-red-600">{formatCurrency(outstanding)}</p></div>
-              <div><p className="text-muted">Waived</p><p className="font-semibold">{formatCurrency(waived)}</p></div>
-            </div>
-            <SimpleBarChart height={150} data={["paid", "partially_paid", "pending", "overdue", "waived"].map((s) => ({ label: ({ partially_paid: "Partial" } as Record<string, string>)[s] ?? humanize(s), value: feeCounts[s] ?? 0 }))} />
-          </CardBody>
-        </Card>
-        <Card>
-          <CardHeader title="Assignment completion" description="Submissions for assignments past their deadline" />
-          <CardBody className="space-y-4">
-            <p className="font-display text-4xl font-bold">{completion}%</p>
-            <Progress value={completion} />
-            <p className="text-sm text-muted">{submitted} of {expected} expected submissions received.</p>
-            <div className="grid grid-cols-2 gap-3 border-t border-line pt-4 text-sm">
-              <Link href="/admin/certificates" className="rounded-xl bg-brand-50 p-3 hover:bg-brand-100">
-                <Award className="size-4 text-brand-600" /><p className="mt-2 text-muted">Certificates issued</p><p className="text-lg font-bold">{certCounts.approved ?? 0}</p>
-              </Link>
-              <Link href="/admin/fees?status=overdue" className="rounded-xl bg-red-50 p-3 hover:bg-red-100">
-                <Wallet className="size-4 text-red-600" /><p className="mt-2 text-muted">Overdue fees</p><p className="text-lg font-bold">{feeCounts.overdue ?? 0}</p>
-              </Link>
-            </div>
-          </CardBody>
-        </Card>
+      <div className="grid gap-6 xl:grid-cols-3">
+        <Suspense fallback={<PanelSkeleton className="xl:col-span-2" />}><AttendancePanel supabase={supabase} /></Suspense>
+        <Suspense fallback={<PanelSkeleton />}><FeesPanel supabase={supabase} /></Suspense>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader title="Placement overview" action={<Link href="/admin/placements" className="text-sm font-medium text-brand-600 hover:underline">View all</Link>} />
-          <CardBody>
-            <SimpleBarChart data={["preparing", "applied", "interview_scheduled", "interviewing", "offer_received", "joined", "rejected"].map((s) => ({ label: ({ interview_scheduled: "Scheduled", offer_received: "Offer" } as Record<string, string>)[s] ?? humanize(s), value: placementCounts[s] ?? 0 }))} />
-          </CardBody>
-        </Card>
-        <Card>
-          <CardHeader title="Internship progress" action={<Link href="/academics/internships" className="text-sm font-medium text-brand-600 hover:underline">View all</Link>} />
-          <CardBody>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[["planned", Layers], ["ongoing", Plane], ["completed", UserCheck], ["terminated", Briefcase]].map(([s, Icon]) => {
-                const I = Icon as typeof Plane;
-                return (
-                  <div key={s as string} className="rounded-xl border border-line p-4">
-                    <I className="size-4 text-brand-500" />
-                    <p className="mt-2 text-2xl font-bold">{internshipCounts[s as string] ?? 0}</p>
-                    <p className="text-xs text-muted">{humanize(s as string)}</p>
-                  </div>
-                );
-              })}
-            </div>
-          </CardBody>
-        </Card>
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <Suspense fallback={<PanelSkeleton />}><AssignmentsPanel supabase={supabase} /></Suspense>
+        <Suspense fallback={<PanelSkeleton />}><ProgressPanel supabase={supabase} /></Suspense>
+        <Suspense fallback={<PanelSkeleton className="md:col-span-2 xl:col-span-1" />}><CertificatesPanel supabase={supabase} /></Suspense>
       </div>
-    </>
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        <Suspense fallback={<PanelSkeleton className="xl:col-span-2" />}><SessionsPanel supabase={supabase} /></Suspense>
+        <Suspense fallback={<PanelSkeleton />}><ActivityPanel supabase={supabase} /></Suspense>
+      </div>
+
+      <Suspense fallback={<PanelSkeleton />}><OutcomesPanel supabase={supabase} /></Suspense>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-5 py-4 shadow-card">
+        <div>
+          <p className="text-sm font-semibold text-ink">Daily alerts & reminders</p>
+          <p className="text-xs text-muted">Sends attendance warnings, deadline reminders and low-performance alerts now. They also run automatically every day at 7:00 AM IST.</p>
+        </div>
+        <RunAlertsButton />
+      </div>
+    </div>
+  );
+}
+
+/* ---------- building blocks ---------- */
+
+function QuickAction({ href, icon: Icon, children, primary }: { href: string; icon: LucideIcon; children: React.ReactNode; primary?: boolean }) {
+  return (
+    <Link href={href} className={cn(
+      "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-2 text-[13px] sm:px-4 sm:text-sm font-semibold transition-colors focus-visible:outline-white",
+      primary ? "bg-white text-brand-800 hover:bg-brand-50" : "border border-white/20 bg-white/[0.06] text-white hover:bg-white/[0.12]",
+    )}>
+      <Icon className="hidden size-4 sm:block" aria-hidden /> {children}
+    </Link>
+  );
+}
+
+function Panel({ title, description, action, children, className, bodyClassName }: { title: string; description?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string; bodyClassName?: string }) {
+  return (
+    <Card className={cn("flex flex-col", className)}>
+      <CardHeader title={title} description={description} action={action} />
+      <CardBody className={cn("flex-1", bodyClassName)}>{children}</CardBody>
+    </Card>
+  );
+}
+
+function PanelLink({ href, children = "View all" }: { href: string; children?: React.ReactNode }) {
+  return <Link href={href} className="inline-flex items-center gap-1 text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline">{children}<ArrowRight className="size-3.5" aria-hidden /></Link>;
+}
+
+function ActionLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return <Link href={href} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-700 px-3.5 text-sm font-semibold text-white hover:bg-brand-800">{children}</Link>;
+}
+
+function PanelSkeleton({ className }: { className?: string }) {
+  return (
+    <div className={cn("animate-pulse rounded-2xl border border-line bg-white shadow-card", className)} role="status" aria-label="Loading">
+      <div className="border-b border-line px-5 py-4"><div className="h-4 w-40 rounded bg-slate-200" /><div className="mt-2 h-3 w-56 rounded bg-slate-100" /></div>
+      <div className="p-5"><div className="h-52 rounded-xl bg-slate-100" /></div>
+    </div>
+  );
+}
+
+function KpiSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6" role="status" aria-label="Loading">
+      {Array.from({ length: 6 }, (_, i) => <div key={i} className="h-[118px] animate-pulse rounded-2xl border border-line bg-white" />)}
+    </div>
+  );
+}
+
+async function safe<T>(fn: () => Promise<T>): Promise<{ ok: true; data: T } | { ok: false }> {
+  try { return { ok: true, data: await fn() }; } catch (e) { console.error("[dashboard]", e); return { ok: false }; }
+}
+
+/* ---------- sections ---------- */
+
+async function Overview({ supabase }: { supabase: DB }) {
+  const [k, alerts] = await Promise.all([safe(() => loadKpis(supabase)), safe(() => loadAlerts(supabase))]);
+  if (!k.ok) return <p className="mt-2 text-sm text-brand-100">Here is what is happening at Briwon Academy today.</p>;
+  const pending = alerts.ok ? alerts.data.reduce((s, a) => s + a.count, 0) : 0;
+  if (k.data.totalStudents === 0) return <p className="mt-2 text-sm text-brand-100">Your academy is set up. Add your first course, batch and student to see live numbers here.</p>;
+  return (
+    <p className="mt-2 text-sm leading-relaxed text-brand-100">
+      {k.data.activeStudents} active student{k.data.activeStudents === 1 ? "" : "s"} across {k.data.runningBatches} running batch{k.data.runningBatches === 1 ? "" : "es"}, taught by {k.data.activeTrainers} trainer{k.data.activeTrainers === 1 ? "" : "s"}.
+      {" "}{pending ? <>There {pending === 1 ? "is" : "are"} <span className="font-semibold text-white">{pending} item{pending === 1 ? "" : "s"}</span> waiting for you.</> : "Nothing is waiting for your approval."}
+    </p>
+  );
+}
+
+async function KpiRow({ supabase }: { supabase: DB }) {
+  const r = await safe(() => loadKpis(supabase));
+  if (!r.ok) return <Card><SectionError what="the key numbers" /></Card>;
+  const k = r.data;
+  const reviews = k.pendingAssignmentReviews + k.pendingProjectReviews;
+  const cards: { label: string; value: number; hint: string; icon: LucideIcon; href: string; tone: string }[] = [
+    { label: "Total Students", value: k.totalStudents, hint: "Not archived", icon: Users, href: "/students", tone: "bg-brand-50 text-brand-700" },
+    { label: "Active Students", value: k.activeStudents, hint: k.totalStudents ? `${Math.round((k.activeStudents * 100) / k.totalStudents)}% of all students` : "No students yet", icon: UserCheck, href: "/students?status=active", tone: "bg-emerald-50 text-emerald-700" },
+    { label: "Active Trainers", value: k.activeTrainers, hint: "Trainers & mentors", icon: UserSquare2, href: "/admin/trainers", tone: "bg-sky-50 text-sky-700" },
+    { label: "Active Courses", value: k.activeCourses, hint: "In the catalogue", icon: BookOpen, href: "/admin/courses", tone: "bg-indigo-50 text-indigo-700" },
+    { label: "Running Batches", value: k.runningBatches, hint: "Status: active", icon: Layers, href: "/admin/batches?status=active", tone: "bg-brand-50 text-brand-700" },
+    { label: "Pending Reviews", value: reviews, hint: `${k.pendingAssignmentReviews} assignments · ${k.pendingProjectReviews} projects`, icon: ClipboardCheck, href: "/academics/assignments", tone: reviews ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-600" },
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+      {cards.map((c) => (
+        <Link key={c.label} href={c.href} className="group rounded-2xl border border-line bg-white p-4 shadow-card transition hover:border-brand-200 hover:shadow-md sm:p-5">
+          <div className="flex items-center justify-between">
+            <span className={cn("grid size-9 place-items-center rounded-xl", c.tone)}><c.icon className="size-[18px]" aria-hidden /></span>
+            <ArrowUpRight className="size-4 text-slate-300 transition group-hover:text-brand-500" aria-hidden />
+          </div>
+          <p className="mt-3 font-display text-[1.65rem] font-bold leading-none text-ink tabular-nums">{c.value.toLocaleString("en-IN")}</p>
+          <p className="mt-1.5 text-[13px] font-semibold text-ink">{c.label}</p>
+          <p className="mt-0.5 truncate text-xs text-muted">{c.hint}</p>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+async function AdmissionsPanel({ supabase }: { supabase: DB }) {
+  const r = await safe(() => loadAdmissions(supabase));
+  const title = "Student admissions";
+  if (!r.ok) return <Panel title={title} className="xl:col-span-2"><SectionError what="admissions" /></Panel>;
+  const a = r.data;
+  return (
+    <Panel title={title} description="New admissions per month, last 12 months" className="xl:col-span-2" action={<PanelLink href="/students">Students</PanelLink>}>
+      {a.total === 0 ? (
+        <EmptyState icon={GraduationCap} title="No admissions in the last 12 months" description="Admissions appear here as soon as you add students."
+          action={<ActionLink href="/admin/students/new"><UserPlus className="size-4" /> Add your first student</ActionLink>} />
+      ) : (
+        <>
+          <div className="mb-4 flex flex-wrap gap-x-8 gap-y-2">
+            <div><p className="text-xs text-muted">This month</p><p className="font-display text-2xl font-bold tabular-nums">{a.thisMonth}</p></div>
+            <div><p className="text-xs text-muted">Last month</p><p className="font-display text-2xl font-bold tabular-nums">{a.lastMonth}</p></div>
+            <div><p className="text-xs text-muted">12 months</p><p className="font-display text-2xl font-bold tabular-nums">{a.total}</p></div>
+          </div>
+          <TrendChart data={a.series} name="Admissions" height={220} />
+        </>
+      )}
+    </Panel>
+  );
+}
+
+async function AlertsPanel({ supabase }: { supabase: DB }) {
+  const r = await safe(() => loadAlerts(supabase));
+  const title = "Pending approvals & alerts";
+  if (!r.ok) return <Panel title={title}><SectionError what="approvals" /></Panel>;
+  const tones = { red: "bg-red-50 text-red-700", amber: "bg-amber-50 text-amber-800", blue: "bg-brand-50 text-brand-700" };
+  return (
+    <Panel title={title} description="Work waiting for an admin" bodyClassName="p-3">
+      {r.data.length === 0 ? (
+        <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
+          <span className="grid size-12 place-items-center rounded-2xl bg-emerald-50 text-emerald-600"><CheckCircle2 className="size-6" aria-hidden /></span>
+          <p className="mt-3 font-semibold text-ink">All caught up</p>
+          <p className="mt-1 max-w-xs text-sm text-muted">No approvals, reviews, overdue fees or follow-ups are waiting.</p>
+        </div>
+      ) : (
+        <ul className="space-y-1">
+          {r.data.map((a) => (
+            <li key={a.key}>
+              <Link href={a.href} className="group flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-canvas">
+                <span className={cn("grid h-8 min-w-8 place-items-center rounded-lg px-2 text-sm font-bold tabular-nums", tones[a.tone])}>{a.count}</span>
+                <span className="flex-1 text-sm text-ink">{a.label.replace("(s)", a.count === 1 ? "" : "s")}</span>
+                <ArrowRight className="size-4 text-slate-300 group-hover:text-brand-500" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+async function AttendancePanel({ supabase }: { supabase: DB }) {
+  const r = await safe(() => loadAttendance(supabase));
+  const title = "Attendance trend";
+  if (!r.ok) return <Panel title={title} className="xl:col-span-2"><SectionError what="attendance" /></Panel>;
+  const a = r.data;
+  return (
+    <Panel title={title} description="Weekly attendance rate (present + late), last 8 weeks" className="xl:col-span-2" action={<PanelLink href="/academics/sessions">Sessions</PanelLink>}>
+      {!a.hasData ? (
+        <EmptyState icon={CalendarCheck} title="No attendance marked yet" description="Attendance appears once students check in or a trainer marks a session register."
+          action={<ActionLink href="/academics/sessions">Open sessions</ActionLink>} />
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[1fr_220px]">
+          <TrendChart data={a.series} name="Attendance" unit="%" max={100} height={230} />
+          <div className="space-y-3 lg:border-l lg:border-line lg:pl-6">
+            <div><p className="text-xs text-muted">Last 30 days</p><p className="font-display text-3xl font-bold tabular-nums">{a.rate30 === null ? "—" : `${a.rate30}%`}</p><p className="text-xs text-muted">{a.total30} attendance marks</p></div>
+            <ul className="space-y-1.5 text-sm">
+              {[["present", "Present", "bg-emerald-500"], ["late", "Late", "bg-amber-500"], ["absent", "Absent", "bg-red-500"], ["excused", "Excused", "bg-slate-400"]].map(([k, l, c]) => (
+                <li key={k} className="flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-2 text-muted"><span className={cn("size-2 rounded-full", c)} aria-hidden />{l}</span>
+                  <span className="font-semibold tabular-nums text-ink">{a.last30[k!] ?? 0}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+async function FeesPanel({ supabase }: { supabase: DB }) {
+  const r = await safe(() => loadFees(supabase));
+  const title = "Fee collection";
+  if (!r.ok) return <Panel title={title}><SectionError what="fees" /></Panel>;
+  const f = r.data;
+  const pctCollected = f.billed ? Math.round((f.collected * 100) / f.billed) : 0;
+  return (
+    <Panel title={title} description={f.records ? `${formatCurrency(f.collected)} of ${formatCurrency(f.billed)} collected` : "Billed, collected and outstanding"} action={<PanelLink href="/admin/fees">Fees</PanelLink>}>
+      {!f.records ? (
+        <EmptyState icon={Wallet} title="No fee records yet" description="A fee record is created when you admit a student or enroll them in a batch."
+          action={<ActionLink href="/admin/students/new"><UserPlus className="size-4" /> Add a student</ActionLink>} />
+      ) : (
+        <div className="space-y-4">
+          <div>
+            <div className="mb-1.5 flex items-baseline justify-between text-sm"><span className="text-muted">Collected</span><span className="font-semibold tabular-nums">{pctCollected}%</span></div>
+            <Progress value={pctCollected} tone="green" />
+          </div>
+          <dl className="grid grid-cols-3 gap-3 text-sm">
+            <div><dt className="text-xs text-muted">Collected</dt><dd className="font-semibold tabular-nums">{formatCurrency(f.collected)}</dd></div>
+            <div><dt className="text-xs text-muted">Outstanding</dt><dd className="font-semibold tabular-nums text-red-600">{formatCurrency(f.outstanding)}</dd></div>
+            <div><dt className="text-xs text-muted">Waived</dt><dd className="font-semibold tabular-nums">{formatCurrency(f.waived)}</dd></div>
+          </dl>
+          <div className="border-t border-line pt-3">
+            <p className="mb-1 text-xs font-medium text-muted">Payments received per month</p>
+            <SimpleBarChart height={140} data={f.monthly} color="#2f5d93" currency />
+          </div>
+          {!!f.byStatus.overdue && <Link href="/admin/fees?status=overdue" className="block rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-100">{f.byStatus.overdue} overdue account{f.byStatus.overdue === 1 ? "" : "s"} →</Link>}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+async function AssignmentsPanel({ supabase }: { supabase: DB }) {
+  const r = await safe(() => loadAssignmentCompletion(supabase));
+  const title = "Assignment completion";
+  if (!r.ok) return <Panel title={title}><SectionError what="assignments" /></Panel>;
+  const a = r.data;
+  return (
+    <Panel title={title} description="Submissions for assignments past their deadline" action={<PanelLink href="/academics/assignments">Assignments</PanelLink>}>
+      {a.rate === null ? (
+        <EmptyState icon={ClipboardList} title="Nothing to measure yet" description={a.assignments ? "No students are enrolled in the batches of the assignments past their deadline." : "The rate appears after a published assignment passes its deadline."}
+          action={<ActionLink href="/academics/assignments?new=1">Create an assignment</ActionLink>} />
+      ) : (
+        <div className="space-y-4">
+          <p className="font-display text-4xl font-bold tabular-nums">{a.rate}%</p>
+          <Progress value={a.rate} tone={a.rate >= 80 ? "green" : a.rate >= 50 ? "brand" : "amber"} />
+          <p className="text-sm text-muted">{a.submitted} of {a.expected} expected submissions received across {a.assignments} assignment{a.assignments === 1 ? "" : "s"}.</p>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+async function ProgressPanel({ supabase }: { supabase: DB }) {
+  const r = await safe(() => loadProgress(supabase));
+  const title = "Student progress";
+  if (!r.ok) return <Panel title={title}><SectionError what="student progress" /></Panel>;
+  const p = r.data;
+  return (
+    <Panel title={title} description="Enrollments by stage" action={<PanelLink href="/admin/batches">Batches</PanelLink>}>
+      {!p.enrollments ? (
+        <EmptyState icon={Layers} title="No enrollments yet" description="Enroll students in a batch to follow their progress."
+          action={<ActionLink href="/admin/students/new"><UserPlus className="size-4" /> Add a student</ActionLink>} />
+      ) : (
+        <DonutChart height={170} centerLabel={String(p.enrollments)} data={[
+          { label: "Studying", value: p.enrollmentCounts.active ?? 0, color: "#2f5d93" },
+          { label: "Completed", value: p.enrollmentCounts.completed ?? 0, color: "#10b981" },
+          { label: "Transferred", value: p.enrollmentCounts.transferred ?? 0, color: "#82acdc" },
+          { label: "Withdrawn", value: p.enrollmentCounts.withdrawn ?? 0, color: "#94a3b8" },
+        ]} />
+      )}
+    </Panel>
+  );
+}
+
+async function CertificatesPanel({ supabase }: { supabase: DB }) {
+  const r = await safe(() => loadProgress(supabase));
+  const title = "Certificates issued";
+  if (!r.ok) return <Panel title={title} className="md:col-span-2 xl:col-span-1"><SectionError what="certificates" /></Panel>;
+  const c = r.data.certCounts;
+  const issued = c.approved ?? 0;
+  return (
+    <Panel title={title} description="Approved certificates, last 6 months" className="md:col-span-2 xl:col-span-1" action={<PanelLink href="/admin/certificates">Eligibility</PanelLink>}>
+      {issued === 0 && !c.pending_approval ? (
+        <EmptyState icon={Award} title="No certificates issued yet" description="Students become eligible after meeting all 8 rules. You approve each certificate."
+          action={<ActionLink href="/admin/certificates">Check eligibility</ActionLink>} />
+      ) : (
+        <div className="space-y-3">
+          <div className="flex gap-6">
+            <div><p className="text-xs text-muted">Issued</p><p className="font-display text-2xl font-bold tabular-nums">{issued}</p></div>
+            <div><p className="text-xs text-muted">Awaiting approval</p><p className="font-display text-2xl font-bold tabular-nums">{c.pending_approval ?? 0}</p></div>
+            {!!c.revoked && <div><p className="text-xs text-muted">Revoked</p><p className="font-display text-2xl font-bold tabular-nums">{c.revoked}</p></div>}
+          </div>
+          <SimpleBarChart height={130} data={r.data.certMonthly} color="#2f5d93" />
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+async function SessionsPanel({ supabase }: { supabase: DB }) {
+  const r = await safe(() => loadUpcomingSessions(supabase));
+  const title = "Upcoming sessions";
+  if (!r.ok) return <Panel title={title} className="xl:col-span-2"><SectionError what="sessions" /></Panel>;
+  const day = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: ACADEMY_TZ });
+  return (
+    <Panel title={title} description="Next scheduled classes" className="xl:col-span-2" bodyClassName="p-0" action={<PanelLink href="/academics/sessions">All sessions</PanelLink>}>
+      {r.data.length === 0 ? (
+        <EmptyState icon={CalendarClock} title="No upcoming sessions" description="Schedule a session, or generate a timetable from a batch page."
+          action={<ActionLink href="/academics/sessions">Schedule a session</ActionLink>} />
+      ) : (
+        <ul className="divide-y divide-line">
+          {r.data.map((s) => (
+            <li key={s.id}>
+              <Link href={`/academics/sessions/${s.id}`} className="flex items-center gap-4 px-5 py-3 hover:bg-canvas">
+                <div className="w-20 shrink-0 text-center">
+                  <p className="text-xs font-semibold uppercase text-brand-600">{day.format(new Date(s.starts_at))}</p>
+                  <p className="text-sm font-semibold tabular-nums text-ink">{formatTime(s.starts_at)}</p>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-ink">{s.title}</p>
+                  <p className="flex flex-wrap items-center gap-x-3 truncate text-xs text-muted">
+                    <span>{s.batches?.code}{s.trainers?.full_name ? ` · ${s.trainers.full_name}` : ""}</span>
+                    {s.location && <span className="inline-flex items-center gap-1"><MapPin className="size-3" aria-hidden />{s.location}</span>}
+                    {s.meeting_url && <span className="inline-flex items-center gap-1"><Video className="size-3" aria-hidden />Online</span>}
+                  </p>
+                </div>
+                <ArrowRight className="size-4 shrink-0 text-slate-300" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+const ACTION_VERB: Record<string, string> = { insert: "added", update: "updated", delete: "deleted", invite: "sent an invitation", password_reset_sent: "sent a password reset", setup_link: "created a setup link", mfa_reset: "reset two-step sign-in" };
+
+async function ActivityPanel({ supabase }: { supabase: DB }) {
+  const r = await safe(() => loadRecentActivity(supabase));
+  const title = "Recent activity";
+  if (!r.ok) return <Panel title={title}><SectionError what="activity" /></Panel>;
+  const ago = (iso: string) => {
+    const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (m < 1) return "just now"; if (m < 60) return `${m} min ago`;
+    const h = Math.round(m / 60); if (h < 24) return `${h} h ago`;
+    const d = Math.round(h / 24); return `${d} day${d === 1 ? "" : "s"} ago`;
+  };
+  return (
+    <Panel title={title} description="Latest changes from the audit log" action={<PanelLink href="/admin/audit">Audit log</PanelLink>}>
+      {r.data.length === 0 ? <EmptyState icon={History} title="No activity yet" description="Changes to students, fees, attendance and more are listed here." /> : (
+        <ol className="relative space-y-4 border-l border-line pl-5">
+          {r.data.map((x) => (
+            <li key={x.id} className="relative">
+              <span className={cn("absolute -left-[25px] top-1.5 size-2.5 rounded-full ring-4 ring-white", x.action === "delete" ? "bg-red-500" : x.action === "insert" ? "bg-emerald-500" : "bg-brand-400")} aria-hidden />
+              <p className="text-sm text-ink"><span className="font-semibold">{x.actor}</span> {ACTION_VERB[x.action] ?? humanize(x.action).toLowerCase()} {["insert", "update", "delete"].includes(x.action) ? <span className="text-muted">· {humanize(x.entity).toLowerCase()}</span> : null}</p>
+              <p className="text-xs text-muted">{ago(x.created_at)}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Panel>
+  );
+}
+
+async function OutcomesPanel({ supabase }: { supabase: DB }) {
+  const [placements, internships] = await Promise.all([supabase.from("placements").select("status"), supabase.from("internships").select("status")]);
+  if (placements.error || internships.error) return <Panel title="Internship & placement"><SectionError what="internships and placements" /></Panel>;
+  const count = (rows: { status: string }[]) => rows.reduce<Record<string, number>>((m, r) => ((m[r.status] = (m[r.status] ?? 0) + 1), m), {});
+  const p = count(placements.data ?? []);
+  const i = count(internships.data ?? []);
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <Panel title="Placement pipeline" description="Students by placement stage" action={<PanelLink href="/admin/placements" />}>
+        {!placements.data?.length ? <EmptyState icon={Briefcase} title="No placement records yet" description="Track applications, interviews and offers for students." action={<ActionLink href="/admin/placements">Open placements</ActionLink>} /> : (
+          <SimpleBarChart height={200} data={["preparing", "applied", "interview_scheduled", "interviewed", "offer_received", "placed", "rejected"].map((s) => ({ label: ({ interview_scheduled: "Scheduled", offer_received: "Offer" } as Record<string, string>)[s] ?? humanize(s), value: p[s] ?? 0 }))} />
+        )}
+      </Panel>
+      <Panel title="Internship progress" description="Internships by status" action={<PanelLink href="/academics/internships" />}>
+        {!internships.data?.length ? <EmptyState icon={Plane} title="No internships yet" description="Add an internship to follow weekly reports and mentor feedback." action={<ActionLink href="/academics/internships">Open internships</ActionLink>} /> : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {([["planned", Layers], ["ongoing", Plane], ["completed", UserCheck], ["terminated", Briefcase]] as const).map(([s, Icon]) => (
+              <div key={s} className="rounded-xl border border-line p-4">
+                <Icon className="size-4 text-brand-500" aria-hidden />
+                <p className="mt-2 font-display text-2xl font-bold tabular-nums">{i[s] ?? 0}</p>
+                <p className="text-xs text-muted">{humanize(s)}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </Panel>
+    </div>
   );
 }

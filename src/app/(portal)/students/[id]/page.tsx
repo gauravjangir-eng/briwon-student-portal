@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRightLeft, FileText, Mail, Pencil, Plus } from "lucide-react";
+import { ArrowRightLeft, FileText, Pencil, Plus } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { batchOptions, eligibilityFor } from "@/lib/queries";
+import { batchOptions, eligibilityFor, pointsFor } from "@/lib/queries";
+import { PointsCard, PointsStaffActions } from "@/components/points";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { DescriptionList, EmptyState, PageHeader } from "@/components/ui/misc";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -15,8 +16,11 @@ import { EligibilityCard } from "@/components/eligibility";
 import { fileUrl } from "@/lib/storage";
 import { formatCurrency, formatDate, formatDateTime, humanize, initials } from "@/lib/utils";
 import { STUDENT_STATUSES } from "@/lib/validation";
-import { inviteStudent, setAccountActive, setStudentArchived, updateStudent, uploadStudentDocument, verifyDocument } from "@/lib/actions/admin";
+import { setAccountActive, setStudentArchived, updateStudent, uploadStudentDocument, verifyDocument } from "@/lib/actions/admin";
 import { enrollStudent, setEnrollmentStatus, transferStudent } from "@/lib/actions/catalog";
+import { accountStatus, invitationStatus } from "@/lib/accounts";
+import { ShareAccess } from "@/app/(portal)/admin/users/user-actions";
+import { env } from "@/lib/env";
 
 export const metadata = { title: "Student profile" };
 
@@ -33,7 +37,7 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
     supabase.from("enrollments").select("id, status, enrolled_on, ended_on, notes, batch_id, course_id, transferred_from, batches(code, name), courses(name, fee_amount)").eq("student_id", id).order("created_at", { ascending: false }),
     supabase.from("submissions").select("id, status, marks, is_late, submitted_at, assignments(id, title, max_marks, deadline, is_required)").eq("student_id", id).order("submitted_at", { ascending: false }),
     supabase.from("project_submissions").select("id, status, marks, presentation_status, projects(title, kind, max_marks)").eq("student_id", id),
-    supabase.from("assessment_results").select("id, score, assessments(title, max_marks, is_final, assessment_date)").eq("student_id", id),
+    supabase.from("assessment_results").select("id, score, assessments(title, max_marks, is_final, assessment_type, assessment_date)").eq("student_id", id),
     isAdmin ? supabase.from("fees").select("id, total_amount, amount_paid, waived_amount, status, due_date, enrollment_id").eq("student_id", id) : Promise.resolve({ data: null }),
     isAdmin ? supabase.from("student_documents").select("*").eq("student_id", id).order("created_at", { ascending: false }) : Promise.resolve({ data: null }),
     supabase.from("internships").select("id, title, organization, status, progress_pct").eq("student_id", id),
@@ -41,6 +45,21 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
     isAdmin && s.profile_id ? supabase.from("profiles").select("is_active").eq("id", s.profile_id).maybeSingle() : Promise.resolve({ data: null }),
     isAdmin ? batchOptions(supabase, user) : Promise.resolve([]),
   ]);
+
+  const [points, { data: bonusRule }] = await Promise.all([
+    pointsFor(supabase, id, 6),
+    supabase.from("points_rules").select("points, enabled").eq("key", "behaviour_bonus").single(),
+  ]);
+  // Account and invitation status (admin only): read from Supabase Auth through an admin-only function.
+  const authInfo = isAdmin && s.profile_id
+    ? ((await supabase.rpc("admin_account_status")).data ?? []).find((r) => r.profile_id === s.profile_id) ?? null
+    : null;
+  const account = accountStatus(s.profile_id ? profile : null, authInfo);
+  const invitation = invitationStatus(s.invited_at, authInfo);
+  const accountLine = account === "active" ? "Portal account active"
+    : account === "inactive" ? "Portal access disabled"
+    : invitation.label === "Sent" ? `Invitation sent ${formatDate(invitation.at)}, not accepted yet`
+    : "No portal account yet";
 
   const active = (enrollments ?? []).find((e) => e.status === "active") ?? (enrollments ?? []).find((e) => e.status === "completed");
   const elig = active ? await eligibilityFor(supabase, active.id) : null;
@@ -53,9 +72,7 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
         description={<span className="flex flex-wrap items-center gap-2"><span className="font-mono">{s.student_code}</span><StatusBadge status={s.status} />{s.archived_at && <Badge tone="red">Archived</Badge>}</span>}
         actions={isAdmin && (
           <>
-            {!s.profile_id && (
-              <ActionForm action={inviteStudent}><input type="hidden" name="id" value={s.id} /><SubmitButton variant="accent" pendingText="Sending…"><Mail /> {s.invited_at ? "Resend invite" : "Send account invite"}</SubmitButton></ActionForm>
-            )}
+            <ShareAccess loginUrl={`${env.siteUrl}/login`} row={{ kind: "student", id: s.id, profileId: s.profile_id, name: s.full_name, email: s.email, code: s.student_code, status: account }} />
             {s.profile_id && profile && (
               <ConfirmAction action={setAccountActive} fields={{ profile_id: s.profile_id, active: String(!profile.is_active) }} size="md"
                 label={profile.is_active ? "Disable portal access" : "Enable portal access"} title={profile.is_active ? "Disable portal access?" : "Enable portal access?"}
@@ -92,7 +109,7 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
               <div className="min-w-0">
                 <p className="truncate text-lg font-bold">{s.full_name}</p>
                 <p className="truncate text-sm text-muted">{s.email}</p>
-                <p className="text-xs text-muted">{s.profile_id ? "Portal account active" : s.invited_at ? `Invited ${formatDate(s.invited_at)}` : "No portal account yet"}</p>
+                <p className="text-xs text-muted">{isAdmin ? accountLine : s.profile_id ? "Portal account set up" : "No portal account yet"}</p>
               </div>
             </div>
             <div className="mt-6">
@@ -137,7 +154,7 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
                       <TD className="font-medium">{e.courses?.name}</TD>
                       <TD>{e.batches?.code}</TD>
                       <TD className="whitespace-nowrap">{formatDate(e.enrolled_on)}{e.ended_on && <span className="block text-xs text-muted">to {formatDate(e.ended_on)}</span>}</TD>
-                      <TD><StatusBadge status={e.status} />{e.transferred_from && <span className="mt-1 block text-xs text-muted">via transfer</span>}</TD>
+                      <TD><StatusBadge status={e.status} />{e.transferred_from && <span className="mt-1 block text-xs text-muted">via transfer</span>}{e.notes && <span className="mt-1 block max-w-56 whitespace-pre-line text-xs text-muted">{e.notes}</span>}</TD>
                       {isAdmin && (
                         <TD className="text-right">
                           {e.status === "active" && (
@@ -155,8 +172,13 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
                                   <div className="flex justify-end"><SubmitButton>Transfer</SubmitButton></div>
                                 </ActionForm>
                               </Dialog>
-                              <ConfirmAction action={setEnrollmentStatus} fields={{ id: e.id, student_id: s.id, status: "withdrawn" }} label="Withdraw" variant="ghost"
-                                title="Withdraw from this course?" description="The record is kept for history and fees." confirmVariant="danger" />
+                              <Dialog title="Withdraw from this course?" description="The enrollment is kept for history and fees." trigger={<Button size="sm" variant="ghost">Withdraw</Button>}>
+                                <ActionForm action={setEnrollmentStatus}>
+                                  <input type="hidden" name="id" value={e.id} /><input type="hidden" name="student_id" value={s.id} /><input type="hidden" name="status" value="withdrawn" />
+                                  <FormField label="Reason" name="reason" required><Textarea id="reason" name="reason" /></FormField>
+                                  <div className="flex justify-end"><SubmitButton variant="danger">Withdraw</SubmitButton></div>
+                                </ActionForm>
+                              </Dialog>
                             </div>
                           )}
                         </TD>
@@ -203,7 +225,7 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
             ))}
             {results?.map((r) => (
               <div key={r.id} className="flex items-center justify-between gap-3 rounded-xl border border-line p-3 text-sm">
-                <div><p className="font-medium">{r.assessments?.title}</p><p className="text-xs text-muted">{r.assessments?.is_final ? "Final assessment" : "Assessment"} · {formatDate(r.assessments?.assessment_date)}</p></div>
+                <div><p className="font-medium">{r.assessments?.title}</p><p className="text-xs text-muted">{humanize(r.assessments?.assessment_type)} · {formatDate(r.assessments?.assessment_date)}</p></div>
                 <span className="font-semibold">{r.score}/{r.assessments?.max_marks}</span>
               </div>
             ))}
@@ -224,6 +246,10 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
             </CardBody>
           </Card>
         )}
+
+        <PointsCard summary={points.summary} rows={points.rows}
+          action={<Link href={`/academics/points?student=${s.id}`} className="text-sm font-medium text-brand-600 hover:underline">Full history</Link>}
+          footer={bonusRule?.enabled && <PointsStaffActions studentId={s.id} isAdmin={isAdmin} maxBonus={bonusRule.points} />} />
 
         <Card>
           <CardHeader title="Internship & placement" />
@@ -252,7 +278,7 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
                     <FormField label="Document type" name="doc_type">
                       <Select id="doc_type" name="doc_type">{["id_proof", "address_proof", "photo", "education", "admission_form", "other"].map((t) => <option key={t} value={t}>{humanize(t)}</option>)}</Select>
                     </FormField>
-                    <FormField label="File" name="file" hint="PDF, PNG, JPG or WEBP up to 10 MB"><Input id="file" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" className="py-1.5" /></FormField>
+                    <FormField label="File" name="file" hint="PDF, PNG, JPG or WEBP up to 10 MB"><Input id="file" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" className="py-1.5" data-bucket="student-files" data-folder={`${s.id}/documents`} data-allowed="pdf,png,jpg,webp" /></FormField>
                     <div className="flex justify-end"><SubmitButton>Upload</SubmitButton></div>
                   </ActionForm>
                 </Dialog>

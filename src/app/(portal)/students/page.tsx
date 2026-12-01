@@ -11,6 +11,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDate, humanize, initials } from "@/lib/utils";
 import { STUDENT_STATUSES } from "@/lib/validation";
+import { accountStatus, invitationStatus, type AuthInfo } from "@/lib/accounts";
 
 export const metadata = { title: "Students" };
 
@@ -26,7 +27,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const join = sp.course || sp.batch ? "enrollments!inner" : "enrollments";
   let q = supabase
     .from("students")
-    .select(`id, student_code, full_name, email, phone, status, admission_date, profile_id, ${join}(status, batch_id, course_id, batches(code), courses(name))`, { count: "exact" })
+    .select(`id, student_code, full_name, email, phone, status, admission_date, profile_id, invited_at, ${join}(status, batch_id, course_id, batches(code), courses(name))`, { count: "exact" })
     .order("created_at", { ascending: false })
     .range(from, to);
   q = sp.archived === "1" ? q.not("archived_at", "is", null) : q.is("archived_at", null);
@@ -36,6 +37,25 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const t = searchTerm(sp.q);
   if (t) q = q.or(`full_name.ilike.%${t}%,email.ilike.%${t}%,student_code.ilike.%${t}%,phone.ilike.%${t}%`);
   const { data, count, error } = await q;
+
+  // Admins see each student's invitation / account status (from Supabase Auth via an admin-only function).
+  const ids = (data ?? []).map((s) => s.profile_id).filter((x): x is string => !!x);
+  const [authRows, profileRows] = user.role === "admin" && ids.length
+    ? await Promise.all([
+        supabase.rpc("admin_account_status").then((r) => r.data ?? []),
+        supabase.from("profiles").select("id, is_active").in("id", ids).then((r) => r.data ?? []),
+      ])
+    : [[], []];
+  const authInfo = new Map<string, AuthInfo>(authRows.map((r) => [r.profile_id, r]));
+  const activeMap = new Map(profileRows.map((p) => [p.id, p]));
+  const accountCell = (s: { profile_id: string | null; invited_at: string | null }) => {
+    const auth = s.profile_id ? authInfo.get(s.profile_id) : null;
+    const status = accountStatus(s.profile_id ? activeMap.get(s.profile_id) : null, auth);
+    if (status === "active") return <span className="font-medium text-emerald-700">Active</span>;
+    if (status === "inactive") return <span className="font-medium text-red-700">Disabled</span>;
+    const inv = invitationStatus(s.invited_at, auth);
+    return inv.label === "Sent" ? <span className="text-amber-700">Invited {formatDate(inv.at)}</span> : <span className="text-muted">Not invited</span>;
+  };
 
   const exportQs = new URLSearchParams(Object.entries(sp).filter(([k, v]) => v && k !== "page") as [string, string][]).toString();
 
@@ -47,7 +67,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         actions={user.role === "admin" && (
           <>
             <Button asChild variant="outline"><a href={`/api/export/students?${exportQs}`}><Download /> Export CSV</a></Button>
-            <Button asChild><Link href="/admin/students/new"><UserPlus /> New admission</Link></Button>
+            <Button asChild><Link href="/admin/students/new"><UserPlus /> Add student</Link></Button>
           </>
         )}
       />
@@ -85,7 +105,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
                       <TD className="whitespace-nowrap">{s.phone}</TD>
                       <TD className="whitespace-nowrap">{formatDate(s.admission_date)}</TD>
                       <TD><StatusBadge status={s.status} /></TD>
-                      <TD className="text-xs">{s.profile_id ? <span className="text-emerald-700">Active</span> : <span className="text-muted">Not set up</span>}</TD>
+                      <TD className="text-xs">{user.role === "admin" ? accountCell(s) : s.profile_id ? "Set up" : <span className="text-muted">Not set up</span>}</TD>
                     </TR>
                   );
                 })}
