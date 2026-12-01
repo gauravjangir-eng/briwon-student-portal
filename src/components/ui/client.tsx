@@ -124,12 +124,12 @@ export function FormField(props: Omit<React.ComponentProps<typeof Field>, "error
   return <Field {...props} error={props.name ? state?.errors?.[props.name] : undefined} />;
 }
 
-export function SubmitButton({ children, pendingText, ...props }: ButtonProps & { pendingText?: string }) {
+export function SubmitButton({ children, pendingText, disabled, ...props }: ButtonProps & { pendingText?: string }) {
   const { pending: formPending } = useFormStatus();
   const busy = React.useContext(BusyContext);
   const pending = formPending || busy !== null;
   return (
-    <Button type="submit" disabled={pending || props.disabled} aria-busy={pending} {...props}>
+    <Button type="submit" {...props} disabled={pending || disabled} aria-busy={pending}>
       {pending && <Loader2 className="animate-spin" />}
       {pending ? (busy === "uploading" ? "Uploading…" : (pendingText ?? "Saving…")) : children}
     </Button>

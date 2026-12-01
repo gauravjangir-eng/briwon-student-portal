@@ -62,7 +62,12 @@ function RunAction({ action, row, children, pendingText }: { action: typeof rese
 function SetupLink({ row }: { row: UserRow }) {
   const [state, run] = useActionState(createSetupLink, null);
   const link = state?.ok ? String(state.data?.link ?? "") : "";
-  useEffect(() => { if (state && !state.ok && state.message) toast.error(state.message); }, [state]);
+  const router = useRouter();
+  useEffect(() => {
+    if (!state) return;
+    if (state.ok) router.refresh(); // shows the new "Invited" status behind the dialog
+    else if (state.message) toast.error(state.message);
+  }, [state, router]);
   if (link) {
     return (
       <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">

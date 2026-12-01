@@ -44,3 +44,45 @@ export async function sendInvite(email: string, fullName: string): Promise<Actio
   await supabase.rpc("log_action", { p_action: "invite", p_entity: "auth_user", p_entity_id: email, p_details: {} });
   return ok(`Invitation sent to ${email}.`);
 }
+
+export type ExistingAccount =
+  | { kind: "none" }
+  /** A student record already uses this email. */
+  | { kind: "student_record"; studentId: string; code: string }
+  /** A trainer / mentor record or a staff portal account uses this email. */
+  | { kind: "staff"; label: string }
+  /** A student portal account exists (e.g. created earlier) but no student record is linked to it yet. */
+  | { kind: "unlinked_student_account"; profileId: string };
+
+/**
+ * Looks for anything that already uses this email, so an admission never creates a second account
+ * for the same person. Reads with the admin's own session (RLS lets admins read every profile).
+ * Callers must have run requireRole("admin").
+ */
+export async function findExistingAccount(email: string): Promise<ExistingAccount> {
+  const e = email.trim().toLowerCase();
+  const supabase = await createClient();
+  const [{ data: student }, { data: trainer }, { data: profile }] = await Promise.all([
+    supabase.from("students").select("id, student_code").eq("email", e).maybeSingle(),
+    supabase.from("trainers").select("id, trainer_code").eq("email", e).maybeSingle(),
+    supabase.from("profiles").select("id, role").eq("email", e).maybeSingle(),
+  ]);
+  if (student) return { kind: "student_record", studentId: student.id, code: student.student_code ?? "no ID" };
+  if (trainer) return { kind: "staff", label: `a mentor (${trainer.trainer_code})` };
+  if (profile && profile.role !== "student") return { kind: "staff", label: profile.role === "admin" ? "an admin account" : `a ${profile.role} account` };
+  if (profile) {
+    // A student account that is already linked to another student record (whose email was changed later)
+    const { data: linked } = await supabase.from("students").select("id, student_code").eq("profile_id", profile.id).maybeSingle();
+    if (linked) return { kind: "student_record", studentId: linked.id, code: linked.student_code ?? "no ID" };
+    return { kind: "unlinked_student_account", profileId: profile.id };
+  }
+  return { kind: "none" };
+}
+
+/** Message for a new trainer / mentor whose email is already used by someone, or "" when it is free. */
+export function staffEmailMessage(e: ExistingAccount): string {
+  if (e.kind === "student_record") return `This email belongs to student ${e.code}. Use a different email for the mentor account.`;
+  if (e.kind === "unlinked_student_account") return "This email already has a student portal account. Use a different email for the mentor account.";
+  if (e.kind === "staff") return `This email already belongs to ${e.label}.`;
+  return "";
+}

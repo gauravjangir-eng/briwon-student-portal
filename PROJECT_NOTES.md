@@ -77,6 +77,18 @@ Recommended before real use:
 - Add **rate limiting** on login and password reset. Supabase applies its own limits; consider Vercel's firewall too.
 - Ask admins to use multi-factor authentication. Supabase supports it, but the portal does not ask for it yet.
 
+## Admin access and roles
+
+- The dashboard is chosen on the server from `profiles.role` after Supabase Auth checks the session (`homeFor` in `src/lib/auth.ts`). Nothing the browser sends (form fields, URL, user metadata) can change it. Every `/admin` page is guarded by `requireRole("admin")` in the layout and the page, and RLS checks it again in the database.
+- A role can only be changed by an admin or by someone with database access, and an admin cannot change their own role.
+- **Making someone an admin** (the person must already have signed in once, so their profile exists). Check first, read-only:
+  ```sql
+  select p.email, p.role, p.is_active, u.email_confirmed_at, u.last_sign_in_at
+    from public.profiles p join auth.users u on u.id = p.id
+   where p.email = lower('<their email>');
+  ```
+  Then, in the Supabase SQL editor: `update public.profiles set role = 'admin' where email = lower('<their email>');` They sign out and back in to reach `/admin`.
+
 ## Environment variables
 
 | Name | Where | Secret? | Purpose |

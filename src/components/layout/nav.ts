@@ -15,7 +15,7 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/admin/users", label: "User management", icon: UserCog },
       { href: "/students", label: "Students", icon: Users },
       { href: "/admin/leads", label: "Enquiries", icon: UserRoundSearch },
-      { href: "/admin/students/new", label: "New admission", icon: UserPlus },
+      { href: "/admin/students/new", label: "Add student", icon: UserPlus },
       { href: "/admin/trainers", label: "Trainers & mentors", icon: UserSquare2 },
     ] },
     { title: "Academics", items: [

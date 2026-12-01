@@ -1,10 +1,9 @@
 "use server";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
-import { sendInvite } from "@/lib/invites";
+import { findExistingAccount, sendInvite, staffEmailMessage, type ExistingAccount } from "@/lib/invites";
 import { admissionSchema, settingsSchema, studentUpdateSchema, trainerSchema } from "@/lib/validation";
 import { takeFile } from "@/lib/storage";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
@@ -26,19 +25,7 @@ export async function runDailyAlerts(): Promise<ActionResult> {
 }
 
 // ---------- Invitations ----------
-export async function inviteStudent(_: Prev, formData: FormData): Promise<ActionResult> {
-  await requireRole("admin");
-  const parsed = parseForm(id, formData);
-  if (parsed.error) return parsed.error;
-  const supabase = await createClient();
-  const { data: s } = await supabase.from("students").select("email, full_name, profile_id").eq("id", parsed.data.id).single();
-  if (!s) return fail("Student not found.");
-  if (s.profile_id) return fail("This student already has an account.");
-  const res = await sendInvite(s.email, s.full_name);
-  if (res.ok) await supabase.from("students").update({ invited_at: new Date().toISOString() }).eq("id", parsed.data.id);
-  revalidatePath(`/students/${parsed.data.id}`);
-  return res;
-}
+/** Student invitations are sent from Share access (users.ts), which also handles resends and resets. */
 
 export async function inviteTrainer(_: Prev, formData: FormData): Promise<ActionResult> {
   await requireRole("admin");
@@ -59,8 +46,10 @@ export async function admitStudent(_: Prev, formData: FormData): Promise<ActionR
   const v = parsed.data;
   const supabase = await createClient();
 
-  const { data: dupe } = await supabase.from("students").select("id").eq("email", v.email).maybeSingle();
-  if (dupe) return fail("A student with this email already exists.", { email: ["Already registered"] });
+  // Never create a second record or account for the same email.
+  const existing = await findExistingAccount(v.email);
+  const blocked = existingAccountMessage(existing);
+  if (blocked) return fail(blocked, { email: [blocked] });
 
   const { data, error } = await supabase.rpc("admit_student", {
     p_full_name: v.full_name, p_email: v.email, p_phone: v.phone, p_course: v.course_id, p_batch: v.batch_id,
@@ -80,7 +69,6 @@ export async function admitStudent(_: Prev, formData: FormData): Promise<ActionR
   if (v.lead_id) {
     await supabase.from("leads").update({ status: "converted", student_id: result.student_id, converted_at: new Date().toISOString(), next_follow_up: null })
       .eq("id", v.lead_id).neq("status", "converted");
-    revalidatePath("/admin/leads");
   }
 
   // Optional documents uploaded with the admission form
@@ -98,13 +86,40 @@ export async function admitStudent(_: Prev, formData: FormData): Promise<ActionR
   }
 
   let inviteMsg = "";
-  if (v.send_invite === "on") {
+  if (existing.kind === "unlinked_student_account") {
+    // The person already has a student portal account (no record was linked to it yet): link it
+    // instead of inviting, which would fail or create confusion. Their password is unchanged.
+    const { error: linkError } = await supabase.from("students").update({ profile_id: existing.profileId }).eq("id", result.student_id);
+    inviteMsg = linkError
+      ? " An account already exists for this email but could not be linked. Please contact support."
+      : " This email already had a portal account, so it was linked to the new record (no invitation sent). Use Share access on their profile to send an invitation or a password reset link.";
+  } else if (v.send_invite === "on") {
     const inv = await sendInvite(v.email, v.full_name);
     inviteMsg = inv.ok ? " Invitation email sent." : ` Invite not sent: ${inv.message}`;
     if (inv.ok) await supabase.from("students").update({ invited_at: new Date().toISOString() }).eq("id", result.student_id);
   }
-  revalidatePath("/students");
   return ok(`Admitted ${v.full_name} as ${result.student_code}.${inviteMsg}${uploadErrors.length ? ` Some documents failed: ${uploadErrors.join("; ")}` : ""}`, { studentId: result.student_id });
+}
+
+/** Message shown when an email cannot be used for a new admission, or null when it can. */
+function existingAccountMessage(e: ExistingAccount): string | null {
+  if (e.kind === "student_record") return `A student with this email already exists (${e.code}). Open their profile instead of admitting again.`;
+  if (e.kind === "staff") return `This email already belongs to ${e.label}. Use the student's own email address.`;
+  return null;
+}
+
+/** Live check for the admission form's email field. Admin only; reveals nothing to anyone else. */
+export async function checkAdmissionEmail(email: string): Promise<{ status: "ok" | "blocked" | "link"; message: string; studentId?: string }> {
+  await requireRole("admin");
+  const parsed = z.email().safeParse(email.trim().toLowerCase());
+  if (!parsed.success) return { status: "ok", message: "" };
+  const existing = await findExistingAccount(parsed.data);
+  const blocked = existingAccountMessage(existing);
+  if (blocked) return { status: "blocked", message: blocked, studentId: existing.kind === "student_record" ? existing.studentId : undefined };
+  if (existing.kind === "unlinked_student_account") {
+    return { status: "link", message: "A portal account already exists for this email. It will be linked to this student instead of sending a new invitation." };
+  }
+  return { status: "ok", message: "No existing account. A new one will be created with the invitation." };
 }
 
 export async function updateStudent(_: Prev, formData: FormData): Promise<ActionResult> {
@@ -115,7 +130,7 @@ export async function updateStudent(_: Prev, formData: FormData): Promise<Action
   const supabase = await createClient();
   const { error } = await supabase.from("students").update({ ...v, date_of_birth: v.date_of_birth ?? null }).eq("id", sid);
   if (error) return dbError(error);
-  revalidatePath(`/students/${sid}`);
+  // (experiment) no revalidate
   return ok("Student details saved.");
 }
 
@@ -129,7 +144,6 @@ export async function setStudentArchived(_: Prev, formData: FormData): Promise<A
   if (error) return dbError(error);
   // Archiving set the status to inactive; restoring brings the student back as active.
   if (!archive) await supabase.from("students").update({ status: "active" }).eq("id", parsed.data.id).eq("status", "inactive");
-  revalidatePath("/students");
   return ok(archive ? "Student archived. All academic and financial history is kept." : "Student restored.");
 }
 
@@ -141,8 +155,6 @@ export async function setAccountActive(_: Prev, formData: FormData): Promise<Act
   const supabase = await createClient();
   const { error } = await supabase.from("profiles").update({ is_active: parsed.data.active === "true" }).eq("id", parsed.data.profile_id);
   if (error) return dbError(error);
-  revalidatePath("/students");
-  revalidatePath("/admin/users");
   return ok(parsed.data.active === "true" ? "Portal access enabled." : "Portal access disabled.");
 }
 
@@ -160,8 +172,6 @@ export async function uploadStudentDocument(_: Prev, formData: FormData): Promis
     mime_type: up.file.type, size_bytes: up.file.size, uploaded_by: user.id,
   });
   if (error) return dbError(error);
-  revalidatePath(`/students/${parsed.data.student_id}`);
-  revalidatePath("/student/documents");
   return ok("Document uploaded.");
 }
 
@@ -172,7 +182,6 @@ export async function verifyDocument(_: Prev, formData: FormData): Promise<Actio
   const supabase = await createClient();
   const { error } = await supabase.from("student_documents").update({ verified: true }).eq("id", parsed.data.id);
   if (error) return dbError(error);
-  revalidatePath("/students");
   return ok("Document marked as verified.");
 }
 
@@ -183,9 +192,12 @@ export async function saveTrainer(_: Prev, formData: FormData): Promise<ActionRe
   if (parsed.error) return parsed.error;
   const { id: tid, ...v } = parsed.data;
   const supabase = await createClient();
+  if (!tid) {
+    const existing = await findExistingAccount(v.email);
+    if (existing.kind !== "none") return fail(staffEmailMessage(existing), { email: ["Already in use"] });
+  }
   const { error } = tid ? await supabase.from("trainers").update(v).eq("id", tid) : await supabase.from("trainers").insert(v);
   if (error) return dbError(error);
-  revalidatePath("/admin/trainers");
   return ok(tid ? "Trainer updated." : `Trainer ${v.full_name} added. Send an invitation so they can sign in.`);
 }
 
@@ -200,7 +212,6 @@ export async function saveSettings(_: Prev, formData: FormData): Promise<ActionR
     campus_latitude: parsed.data.campus_latitude ?? null, campus_longitude: parsed.data.campus_longitude ?? null,
   }).eq("id", 1);
   if (error) return dbError(error);
-  revalidatePath("/admin/settings");
   return ok("Settings saved. The previous version was kept in the policy history.");
 }
 

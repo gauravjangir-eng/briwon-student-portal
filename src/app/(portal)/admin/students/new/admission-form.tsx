@@ -6,7 +6,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { BusyProvider, SubmitButton, useKeepFormValues, useUploadingSubmit } from "@/components/ui/client";
 import { InfoNote } from "@/components/ui/misc";
-import { admitStudent } from "@/lib/actions/admin";
+import { admitStudent, checkAdmissionEmail } from "@/lib/actions/admin";
 import { todayInAcademy } from "@/lib/utils";
 
 export type AdmissionInitial = { lead_id: string; full_name: string; email: string | null; phone: string; course_id: string | null };
@@ -21,6 +21,18 @@ export function AdmissionForm({ courses, batches, canInvite, initial, studentId 
   const router = useRouter();
   const { ref } = useKeepFormValues();
   const e = state?.errors ?? {};
+  const [invite, setInvite] = useState(canInvite);
+  // Existing-account check as soon as the email is entered (the server checks again on submit).
+  const [emailCheck, setEmailCheck] = useState<Awaited<ReturnType<typeof checkAdmissionEmail>> | null>(null);
+  const [checking, setChecking] = useState(false);
+  const onEmailBlur = async (ev: React.FocusEvent<HTMLInputElement>) => {
+    const value = ev.target.value.trim();
+    if (!value.includes("@")) { setEmailCheck(null); return; }
+    setChecking(true);
+    try { setEmailCheck(await checkAdmissionEmail(value)); } catch { setEmailCheck(null); } finally { setChecking(false); }
+  };
+  const emailError = e.email ?? (emailCheck?.status === "blocked" ? [emailCheck.message] : undefined);
+  const emailHint = checking ? "Checking for an existing account…" : emailCheck && emailCheck.status !== "blocked" && emailCheck.message ? emailCheck.message : "Used for the account invitation";
 
   useEffect(() => {
     if (!state) return;
@@ -37,7 +49,12 @@ export function AdmissionForm({ courses, batches, canInvite, initial, studentId 
         <CardHeader title="Student details" />
         <CardBody className="grid gap-4 sm:grid-cols-2">
           <Field label="Full name" name="full_name" required error={e.full_name}><Input id="full_name" name="full_name" autoComplete="off" defaultValue={initial?.full_name} /></Field>
-          <Field label="Email" name="email" required error={e.email} hint="Used for the account invitation"><Input id="email" name="email" type="email" defaultValue={initial?.email ?? ""} /></Field>
+          <Field label="Email" name="email" required error={emailError} hint={emailHint}>
+            <Input id="email" name="email" type="email" defaultValue={initial?.email ?? ""} onBlur={onEmailBlur} onChange={() => emailCheck && setEmailCheck(null)} />
+          </Field>
+          {emailCheck?.status === "blocked" && emailCheck.studentId && (
+            <p className="-mt-2 text-sm sm:col-span-2"><a className="font-medium text-brand-600 hover:underline" href={`/students/${emailCheck.studentId}`}>Open the existing student profile</a></p>
+          )}
           <Field label="Phone number" name="phone" required error={e.phone}><Input id="phone" name="phone" type="tel" placeholder="+91 98xxx xxxxx" defaultValue={initial?.phone} /></Field>
           <Field label="Date of birth" name="date_of_birth" error={e.date_of_birth}><Input id="date_of_birth" name="date_of_birth" type="date" /></Field>
           <Field label="Address" name="address" className="sm:col-span-2" error={e.address}><Textarea id="address" name="address" className="min-h-20" /></Field>
@@ -86,11 +103,13 @@ export function AdmissionForm({ courses, batches, canInvite, initial, studentId 
         <CardBody className="flex flex-wrap items-center justify-between gap-4">
           {canInvite ? (
             <label className="flex items-center gap-3 text-sm">
-              <input type="checkbox" name="send_invite" defaultChecked className="size-4 accent-brand-700" />
+              <input type="checkbox" name="send_invite" checked={invite} onChange={(ev) => setInvite(ev.target.checked)} className="size-4 accent-brand-700" />
               Email the student an invitation to set their own password
             </label>
           ) : <InfoNote tone="amber">Invitations are disabled until <code>SUPABASE_SERVICE_ROLE_KEY</code> is configured. You can send the invite later from the student profile.</InfoNote>}
-          <SubmitButton size="lg" pendingText="Admitting…">Admit student</SubmitButton>
+          <SubmitButton size="lg" pendingText={invite && emailCheck?.status !== "link" ? "Creating account…" : "Saving…"} disabled={emailCheck?.status === "blocked"}>
+            {canInvite && invite && emailCheck?.status !== "link" ? "Create account & send invitation" : "Add student"}
+          </SubmitButton>
         </CardBody>
       </Card>
     </form>

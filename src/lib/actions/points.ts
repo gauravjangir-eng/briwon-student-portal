@@ -1,5 +1,4 @@
 "use server";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -7,12 +6,6 @@ import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
 
 type Prev = ActionResult | null;
 const reason = z.string("Give a reason").trim().min(5, "Give a reason (5+ characters)").max(500);
-
-function refresh(studentId?: string) {
-  revalidatePath("/admin/points");
-  revalidatePath("/academics/points");
-  if (studentId) revalidatePath(`/students/${studentId}`);
-}
 
 /** Trainer (own students) or admin: behaviour / contribution bonus. `key` makes a repeated submit count once. */
 export async function awardBonus(_: Prev, formData: FormData): Promise<ActionResult> {
@@ -23,7 +16,6 @@ export async function awardBonus(_: Prev, formData: FormData): Promise<ActionRes
   const supabase = await createClient();
   const { error } = await supabase.rpc("points_award_behaviour", { p_student: v.student_id, p_points: v.points, p_reason: v.reason, p_key: v.key });
   if (error) return dbError(error);
-  refresh(v.student_id);
   return ok(`Awarded ${v.points} point(s).`);
 }
 
@@ -36,7 +28,6 @@ export async function requestDeduction(_: Prev, formData: FormData): Promise<Act
   const supabase = await createClient();
   const { error } = await supabase.rpc("points_request_deduction", { p_student: v.student_id, p_points: -v.points, p_reason: v.reason });
   if (error) return dbError(error);
-  refresh(v.student_id);
   return ok("Deduction requested. An admin will review it.");
 }
 
@@ -47,7 +38,6 @@ export async function reviewDeduction(_: Prev, formData: FormData): Promise<Acti
   const supabase = await createClient();
   const { error } = await supabase.rpc("points_review_request", { p_request: parsed.data.id, p_approve: parsed.data.approve === "true", p_note: parsed.data.note ?? "" });
   if (error) return dbError(error);
-  refresh();
   return ok(parsed.data.approve === "true" ? "Deduction applied." : "Deduction request rejected.");
 }
 
@@ -62,7 +52,6 @@ export async function adjustPoints(_: Prev, formData: FormData): Promise<ActionR
   const supabase = await createClient();
   const { error } = await supabase.rpc("points_adjust", { p_student: v.student_id, p_points: v.points, p_reason: v.reason, p_key: v.key });
   if (error) return dbError(error);
-  refresh(v.student_id);
   return ok("Adjustment recorded.");
 }
 
@@ -73,7 +62,6 @@ export async function reverseTransaction(_: Prev, formData: FormData): Promise<A
   const supabase = await createClient();
   const { error } = await supabase.rpc("points_admin_reverse", { p_tx: parsed.data.id, p_reason: parsed.data.reason });
   if (error) return dbError(error);
-  refresh(parsed.data.student_id);
   return ok("Transaction reversed.");
 }
 
@@ -103,6 +91,5 @@ export async function saveRules(_: Prev, formData: FormData): Promise<ActionResu
   const allowNegative = formData.get("allow_negative") === "on";
   const { error } = await supabase.from("academy_settings").update({ points_allow_negative: allowNegative }).eq("id", 1);
   if (error) return dbError(error);
-  refresh();
   return ok(changed ? `${changed} rule(s) updated. Past transactions keep the values they were given.` : "Saved.");
 }

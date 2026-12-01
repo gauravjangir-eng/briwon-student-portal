@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRightLeft, FileText, Mail, Pencil, Plus } from "lucide-react";
+import { ArrowRightLeft, FileText, Pencil, Plus } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { batchOptions, eligibilityFor, pointsFor } from "@/lib/queries";
@@ -16,8 +16,11 @@ import { EligibilityCard } from "@/components/eligibility";
 import { fileUrl } from "@/lib/storage";
 import { formatCurrency, formatDate, formatDateTime, humanize, initials } from "@/lib/utils";
 import { STUDENT_STATUSES } from "@/lib/validation";
-import { inviteStudent, setAccountActive, setStudentArchived, updateStudent, uploadStudentDocument, verifyDocument } from "@/lib/actions/admin";
+import { setAccountActive, setStudentArchived, updateStudent, uploadStudentDocument, verifyDocument } from "@/lib/actions/admin";
 import { enrollStudent, setEnrollmentStatus, transferStudent } from "@/lib/actions/catalog";
+import { accountStatus, invitationStatus } from "@/lib/accounts";
+import { ShareAccess } from "@/app/(portal)/admin/users/user-actions";
+import { env } from "@/lib/env";
 
 export const metadata = { title: "Student profile" };
 
@@ -47,6 +50,17 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
     pointsFor(supabase, id, 6),
     supabase.from("points_rules").select("points, enabled").eq("key", "behaviour_bonus").single(),
   ]);
+  // Account and invitation status (admin only): read from Supabase Auth through an admin-only function.
+  const authInfo = isAdmin && s.profile_id
+    ? ((await supabase.rpc("admin_account_status")).data ?? []).find((r) => r.profile_id === s.profile_id) ?? null
+    : null;
+  const account = accountStatus(s.profile_id ? profile : null, authInfo);
+  const invitation = invitationStatus(s.invited_at, authInfo);
+  const accountLine = account === "active" ? "Portal account active"
+    : account === "inactive" ? "Portal access disabled"
+    : invitation.label === "Sent" ? `Invitation sent ${formatDate(invitation.at)}, not accepted yet`
+    : "No portal account yet";
+
   const active = (enrollments ?? []).find((e) => e.status === "active") ?? (enrollments ?? []).find((e) => e.status === "completed");
   const elig = active ? await eligibilityFor(supabase, active.id) : null;
 
@@ -58,9 +72,7 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
         description={<span className="flex flex-wrap items-center gap-2"><span className="font-mono">{s.student_code}</span><StatusBadge status={s.status} />{s.archived_at && <Badge tone="red">Archived</Badge>}</span>}
         actions={isAdmin && (
           <>
-            {!s.profile_id && (
-              <ActionForm action={inviteStudent}><input type="hidden" name="id" value={s.id} /><SubmitButton variant="accent" pendingText="Sending…"><Mail /> {s.invited_at ? "Resend invite" : "Send account invite"}</SubmitButton></ActionForm>
-            )}
+            <ShareAccess loginUrl={`${env.siteUrl}/login`} row={{ kind: "student", id: s.id, profileId: s.profile_id, name: s.full_name, email: s.email, code: s.student_code, status: account }} />
             {s.profile_id && profile && (
               <ConfirmAction action={setAccountActive} fields={{ profile_id: s.profile_id, active: String(!profile.is_active) }} size="md"
                 label={profile.is_active ? "Disable portal access" : "Enable portal access"} title={profile.is_active ? "Disable portal access?" : "Enable portal access?"}
@@ -97,7 +109,7 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
               <div className="min-w-0">
                 <p className="truncate text-lg font-bold">{s.full_name}</p>
                 <p className="truncate text-sm text-muted">{s.email}</p>
-                <p className="text-xs text-muted">{s.profile_id ? "Portal account active" : s.invited_at ? `Invited ${formatDate(s.invited_at)}` : "No portal account yet"}</p>
+                <p className="text-xs text-muted">{isAdmin ? accountLine : s.profile_id ? "Portal account set up" : "No portal account yet"}</p>
               </div>
             </div>
             <div className="mt-6">
