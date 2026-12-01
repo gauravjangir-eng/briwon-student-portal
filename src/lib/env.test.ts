@@ -28,3 +28,34 @@ describe("resolveSiteUrl", () => {
     expect(resolveSiteUrl({ VERCEL: "1", VERCEL_ENV: "preview", NEXT_PUBLIC_SITE_URL: "https://staging.example.com" })).toBe("https://staging.example.com");
   });
 });
+
+describe("Supabase configuration check", () => {
+  const load = async (vars: Record<string, string | undefined>) => {
+    const { vi } = await import("vitest");
+    vi.resetModules();
+    vi.unstubAllEnvs();
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", undefined);
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", undefined);
+    for (const [k, v] of Object.entries(vars)) vi.stubEnv(k, v);
+    const mod = await import("./env");
+    vi.unstubAllEnvs();
+    return mod;
+  };
+
+  it("accepts the publishable key name and trims pasted spaces", async () => {
+    const m = await load({ NEXT_PUBLIC_SUPABASE_URL: " https://abc.supabase.co/\n", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: " sb_publishable_x\n" });
+    expect(m.isSupabaseConfigured).toBe(true);
+    expect(m.env.supabaseUrl).toBe("https://abc.supabase.co");
+    expect(m.env.supabaseAnonKey).toBe("sb_publishable_x");
+  });
+
+  it("accepts the legacy anon key name", async () => {
+    const m = await load({ NEXT_PUBLIC_SUPABASE_URL: "https://abc.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "eyJx" });
+    expect(m.isSupabaseConfigured).toBe(true);
+  });
+
+  it("is not configured without a key, or with the example URL", async () => {
+    expect((await load({ NEXT_PUBLIC_SUPABASE_URL: "https://abc.supabase.co" })).isSupabaseConfigured).toBe(false);
+    expect((await load({ NEXT_PUBLIC_SUPABASE_URL: "https://YOUR-PROJECT.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "k" })).isSupabaseConfigured).toBe(false);
+  });
+});
