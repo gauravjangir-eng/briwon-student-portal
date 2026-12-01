@@ -17,7 +17,16 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <AuthShell title="Welcome back" subtitle="Sign in with the email registered at Briwon Academy.">
       <SupabaseSetupNote />
-      {linkError && <div className="mb-6"><InfoNote tone="amber">{linkError}</InfoNote></div>}
+      {linkError && (
+        <div className="mb-6 space-y-3">
+          <InfoNote tone="amber">{linkError}</InfoNote>
+          {sp.error !== "config" && (
+            <Link href="/forgot-password" className="block rounded-lg border border-brand-200 bg-brand-50 px-4 py-2.5 text-center text-sm font-semibold text-brand-700 hover:bg-brand-100">
+              Send me a new reset link
+            </Link>
+          )}
+        </div>
+      )}
       <LoginForm next={sp.next} />
       <p className="mt-6 text-center text-sm text-muted">
         <Link href="/forgot-password" className="font-medium text-brand-600 hover:underline">Forgot your password?</Link>

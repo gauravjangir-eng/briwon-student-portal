@@ -6,7 +6,7 @@ import { safeNextPath, type LinkError } from "@/lib/redirects";
 
 const OTP_TYPES: EmailOtpType[] = ["invite", "recovery", "magiclink", "signup", "email", "email_change"];
 
-/** Handles invitation, password-recovery and magic links (token_hash or PKCE code). */
+/** Handles invitation, password-recovery and magic links: token_hash, PKCE code, or (default Supabase templates) a session in the URL fragment, passed on to /auth/callback. */
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const tokenHash = searchParams.get("token_hash");
@@ -32,7 +32,9 @@ export async function GET(request: NextRequest) {
       const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
       if (error) return fail("link");
     } else if (code) {
-      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      // Older (PKCE) reset links carry the flow id; pass it so the matching verifier cookie is used.
+      const flowId = searchParams.get("sb_flow_id") ?? undefined;
+      const { error } = await supabase.auth.exchangeCodeForSession(code, flowId ? { flowId } : undefined);
       // The reset link was opened in another browser than the one that asked for it.
       if (error) return fail(error.code === "pkce_code_verifier_not_found" ? "browser" : "link");
     }

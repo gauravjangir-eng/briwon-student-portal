@@ -212,7 +212,7 @@ export async function resetTwoStep(_: Prev, formData: FormData): Promise<ActionR
   if (parsed.error) return parsed.error;
   if (!hasServiceRoleKey()) return fail("This needs SUPABASE_SERVICE_ROLE_KEY on the server.");
   const supabase = await createClient();
-  const { data: p } = await supabase.from("profiles").select("id, email").ilike("email", parsed.data.email).maybeSingle();
+  const { data: p } = await supabase.from("profiles").select("id, email").ilike("email", parsed.data.email.replace(/[\\%_]/g, "\\$&")).maybeSingle();
   if (!p) return fail("No portal account uses that email.", { email: ["No portal account uses that email."] });
   if (p.id === me.id) return fail("You cannot remove your own two-step sign-in here. Use the Account page.");
   const admin = createAdminClient();

@@ -11,8 +11,9 @@ export function safeNextPath(next: string | null | undefined, fallback: string):
 
 /** Reasons shown on the sign-in page after an email link could not be used (`/login?error=…`). */
 export const LINK_ERRORS = {
-  link: "That link is invalid or has expired. Ask the academy to resend your invitation, or reset your password.",
-  browser: "Open the reset link in the same browser where you asked for it, or request a new link below.",
+  link: "This link has expired or was already used. Each email link works only once. Request a new password reset link below and open the newest email.",
+  browser: "This reset link was requested in a different browser. Request a new link below.",
+  session: "Your password setup session has ended. Request a new password reset link below to continue.",
   config: "This deployment is not connected to Supabase yet, so the link could not be used. Ask the academy to finish the setup, then request a new link.",
 } as const;
 

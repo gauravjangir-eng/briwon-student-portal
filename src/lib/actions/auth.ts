@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { createEmailLinkClient } from "@/lib/supabase/email-links";
 import { env, isSupabaseConfigured } from "@/lib/env";
 import { homeFor, getCurrentUser, type Role } from "@/lib/auth";
 import { fail, ok, parseForm, type ActionResult } from "./result";
@@ -50,8 +51,8 @@ export async function requestPasswordReset(_: ActionResult | null, formData: For
   if (parsed.error) return parsed.error;
   if (!isSupabaseConfigured) return fail(NOT_CONFIGURED);
   try {
-    const supabase = await createClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email.toLowerCase(), {
+    // Implicit-flow client: the link must work from any device and after more than 5 minutes.
+    const { error } = await createEmailLinkClient().auth.resetPasswordForEmail(parsed.data.email.toLowerCase(), {
       redirectTo: `${env.siteUrl}/auth/confirm?next=/set-password`,
     });
     // Rate limits apply to everyone, so saying so does not reveal whether the account exists.
@@ -67,12 +68,21 @@ export async function requestPasswordReset(_: ActionResult | null, formData: For
 
 export async function setPassword(_: ActionResult | null, formData: FormData): Promise<ActionResult> {
   if (!isSupabaseConfigured) return fail(NOT_CONFIGURED);
-  const user = await getCurrentUser();
-  if (!user) return fail("Your link has expired. Please request a new one.");
+  // Setting a password needs only a valid sign-in session (from the invitation or reset link),
+  // not a complete portal profile: an account without a linked student record must still be able to do it.
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return fail("Your link has expired or was already used. Please request a new reset link.");
   const parsed = parseForm(passwordSchema, formData);
   if (parsed.error) return parsed.error;
-  const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
-  if (error) return fail(error.message.includes("different") ? "Choose a password different from your current one." : "Could not update your password. Please try again.");
-  return ok("Password saved.", { redirect: homeFor(user.role) });
+  if (error) {
+    if (error.code === "same_password") return fail("Choose a password different from your current one.");
+    if (error.code === "weak_password") return fail("That password is too weak. Use at least 8 characters with a letter and a number.");
+    if (error.code === "reauthentication_needed" || error.code === "insufficient_aal") return fail("Please sign in again (with your two-step code if you use one), then change your password from Account.");
+    console.error("[set password]", error.code ?? error.name, error.status);
+    return fail("Could not update your password. Please try again.");
+  }
+  const portalUser = await getCurrentUser();
+  return ok("Password saved.", { redirect: portalUser ? homeFor(portalUser.role) : "/login" });
 }

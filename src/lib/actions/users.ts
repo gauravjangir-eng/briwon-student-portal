@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
+import { createEmailLinkClient } from "@/lib/supabase/email-links";
 import { overLinkLimit, sendInvite, setPasswordRedirect } from "@/lib/invites";
 import { accountTargetSchema, mentorSchema } from "@/lib/validation";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
@@ -103,8 +104,9 @@ export async function sendPasswordReset(_: Prev, formData: FormData): Promise<Ac
   const limited = await overLinkLimit();
   if (limited) return limited;
 
+  // Implicit flow: a PKCE link would only work in the admin's own browser (see email-links.ts).
+  const { error } = await createEmailLinkClient().auth.resetPasswordForEmail(r.email, { redirectTo: setPasswordRedirect() });
   const supabase = await createClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(r.email, { redirectTo: setPasswordRedirect() });
   if (error) {
     if (/rate limit/i.test(error.message)) return fail("Supabase's email limit was reached. Try again in an hour, or set up custom SMTP in Supabase.");
     console.error("[reset]", error);
