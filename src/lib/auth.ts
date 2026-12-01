@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
 
@@ -70,4 +71,22 @@ export async function requireStudent() {
   const user = await requireRole("student");
   if (!user.studentId) redirect("/account?missing=student");
   return user as CurrentUser & { studentId: string };
+}
+
+export type SignInProblem = "no_session_cookie" | "session_rejected" | "sign_in_code_needed" | "profile_missing_or_inactive" | "supabase_not_configured";
+
+/**
+ * Explains, as a short code, why getCurrentUser() returned null for this request. Used only to tell a
+ * signed-out caller what to fix; it grants nothing and never returns cookie, token or profile values.
+ */
+export async function diagnoseSignIn(): Promise<SignInProblem> {
+  if (!isSupabaseConfigured) return "supabase_not_configured";
+  const jar = await cookies();
+  if (!jar.getAll().some((c) => /^sb-.+-auth-token(\.\d+)?$/.test(c.name))) return "no_session_cookie";
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return "session_rejected";
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") return "sign_in_code_needed";
+  return "profile_missing_or_inactive";
 }

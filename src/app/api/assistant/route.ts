@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { getCurrentUser } from "@/lib/auth";
+import { diagnoseSignIn, getCurrentUser, type SignInProblem } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { metricsSummary } from "@/lib/dashboard";
 import { aiConfig } from "@/lib/ai/config";
@@ -53,9 +53,23 @@ const fail = (code: string, message: string, status: number) => NextResponse.jso
  * and if not, why: missing key, rejected key, no API credit, model unavailable or an API error.
  * Admins only. Returns codes and yes/no facts, never the key. Add ?refresh=1 to skip the short cache.
  */
+const SIGN_IN_HELP: Record<SignInProblem, string> = {
+  no_session_cookie: "This browser sent no portal sign-in to this address. Open this URL in the same browser and on the same web address (domain) where you are signed in to the admin dashboard, or test from the dashboard itself.",
+  session_rejected: "This browser's sign-in has expired or was rejected. Sign out, sign in again, then retry.",
+  sign_in_code_needed: "Enter your two-step sign-in code first, then retry.",
+  profile_missing_or_inactive: "You are signed in, but your portal profile is missing or deactivated.",
+  supabase_not_configured: "Supabase is not configured on this deployment.",
+};
+
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
-  if (!user) return fail("unauthorized", "Please sign in again as an admin.", 401);
+  if (!user) {
+    const reason = await diagnoseSignIn();
+    return NextResponse.json(
+      { code: "unauthorized", reason, message: SIGN_IN_HELP[reason], host: request.nextUrl.host },
+      { status: 401, headers: { "Cache-Control": "no-store" } },
+    );
+  }
   if (user.role !== "admin") return fail("forbidden", "Only admins can use Briwon AI.", 403);
   const status = await assistantStatus({ refresh: request.nextUrl.searchParams.has("refresh") });
   return NextResponse.json(status, { headers: { "Cache-Control": "no-store" } });
