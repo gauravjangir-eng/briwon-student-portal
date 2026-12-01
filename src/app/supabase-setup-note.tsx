@@ -1,13 +1,22 @@
 import { InfoNote } from "@/components/ui/misc";
-import { isSupabaseConfigured } from "@/lib/env";
+import { isSupabaseConfigured, supabaseProblems } from "@/lib/env";
 
-/** Shown on the sign-in pages when this build has no Supabase URL or public key. */
+/**
+ * Shown on the sign-in pages only when this build's Supabase settings are missing or unusable.
+ * Names the variable that needs attention, never its value.
+ */
 export function SupabaseSetupNote() {
   if (isSupabaseConfigured) return null;
   return (
     <div className="mb-6">
       <InfoNote tone="amber">
-        This deployment is not connected to Supabase, so sign-in and email links cannot work yet. Add <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> (or <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code>) (in <code>.env.local</code> locally, or in Vercel for this environment) and redeploy: these values are built into the app, so a deployment made before they were added keeps showing this.
+        <p>This deployment is not connected to Supabase, so sign-in and email links cannot work yet:</p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          {supabaseProblems.map((p) => <li key={p}>{p}</li>)}
+        </ul>
+        <p className="mt-2">
+          Fix it in <code>.env.local</code> locally, or in Vercel → Settings → Environment Variables for this environment (Production or Preview), then redeploy. These values are built into the app, so a deployment made before they were fixed keeps showing this message.
+        </p>
       </InfoNote>
     </div>
   );
