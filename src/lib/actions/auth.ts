@@ -32,7 +32,8 @@ export async function signIn(_: ActionResult | null, formData: FormData): Promis
     await supabase.auth.signOut();
     if (profileError) {
       console.error("[sign in] profile read failed", profileError.code);
-      return fail("Your password is correct, but your portal profile could not be loaded. Please try again in a minute.");
+      // The database error code (e.g. 42501 = permission denied) is not secret and tells the academy what to fix.
+      return fail(`Your password is correct, but your portal profile could not be loaded (database error ${profileError.code ?? "unknown"}). Please contact the academy office.`);
     }
     if (!profile) {
       console.error("[sign in] no profile row for an existing auth user");
