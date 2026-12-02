@@ -25,14 +25,28 @@ export type Database = {
           Tables: {
             "academy_settings": {
                   Row: {
-                    "academy_name": string,"campus_latitude": number | null,"campus_longitude": number | null,"campus_radius_m": number,"certificate_signatory_name": string,"certificate_signatory_title": string,"checkin_opens_before_min": number,"grade_distinction_pct": number,"grade_merit_pct": number,"grade_pass_pct": number,"id": number,"late_attendance_weight": number,"late_submission_grace_days": number,"late_until_min": number,"late_within_grace_counts": boolean,"max_gps_accuracy_m": number,"min_assignment_score_pct": number,"min_attendance_pct": number,"min_capstone_score_pct": number,"min_final_assessment_pct": number,"min_on_time_assignments_pct": number,"points_allow_negative": boolean,"points_start_at": string,"present_until_min": number,"required_mini_projects": number,"support_email": string | null,"timezone": string,"updated_at": string,"updated_by": string | null,"weight_assignments": number,"weight_final_assessment": number,"weight_projects": number
+                    "academy_name": string,"campus_latitude": number | null,"campus_longitude": number | null,"campus_radius_m": number,"certificate_signatory_name": string,"certificate_signatory_title": string,"checkin_network_mode": string,"checkin_opens_before_min": number,"grade_distinction_pct": number,"grade_merit_pct": number,"grade_pass_pct": number,"id": number,"late_attendance_weight": number,"late_submission_grace_days": number,"late_until_min": number,"late_within_grace_counts": boolean,"max_gps_accuracy_m": number,"min_assignment_score_pct": number,"min_attendance_pct": number,"min_capstone_score_pct": number,"min_final_assessment_pct": number,"min_on_time_assignments_pct": number,"points_allow_negative": boolean,"points_start_at": string,"present_until_min": number,"required_mini_projects": number,"support_email": string | null,"timezone": string,"updated_at": string,"updated_by": string | null,"weight_assignments": number,"weight_final_assessment": number,"weight_projects": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "academy_name"?: string,"campus_latitude"?: number | null,"campus_longitude"?: number | null,"campus_radius_m"?: number,"certificate_signatory_name"?: string,"certificate_signatory_title"?: string,"checkin_opens_before_min"?: number,"grade_distinction_pct"?: number,"grade_merit_pct"?: number,"grade_pass_pct"?: number,"id"?: number,"late_attendance_weight"?: number,"late_submission_grace_days"?: number,"late_until_min"?: number,"late_within_grace_counts"?: boolean,"max_gps_accuracy_m"?: number,"min_assignment_score_pct"?: number,"min_attendance_pct"?: number,"min_capstone_score_pct"?: number,"min_final_assessment_pct"?: number,"min_on_time_assignments_pct"?: number,"points_allow_negative"?: boolean,"points_start_at"?: string,"present_until_min"?: number,"required_mini_projects"?: number,"support_email"?: string | null,"timezone"?: string,"updated_at"?: string,"updated_by"?: string | null,"weight_assignments"?: number,"weight_final_assessment"?: number,"weight_projects"?: number
+                    "academy_name"?: string,"campus_latitude"?: number | null,"campus_longitude"?: number | null,"campus_radius_m"?: number,"certificate_signatory_name"?: string,"certificate_signatory_title"?: string,"checkin_network_mode"?: string,"checkin_opens_before_min"?: number,"grade_distinction_pct"?: number,"grade_merit_pct"?: number,"grade_pass_pct"?: number,"id"?: number,"late_attendance_weight"?: number,"late_submission_grace_days"?: number,"late_until_min"?: number,"late_within_grace_counts"?: boolean,"max_gps_accuracy_m"?: number,"min_assignment_score_pct"?: number,"min_attendance_pct"?: number,"min_capstone_score_pct"?: number,"min_final_assessment_pct"?: number,"min_on_time_assignments_pct"?: number,"points_allow_negative"?: boolean,"points_start_at"?: string,"present_until_min"?: number,"required_mini_projects"?: number,"support_email"?: string | null,"timezone"?: string,"updated_at"?: string,"updated_by"?: string | null,"weight_assignments"?: number,"weight_final_assessment"?: number,"weight_projects"?: number
                   }
                   Update: {
-                    "academy_name"?: string,"campus_latitude"?: number | null,"campus_longitude"?: number | null,"campus_radius_m"?: number,"certificate_signatory_name"?: string,"certificate_signatory_title"?: string,"checkin_opens_before_min"?: number,"grade_distinction_pct"?: number,"grade_merit_pct"?: number,"grade_pass_pct"?: number,"id"?: number,"late_attendance_weight"?: number,"late_submission_grace_days"?: number,"late_until_min"?: number,"late_within_grace_counts"?: boolean,"max_gps_accuracy_m"?: number,"min_assignment_score_pct"?: number,"min_attendance_pct"?: number,"min_capstone_score_pct"?: number,"min_final_assessment_pct"?: number,"min_on_time_assignments_pct"?: number,"points_allow_negative"?: boolean,"points_start_at"?: string,"present_until_min"?: number,"required_mini_projects"?: number,"support_email"?: string | null,"timezone"?: string,"updated_at"?: string,"updated_by"?: string | null,"weight_assignments"?: number,"weight_final_assessment"?: number,"weight_projects"?: number
+                    "academy_name"?: string,"campus_latitude"?: number | null,"campus_longitude"?: number | null,"campus_radius_m"?: number,"certificate_signatory_name"?: string,"certificate_signatory_title"?: string,"checkin_network_mode"?: string,"checkin_opens_before_min"?: number,"grade_distinction_pct"?: number,"grade_merit_pct"?: number,"grade_pass_pct"?: number,"id"?: number,"late_attendance_weight"?: number,"late_submission_grace_days"?: number,"late_until_min"?: number,"late_within_grace_counts"?: boolean,"max_gps_accuracy_m"?: number,"min_assignment_score_pct"?: number,"min_attendance_pct"?: number,"min_capstone_score_pct"?: number,"min_final_assessment_pct"?: number,"min_on_time_assignments_pct"?: number,"points_allow_negative"?: boolean,"points_start_at"?: string,"present_until_min"?: number,"required_mini_projects"?: number,"support_email"?: string | null,"timezone"?: string,"updated_at"?: string,"updated_by"?: string | null,"weight_assignments"?: number,"weight_final_assessment"?: number,"weight_projects"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"academy_networks": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"is_active": boolean,"label": string,"network": unknown,"provider": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"is_active"?: boolean,"label": string,"network": unknown,"provider"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"is_active"?: boolean,"label"?: string,"network"?: unknown,"provider"?: string
                   }
                   Relationships: [
                     
@@ -195,14 +209,14 @@ isOneToOne: false
                   ]
                 },"attendance": {
                   Row: {
-                    "accuracy_m": number | null,"check_in_at": string | null,"created_at": string,"distance_m": number | null,"id": string,"latitude": number | null,"longitude": number | null,"marked_by": string | null,"session_id": string,"source": string,"status": string,"student_id": string,"updated_at": string
+                    "accuracy_m": number | null,"check_in_at": string | null,"client_ip": unknown,"created_at": string,"distance_m": number | null,"id": string,"latitude": number | null,"longitude": number | null,"marked_by": string | null,"session_id": string,"source": string,"status": string,"student_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accuracy_m"?: number | null,"check_in_at"?: string | null,"created_at"?: string,"distance_m"?: number | null,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"marked_by"?: string | null,"session_id": string,"source": string,"status": string,"student_id": string,"updated_at"?: string
+                    "accuracy_m"?: number | null,"check_in_at"?: string | null,"client_ip"?: unknown,"created_at"?: string,"distance_m"?: number | null,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"marked_by"?: string | null,"session_id": string,"source": string,"status": string,"student_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "accuracy_m"?: number | null,"check_in_at"?: string | null,"created_at"?: string,"distance_m"?: number | null,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"marked_by"?: string | null,"session_id"?: string,"source"?: string,"status"?: string,"student_id"?: string,"updated_at"?: string
+                    "accuracy_m"?: number | null,"check_in_at"?: string | null,"client_ip"?: unknown,"created_at"?: string,"distance_m"?: number | null,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"marked_by"?: string | null,"session_id"?: string,"source"?: string,"status"?: string,"student_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -429,14 +443,14 @@ isOneToOne: false
                   ]
                 },"check_in_attempts": {
                   Row: {
-                    "accuracy_m": number | null,"attempted_at": string,"distance_m": number | null,"id": number,"result": string,"session_id": string,"student_id": string
+                    "accuracy_m": number | null,"attempted_at": string,"client_ip": unknown,"distance_m": number | null,"id": number,"result": string,"session_id": string,"student_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accuracy_m"?: number | null,"attempted_at"?: string,"distance_m"?: number | null,"id"?: never,"result": string,"session_id": string,"student_id": string
+                    "accuracy_m"?: number | null,"attempted_at"?: string,"client_ip"?: unknown,"distance_m"?: number | null,"id"?: never,"result": string,"session_id": string,"student_id": string
                   }
                   Update: {
-                    "accuracy_m"?: number | null,"attempted_at"?: string,"distance_m"?: number | null,"id"?: never,"result"?: string,"session_id"?: string,"student_id"?: string
+                    "accuracy_m"?: number | null,"attempted_at"?: string,"client_ip"?: unknown,"distance_m"?: number | null,"id"?: never,"result"?: string,"session_id"?: string,"student_id"?: string
                   }
                   Relationships: [
                     {
@@ -1414,6 +1428,9 @@ isOneToOne: false
             "admit_student":
 { Args: { "p_address": string,"p_admission_date": string,"p_batch": string,"p_course": string,"p_date_of_birth"?: string,"p_email": string,"p_emergency_name": string,"p_emergency_phone": string,"p_fee_amount": number,"p_fee_due"?: string,"p_full_name": string,"p_phone": string,"p_status"?: string,"p_student_id"?: string }; Returns: Json
                            },
+"academy_network_match":
+{ Args: { "p_ip": string }; Returns: Json
+                           },
 "admin_account_status":
 { Args: Record<PropertyKey, never>; Returns: { "profile_id": string,"invited_at": string | null,"email_confirmed_at": string | null,"last_sign_in_at": string | null }[]
                            },
@@ -1618,6 +1635,9 @@ isOneToOne: false
                            },
 "student_check_in":
 { Args: { "p_accuracy": number,"p_lat": number,"p_lng": number,"p_session": string }; Returns: Json
+                           },
+"student_check_in_verified":
+{ Args: { "p_accuracy": number | null,"p_ip": string,"p_lat": number | null,"p_lng": number | null,"p_session": string,"p_user": string }; Returns: Json
                            },
 "student_in_batch":
 { Args: { "p_batch": string,"p_student": string }; Returns: boolean

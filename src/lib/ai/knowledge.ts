@@ -54,7 +54,7 @@ Accounts are created only by an admin through invitations; there is no public si
 - Removing a trainer from a batch is done from the same Trainers card (they lose access to that batch's students).
 
 ### Mark attendance
-- Students check in themselves from their Timetable page with GPS ("Check in now"). Check-in opens 15 minutes before class (setting). Arriving 0–14 min after start = Present, 15–30 min = Late, later = Absent (all editable in Settings). They must be within the campus radius (default 150 m).
+- Students check in themselves from their Timetable page with GPS ("Check in now"). Check-in opens 15 minutes before class (setting). Arriving 0–14 min after start = Present, 15–30 min = Late, later = Absent (all editable in Settings). They must be within the campus radius (default 150 m). Admins can also require the academy WiFi (Settings → Attendance WiFi): then a check-in counts only when the phone is on a Briwon Airtel/Jio WiFi listed there, checked by the public IP address on the server. Modes: off (GPS only), WiFi only, WiFi + GPS. If the academy IP changes, open that page on the academy WiFi and tap "Add this WiFi".
 - Staff: Sessions & Attendance → open the session → Attendance register. Students who checked in appear automatically; mark the rest and press "Save attendance".
 - Changing attendance that is already recorded needs a reason and an admin's approval ("Correct" → "Send for approval"). Admins approve correction requests and student leave requests under Corrections & Leave (/admin/attendance). Approved leave counts as Excused.
 - A session can be rescheduled, marked completed or cancelled from its page. Cancelled sessions do not count towards attendance.

@@ -26,6 +26,14 @@ Reference for whoever maintains the Briwon Academy Student Portal. For setup see
 - An admin cannot deactivate or change the role of their own account (database guard). Admin accounts cannot be created from the portal.
 - Invites, reset emails and setup links are logged (`invite`, `password_reset_sent`, `setup_link`) and limited to 30 per admin per hour.
 
+## Attendance only on the academy WiFi (Admin → Settings → Attendance WiFi)
+
+- A browser cannot read the WiFi name, so the check uses the **public IP address** the check-in request comes from. Everyone on the academy router shares that address (IPv4), or one IPv6 `/64` range.
+- `academy_networks` (admin only) lists the allowed addresses/ranges, with provider Airtel / Jio / Other and an on/off switch. `academy_settings.checkin_network_mode` is `off` (GPS only, the old behaviour), `wifi` (network only, no location asked) or `wifi_and_gps`.
+- The portal server reads the IP from Vercel's `x-real-ip` / `x-forwarded-for` (set by Vercel, not the browser) and calls `student_check_in_verified`, which only the service role can execute, so a student cannot claim a fake IP. The old `student_check_in` RPC refuses while WiFi is required. Needs `SUPABASE_SERVICE_ROLE_KEY`.
+- The IP is stored on `check_in_attempts.client_ip` and `attendance.client_ip`. The page shows blocked check-ins of the last 7 days by IP, which is how you notice that the academy's address changed.
+- Home broadband IPs from Airtel and Jio are usually **dynamic** (they can change after a router restart). Ask the provider for a static IP, or re-add the address with "Add this WiFi" when it changes.
+
 ## Business rules and defaults
 
 Every value below is editable by an admin in **Settings**, and each change is kept in the settings history.
