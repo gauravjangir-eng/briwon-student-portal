@@ -1221,6 +1221,52 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"referral_codes": {
+                  Row: {
+                    "code": string,"created_at": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"created_at"?: string,"student_id": string
+                  }
+                  Update: {
+                    "code"?: string,"created_at"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "referral_codes_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: true
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"referrals": {
+                  Row: {
+                    "admin_note": string | null,"city": string | null,"course_id": string | null,"created_at": string,"email": string | null,"full_name": string,"id": string,"ip_hash": string | null,"message": string | null,"phone": string,"referrer_student_id": string,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "admin_note"?: string | null,"city"?: string | null,"course_id"?: string | null,"created_at"?: string,"email"?: string | null,"full_name": string,"id"?: string,"ip_hash"?: string | null,"message"?: string | null,"phone": string,"referrer_student_id": string,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "admin_note"?: string | null,"city"?: string | null,"course_id"?: string | null,"created_at"?: string,"email"?: string | null,"full_name"?: string,"id"?: string,"ip_hash"?: string | null,"message"?: string | null,"phone"?: string,"referrer_student_id"?: string,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "referrals_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "referrals_referrer_student_id_fkey"
+      columns: ["referrer_student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"student_documents": {
                   Row: {
                     "created_at": string,"doc_type": string,"file_name": string,"file_path": string,"id": string,"mime_type": string,"size_bytes": number,"student_id": string,"uploaded_by": string | null,"verified": boolean
@@ -1451,6 +1497,14 @@ isOneToOne: false
                            },
 "my_role":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"my_referral_code":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"my_referrals":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "course_name": string,"created_at": string,"full_name": string,"id": string,"status": string
+            }[]
                            },
 "my_student_id":
 { Args: Record<PropertyKey, never>; Returns: string

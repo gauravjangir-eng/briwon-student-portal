@@ -17,7 +17,7 @@ Accounts are created only by an admin through invitations; there is no public si
 ## Navigation (left sidebar)
 - Dashboard (/admin): key numbers, charts, upcoming sessions, recent activity and pending approvals.
 - Points (highlighted, near the top): Points Overview (/admin/points: top students, totals, deduction requests, reminders), Student Points (/academics/points: balances per student), Points Rules (/admin/points/rules).
-- People: User Management (/admin/users), Students (/students), Add Student (/admin/students/new), Trainers & Mentors (/admin/trainers).
+- People: User Management (/admin/users), Students (/students), Add Student (/admin/students/new), Trainers & Mentors (/admin/trainers), Referrals (/admin/referrals).
 - Academics: Courses & Modules (/admin/courses), Batches (/admin/batches), Sessions & Attendance (/academics/sessions), Corrections & Leave (/admin/attendance), Assignments (/academics/assignments), Projects (/academics/projects), Assessments (/academics/assessments).
 - Fees & Outcomes: Fees (/admin/fees), Certificates (/admin/certificates), Internships (/academics/internships), Placements (/admin/placements).
 - Academy: Announcements (/announcements), Reports (/admin/reports), Audit Log (/admin/audit), Settings (/admin/settings).
@@ -92,6 +92,9 @@ The Certificates page calculates this for every student. Nothing is issued autom
 - Tabs for Students and Mentors. Account status: Not invited → Invited → Active; Inactive means an admin switched access off (records are kept).
 - "Share access" copies the login URL, ID and email. For people who have not accepted: Resend invitation or a one-time setup link (for WhatsApp/SMS). For active people: Email a password reset link.
 - Mentor IDs look like BRI-M-2026-0001. Admin accounts cannot be created from the portal, and an admin cannot deactivate their own account.
+
+### Student referrals (/admin/referrals)
+Every student has a personal referral link under "Refer a friend" (/student/referrals) that they can copy or share on WhatsApp. A friend who opens it fills a short form (name, phone, optional email, city, course and message). Each referral shows who referred them; admins set the status New → Contacted → Joined / Not interested and can keep a private note. The student sees their referrals' names and statuses, and is notified when one is contacted or joins. Rewards for students are handled offline; the portal stores no reward amounts.
 
 ### Internships and placements
 - Internships (/academics/internships): create an internship (student, organization, mentor, dates); students submit weekly reports, mentors review them, track tasks and approve completion.

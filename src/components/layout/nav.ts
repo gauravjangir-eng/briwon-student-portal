@@ -1,6 +1,6 @@
 import {
   Award, BarChart3, Coins, BookOpen, Briefcase, CalendarDays, CalendarCheck, ClipboardCheck, ClipboardList, FileText, FolderKanban,
-  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Trophy, SlidersHorizontal, Wallet, Layers, Plane, IdCard, Building2,
+  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Trophy, SlidersHorizontal, Wallet, Layers, Plane, IdCard, Building2, Gift,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/auth";
@@ -24,6 +24,7 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/students", label: "Students", icon: Users },
       { href: "/admin/students/new", label: "Add Student", icon: UserPlus },
       { href: "/admin/trainers", label: "Trainers & Mentors", icon: UserSquare2 },
+      { href: "/admin/referrals", label: "Referrals", icon: Gift },
     ] },
     { title: "Academics", items: [
       { href: "/admin/courses", label: "Courses & Modules", icon: BookOpen },
@@ -83,6 +84,7 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/student/placement", label: "Placement", icon: Building2 },
       { href: "/student/documents", label: "Documents", icon: ShieldCheck },
       { href: "/student/profile", label: "Profile & ID", icon: IdCard },
+      { href: "/student/referrals", label: "Refer a friend", icon: Gift },
     ] },
     { items: [{ href: "/announcements", label: "Announcements", icon: Megaphone }] },
   ],
