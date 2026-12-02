@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmAction, Dialog, SubmitButton } from "@/components/ui/client";
 import { createSetupLink, decideDeviceRequest, generateLogin, resendInvitation, resetDevice, sendPasswordReset, setUserActive } from "@/lib/actions/users";
 import type { AccountStatus } from "@/lib/accounts";
+import { InviteButton } from "@/components/access-panel";
 
 export type UserRow = {
   kind: "student" | "mentor";
@@ -185,7 +186,8 @@ export function ShareAccess({ row, loginUrl }: { row: UserRow; loginUrl: string 
               <p className="text-xs font-semibold uppercase tracking-wide text-muted">Or by email</p>
               {notAccepted ? (
                 <>
-                  <RunAction action={resendInvitation} row={row} pendingText="Sending…"><Mail /> {row.status === "not_invited" ? "Send invitation email" : "Resend invitation email"}</RunAction>
+                  <InviteButton action={resendInvitation} fields={{ kind: row.kind, id: row.id }} className="w-full justify-start"
+                    label={<><Mail /> {row.status === "not_invited" ? "Give access (email + WhatsApp)" : "Resend access (email + WhatsApp)"}</>} />
                   <SetupLink row={row} />
                 </>
               ) : (

@@ -34,6 +34,7 @@ Buttons and menu names below match the Supabase and Vercel dashboards as of late
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | No (RLS protects data) | staging project → Project Settings → API Keys → **Publishable** key (or legacy *anon*) |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Yes** | staging project → Project Settings → API Keys → **Secret** key (or legacy *service_role*). Mark **Sensitive** in Vercel. Never add a `NEXT_PUBLIC_` prefix. |
 | `NEXT_PUBLIC_SITE_URL` | No | The preview address (Part C, step 4) |
+| `SMTP_USER`, `SMTP_PASS` | `SMTP_PASS` **Yes** | Optional, free. A Gmail address and its App Password, so the portal sends the "aapko access diya gaya hai" email itself. Without them Supabase's built-in email is used, which only reaches the Supabase project's own team members. |
 
 The secret key is read only in `src/lib/supabase/admin.ts`, which is marked server-only, so the build fails if browser code ever imports it.
 
