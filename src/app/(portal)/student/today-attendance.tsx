@@ -28,9 +28,13 @@ const STATUS_STYLE: Record<string, string> = {
  * a big check-in button while check-in is open. The rules (time window, location / WiFi, one
  * check-in per class) are checked on the server and in the database, never here.
  */
-export function TodayAttendanceCard({ dateLabel, sessions, next, totals, needsLocation, wifiRequired }: {
+export type RecentMark = { status: string; check_in_at: string | null; title: string; starts_at: string | null };
+
+export function TodayAttendanceCard({ dateLabel, sessions, next, totals, needsLocation, wifiRequired, recent = [] }: {
   dateLabel: string; sessions: TodaySession[]; next: { title: string; starts_at: string } | null;
   totals: AttendanceTotals | null; needsLocation: boolean; wifiRequired: boolean;
+  /** Last few attendance records (newest first) */
+  recent?: RecentMark[];
 }) {
   // Status saved in this visit, shown at once while the page refreshes.
   const [saved, setSaved] = useState<Record<string, { status: string; at: string }>>({});
@@ -112,6 +116,19 @@ export function TodayAttendanceCard({ dateLabel, sessions, next, totals, needsLo
             <dt className="text-muted">Total classes</dt><dd className="text-right font-semibold">{totals?.total ?? 0}</dd>
           </dl>
           <p className="mt-2 text-xs text-muted">Minimum 75% needed for the certificate.</p>
+          {recent.length > 0 && (
+            <div className="mt-4 border-t border-line pt-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Recent</p>
+              <ul className="mt-1.5 space-y-1.5 text-sm">
+                {recent.map((r, i) => (
+                  <li key={i} className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate">{r.starts_at ? formatDay(r.starts_at) : ""} · {r.title}</span>
+                    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ring-1", STATUS_STYLE[r.status] ?? STATUS_STYLE.not_marked)}>{humanize(r.status)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <Link href="/student/attendance" className="mt-3 inline-block text-sm font-medium text-brand-700 hover:underline">Attendance history →</Link>
         </div>
       </div>

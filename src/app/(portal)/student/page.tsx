@@ -40,11 +40,13 @@ export default async function StudentDashboard() {
     supabase.from("announcements").select("id, title, body, published_at").order("is_pinned", { ascending: false }).order("published_at", { ascending: false }).limit(2),
   ]);
   // Today's attendance card (shown first). Same rules as the Timetable page; the check-in itself is validated on the server.
-  const [st, sum, { data: todays }] = await Promise.all([
+  const [st, sum, { data: todays }, { data: recent }] = await Promise.all([
     settings(supabase),
     attendanceSummary(supabase, user.studentId, en.batch_id),
     supabase.from("class_sessions").select("id, title, starts_at, ends_at, location, status, modules(title)").eq("batch_id", en.batch_id)
       .gte("starts_at", academyLocalToIso(today, "00:00")).lte("starts_at", academyLocalToIso(today, "23:59")).order("starts_at"),
+    supabase.from("attendance").select("status, check_in_at, class_sessions(title, starts_at)").eq("student_id", user.studentId)
+      .order("created_at", { ascending: false }).limit(5),
   ]);
   const { data: todayMarks } = todays?.length
     ? await supabase.from("attendance").select("session_id, status, check_in_at").eq("student_id", user.studentId).in("session_id", todays.map((t) => t.id))
@@ -72,6 +74,16 @@ export default async function StudentDashboard() {
 
   return (
     <>
+      <TodayAttendanceCard
+        dateLabel={formatDate(new Date(), { weekday: "long", day: "2-digit", month: "short", year: undefined })}
+        sessions={todaySessions}
+        next={nextClass ? { title: nextClass.title, starts_at: nextClass.starts_at } : null}
+        totals={sum ? { pct: sum.pct, present: sum.present, late: sum.late, absent: sum.absent, excused: sum.excused, total: sum.total } : null}
+        needsLocation={st.checkin_network_mode !== "wifi"}
+        wifiRequired={(st.checkin_network_mode ?? "off") !== "off"}
+        recent={(recent ?? []).map((r) => ({ status: r.status, check_in_at: r.check_in_at, title: r.class_sessions?.title ?? "Class", starts_at: r.class_sessions?.starts_at ?? null }))}
+      />
+
       <div className="brand-gradient relative mb-6 overflow-hidden rounded-2xl p-6 text-white sm:p-8">
         <div className="grid-pattern absolute inset-0" aria-hidden />
         <div className="relative flex flex-wrap items-end justify-between gap-4">
@@ -87,14 +99,6 @@ export default async function StudentDashboard() {
         </div>
       </div>
 
-      <TodayAttendanceCard
-        dateLabel={formatDate(new Date(), { weekday: "long", day: "2-digit", month: "short", year: undefined })}
-        sessions={todaySessions}
-        next={nextClass ? { title: nextClass.title, starts_at: nextClass.starts_at } : null}
-        totals={sum ? { pct: sum.pct, present: sum.present, late: sum.late, absent: sum.absent, excused: sum.excused, total: sum.total } : null}
-        needsLocation={st.checkin_network_mode !== "wifi"}
-        wifiRequired={(st.checkin_network_mode ?? "off") !== "off"}
-      />
 
       {att > 0 && elig && att < 75 && elig.metrics.attendance.total >= 4 && <div className="mb-6"><InfoNote tone="amber">Your attendance is {pct(att, 1)}. You need at least 75% to be eligible for your certificate.</InfoNote></div>}
 
