@@ -107,7 +107,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title="User management" description="Portal accounts for students and mentors. Generate a login ID and password, or send an email invitation. Each account works on one device at a time."
+      <PageHeader title="User management" description="Portal accounts for students and mentors. People get an invitation (email + WhatsApp) and set their own password. Each account works on one device at a time."
         actions={tab === "students"
           ? <Button asChild><Link href="/admin/students/new"><UserPlus /> New student</Link></Button>
           : <Dialog wide title="New mentor" description="A Mentor ID like BRI-M-2026-0001 is created automatically." trigger={<Button><UserPlus /> New mentor</Button>}><MentorForm batches={batches} canInvite={canInvite} /></Dialog>} />
