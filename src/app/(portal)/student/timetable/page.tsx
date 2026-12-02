@@ -1,4 +1,4 @@
-import { CalendarDays, MapPin, Video } from "lucide-react";
+import { CalendarDays, MapPin, Video, Wifi } from "lucide-react";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { currentEnrollment, settings } from "@/lib/queries";
@@ -39,7 +39,8 @@ export default async function TimetablePage() {
       <div className="mb-6">
         <InfoNote>
           <MapPin className="mr-1 inline size-4" /> Check in from {st.checkin_opens_before_min} min before class. Up to {st.present_until_min} min after the start counts as <b>Present</b>, up to {st.late_until_min} min as <b>Late</b>, later is <b>Absent</b>.
-          Your location is read once when you tap “Check in” and is checked against the academy location ({st.campus_radius_m} m radius). We never track you continuously.
+          {st.checkin_network_mode !== "wifi" && <> Your location is read once when you tap “Check in” and is checked against the academy location ({st.campus_radius_m} m radius). We never track you continuously.</>}
+          {st.checkin_network_mode !== "off" && <> <Wifi className="mx-1 inline size-4" /><b>Connect to the Briwon WiFi (Airtel or Jio) before you check in.</b> Attendance from mobile data or any other internet does not count.</>}
         </InfoNote>
       </div>
       {!sessions?.length ? <Card><EmptyState icon={CalendarDays} title="No classes in the next three weeks" /></Card> : (
@@ -62,7 +63,7 @@ export default async function TimetablePage() {
                       <div className="flex items-center gap-2">
                         {s.status === "cancelled" ? <StatusBadge status="cancelled" />
                           : a ? <><StatusBadge status={a.status} />{a.check_in_at && <span className="text-xs text-muted">at {formatTime(a.check_in_at)}</span>}</>
-                          : isOpen(s) ? <CheckInButton sessionId={s.id} />
+                          : isOpen(s) ? <CheckInButton sessionId={s.id} needsLocation={st.checkin_network_mode !== "wifi"} />
                           : new Date(s.ends_at).getTime() < now ? <span className="text-xs text-muted">Not marked</span>
                           : <span className="text-xs text-muted">Check-in opens {formatTime(new Date(new Date(s.starts_at).getTime() - openBefore))}</span>}
                       </div>
