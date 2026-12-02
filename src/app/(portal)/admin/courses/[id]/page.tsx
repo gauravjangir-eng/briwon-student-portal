@@ -10,7 +10,7 @@ import { ActionForm, ConfirmAction, Dialog, FormField, SubmitButton } from "@/co
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { addModuleResource, deleteModule, deleteModuleResource, moveModule, saveModule } from "@/lib/actions/catalog";
 import { RESOURCE_KINDS } from "@/lib/validation";
-import { formatCurrency, formatDate, humanize } from "@/lib/utils";
+import { formatDate, humanize } from "@/lib/utils";
 import { CourseForm } from "../course-form";
 import Link from "next/link";
 
@@ -30,7 +30,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
 
   return (
     <>
-      <PageHeader back={{ href: "/admin/courses", label: "Courses" }} title={c.name} description={<><span className="font-mono">{c.code}</span> · {c.duration_weeks} weeks · {formatCurrency(c.fee_amount)}</>}
+      <PageHeader back={{ href: "/admin/courses", label: "Courses" }} title={c.name} description={<><span className="font-mono">{c.code}</span> · {c.duration_weeks} weeks</>}
         actions={<Dialog wide title="Edit course" trigger={<Button variant="outline"><Pencil /> Edit course</Button>}><CourseForm c={c} /></Dialog>} />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">

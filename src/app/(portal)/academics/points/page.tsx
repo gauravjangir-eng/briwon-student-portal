@@ -9,6 +9,7 @@ import { FilterBar } from "@/components/ui/filter-bar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { PointsHistory, PointsStaffActions, PointsStats } from "@/components/points";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Student points" };
 
@@ -39,8 +40,8 @@ export default async function PointsPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title="Student points" description={isAdmin ? "Balances for every student. Rules and deduction requests are under Points & rules." : "Points for the students in your batches. Bonuses apply at once; deductions go to an admin for approval."}
-        actions={isAdmin && <Button asChild variant="outline"><Link href="/admin/points">Points & rules</Link></Button>} />
+      <PageHeader title="Student points" description={isAdmin ? "Balances for every student. Top students, deduction requests and reminders are under Points Overview." : "Points for the students in your batches. Bonuses apply at once; deductions go to an admin for approval."}
+        actions={isAdmin && <Button asChild variant="outline"><Link href="/admin/points">Points overview</Link></Button>} />
       {focus && focusStudent && (
         <Card className="mb-6">
           <CardHeader title={`${focusStudent.full_name} · ${focusStudent.student_code}`} description="Full points history"
@@ -61,7 +62,7 @@ export default async function PointsPage({ searchParams }: { searchParams: Promi
                   return (
                     <TR key={s.id}>
                       <TD><Link href={`/academics/points?student=${s.id}`} className="font-semibold text-brand-700 hover:underline">{s.full_name}</Link><p className="font-mono text-xs text-muted">{s.student_code}</p></TD>
-                      <TD className="text-right font-display text-lg font-bold">{sum?.balance ?? 0}</TD>
+                      <TD className="text-right"><span className={cn("inline-block min-w-12 rounded-full px-2.5 py-0.5 text-center font-display text-base font-bold tabular-nums", (sum?.balance ?? 0) > 0 ? "bg-amber-100 text-amber-900" : (sum?.balance ?? 0) < 0 ? "bg-red-100 text-red-800" : "bg-slate-100 text-slate-600")}>{sum?.balance ?? 0}</span></TD>
                       <TD className="text-right text-emerald-700">+{sum?.earned ?? 0}</TD>
                       <TD className="text-right text-red-700">-{sum?.deducted ?? 0}</TD>
                       <TD><div className="flex justify-end">{maxBonus > 0 ? <PointsStaffActions studentId={s.id} isAdmin={isAdmin} maxBonus={maxBonus} /> : <Button asChild size="sm" variant="ghost"><Link href={`/academics/points?student=${s.id}`}>History</Link></Button>}</div></TD>

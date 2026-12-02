@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 export function BrandMark({ className }: { className?: string }) {
@@ -10,13 +11,21 @@ export function BrandMark({ className }: { className?: string }) {
   );
 }
 
-export function BrandLogo({ light = false }: { light?: boolean }) {
+/** The Briwon Academy logo (public/brand). `light` is the white version for dark backgrounds. */
+export function BrandLogo({ light = false, large = false, className }: { light?: boolean; large?: boolean; className?: string }) {
   return (
-    <span className="flex items-center gap-2.5">
-      <BrandMark />
-      <span className="leading-tight">
-        <span className={cn("block font-display text-[15px] font-bold", light ? "text-white" : "text-brand-700")}>Briwon Academy</span>
-        <span className={cn("block text-[11px] font-medium uppercase tracking-[0.14em]", light ? "text-brand-200" : "text-brand-400")}>Student Portal</span>
+    <span className={cn("flex items-center gap-3", className)}>
+      <Image
+        src={light ? "/brand/briwon-logo-light.png" : "/brand/briwon-logo.png"}
+        alt="Briwon Academy"
+        width={150}
+        height={75}
+        priority
+        unoptimized
+        className={large ? "h-14 w-auto" : "h-11 w-auto"}
+      />
+      <span className={cn("border-l pl-3 text-[10px] font-semibold uppercase leading-tight tracking-[0.14em]", light ? "border-white/20 text-brand-200" : "border-line text-brand-400")}>
+        Student<br />Portal
       </span>
     </span>
   );

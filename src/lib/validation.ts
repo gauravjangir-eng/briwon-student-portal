@@ -83,7 +83,6 @@ export const courseSchema = z.object({
   learning_objectives: z.string().optional().transform((v) => (v ?? "").split(/\r?\n/).map((l) => l.replace(/^\s*[-*•]\s*/, "").trim()).filter(Boolean))
     .pipe(z.array(z.string().max(300, "Keep each objective under 300 characters")).max(30, "Use at most 30 objectives")),
   duration_weeks: z.coerce.number({ message: "Enter the duration in weeks" }).int("Use whole weeks").min(1, "At least 1 week").max(260, "At most 260 weeks"),
-  fee_amount: money,
   status: z.enum(["active", "archived"]).default("active"),
 });
 

@@ -1517,6 +1517,9 @@ isOneToOne: false
 "points_review_request":
 { Args: { "p_approve": boolean,"p_note": string,"p_request": string }; Returns: undefined
                            },
+"points_send_reminders":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "points_start":
 { Args: Record<PropertyKey, never>; Returns: string
                            },

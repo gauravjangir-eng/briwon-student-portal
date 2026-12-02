@@ -17,42 +17,45 @@ export type CurrentUser = {
   hasMfa: boolean;
 };
 
-/** Reads the signed-in user (validated with Supabase Auth) and their profile. Cached per request. */
+/**
+ * Reads the signed-in user and their profile. Cached per request.
+ *
+ * Speed: the session token is checked with `getClaims()`, which verifies the JWT signature locally
+ * (Supabase's public signing keys are fetched once and cached) instead of a round trip to Supabase Auth
+ * on every page. Projects still on the legacy shared secret fall back to the same server check as
+ * before, so this is never less safe. The profile, student and trainer rows come back in one query.
+ */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!isSupabaseConfigured) return null;
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
+  const { data: claimsData, error } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims;
+  if (error || !claims?.sub) return null;
   // Two-step sign-in set up but no code entered yet: not signed in as far as the portal is concerned
   // (the middleware sends the browser to /mfa; this also covers server actions and API routes).
+  // Read from the session, no network call.
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") return null;
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, full_name, email, is_active")
-    .eq("id", user.id)
+    .select("role, full_name, email, is_active, students!students_profile_id_fkey(id), trainers!trainers_profile_id_fkey(id)")
+    .eq("id", claims.sub)
     .maybeSingle();
   if (!profile || !profile.is_active) return null;
 
-  let studentId: string | null = null;
-  let trainerId: string | null = null;
-  if (profile.role === "student") {
-    const { data } = await supabase.from("students").select("id").eq("profile_id", user.id).maybeSingle();
-    studentId = data?.id ?? null;
-  } else if (profile.role === "trainer") {
-    const { data } = await supabase.from("trainers").select("id").eq("profile_id", user.id).maybeSingle();
-    trainerId = data?.id ?? null;
-  }
+  const one = (v: { id: string } | { id: string }[] | null | undefined) => (Array.isArray(v) ? v[0]?.id : v?.id) ?? null;
+  const role = profile.role as Role;
 
   return {
-    id: user.id,
+    id: claims.sub,
     email: profile.email,
-    role: profile.role as Role,
+    role,
     fullName: profile.full_name || profile.email,
-    studentId,
-    trainerId,
-    hasMfa: (user.factors ?? []).some((f) => f.status === "verified"),
+    studentId: role === "student" ? one(profile.students) : null,
+    trainerId: role === "trainer" ? one(profile.trainers) : null,
+    // nextLevel is aal2 only when the user has a verified authenticator
+    hasMfa: aal?.nextLevel === "aal2",
   };
 });
 

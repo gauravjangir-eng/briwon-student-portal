@@ -42,7 +42,7 @@ function pageSuggestion(path: string): string | null {
     ["/academics/assignments", "How do late submissions work?"],
     ["/admin/certificates", "Why is a student not eligible for a certificate?"],
     ["/admin/users", "How do I resend an invitation?"],
-    ["/admin/leads", "How do I turn an enquiry into a student?"],
+    ["/admin/points", "How do points reminders work?"],
     ["/admin/settings", "Which settings affect certificate eligibility?"],
     ["/admin/attendance", "How do I approve a leave request?"],
   ];

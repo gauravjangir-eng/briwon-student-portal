@@ -118,6 +118,13 @@ export function ActionForm({
   );
 }
 
+/** Just the server-side error for one field of the surrounding ActionForm (for inputs laid out in a table). */
+export function FieldError({ name }: { name: string }) {
+  const state = React.useContext(FormStateContext);
+  const msg = state?.errors?.[name]?.[0];
+  return msg ? <p className="mt-1 text-xs text-red-600" role="alert">{msg}</p> : null;
+}
+
 /** Field that shows server-side validation errors from the surrounding ActionForm. */
 export function FormField(props: Omit<React.ComponentProps<typeof Field>, "error">) {
   const state = React.useContext(FormStateContext);

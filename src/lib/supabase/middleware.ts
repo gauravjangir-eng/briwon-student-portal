@@ -19,8 +19,12 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // Do not remove: refreshes the session and validates the JWT with Supabase Auth.
-  const { data: { user } } = await supabase.auth.getUser();
+  // Do not remove: refreshes the session when it has expired and validates the JWT.
+  // getClaims() checks the signature locally with Supabase's cached public keys, so this no longer
+  // costs a round trip to Supabase Auth on every request and link prefetch (the main source of
+  // lag when moving between pages). Legacy shared-secret projects fall back to the server check.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const user = claimsData?.claims?.sub ? claimsData.claims : null;
 
   const path = request.nextUrl.pathname;
   if (!user && PROTECTED.some((p) => path === p || path.startsWith(p + "/"))) {

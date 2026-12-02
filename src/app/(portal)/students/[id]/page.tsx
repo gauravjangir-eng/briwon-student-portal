@@ -34,7 +34,7 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
   if (!s) notFound();
 
   const [{ data: enrollments }, { data: subs }, { data: projects }, { data: results }, { data: fees }, { data: docs }, { data: internships }, { data: placements }, { data: profile }, batches] = await Promise.all([
-    supabase.from("enrollments").select("id, status, enrolled_on, ended_on, notes, batch_id, course_id, transferred_from, batches(code, name), courses(name, fee_amount)").eq("student_id", id).order("created_at", { ascending: false }),
+    supabase.from("enrollments").select("id, status, enrolled_on, ended_on, notes, batch_id, course_id, transferred_from, batches(code, name), courses(name)").eq("student_id", id).order("created_at", { ascending: false }),
     supabase.from("submissions").select("id, status, marks, is_late, submitted_at, assignments(id, title, max_marks, deadline, is_required)").eq("student_id", id).order("submitted_at", { ascending: false }),
     supabase.from("project_submissions").select("id, status, marks, presentation_status, projects(title, kind, max_marks)").eq("student_id", id),
     supabase.from("assessment_results").select("id, score, assessments(title, max_marks, is_final, assessment_type, assessment_date)").eq("student_id", id),
@@ -138,7 +138,7 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
                       </Select>
                     </FormField>
                     <div className="grid gap-4 sm:grid-cols-2">
-                      <FormField label="Course fee (₹)" name="fee_amount" required><Input id="fee_amount" name="fee_amount" type="number" min={0} step="1" /></FormField>
+                      <FormField label="Fee amount (₹)" name="fee_amount" required><Input id="fee_amount" name="fee_amount" type="number" min={0} step="1" /></FormField>
                       <FormField label="Fee due date" name="fee_due"><Input id="fee_due" name="fee_due" type="date" /></FormField>
                     </div>
                     <div className="flex justify-end"><SubmitButton>Enroll student</SubmitButton></div>

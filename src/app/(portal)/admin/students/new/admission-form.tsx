@@ -10,14 +10,14 @@ import { admitStudent, checkAdmissionEmail } from "@/lib/actions/admin";
 import { todayInAcademy } from "@/lib/utils";
 
 export type AdmissionInitial = { lead_id: string; full_name: string; email: string | null; phone: string; course_id: string | null };
-type Props = { courses: { id: string; name: string; fee: number }[]; batches: { id: string; label: string; course_id: string }[]; canInvite: boolean; initial?: AdmissionInitial; studentId: string };
+type Props = { courses: { id: string; name: string }[]; batches: { id: string; label: string; course_id: string }[]; canInvite: boolean; initial?: AdmissionInitial; studentId: string };
 
 export function AdmissionForm({ courses, batches, canInvite, initial, studentId }: Props) {
   const [state, action, isPending] = useActionState(admitStudent, null);
   const { onSubmit, busy } = useUploadingSubmit(action, isPending);
   const initialCourse = initial?.course_id && courses.some((c) => c.id === initial.course_id) ? initial.course_id : "";
   const [course, setCourse] = useState(initialCourse);
-  const [fee, setFee] = useState(initialCourse ? String(courses.find((c) => c.id === initialCourse)!.fee) : "");
+  const [fee, setFee] = useState("");
   const router = useRouter();
   const { ref } = useKeepFormValues();
   const e = state?.errors ?? {};
@@ -67,7 +67,7 @@ export function AdmissionForm({ courses, batches, canInvite, initial, studentId 
         <CardHeader title="Course, batch & fees" />
         <CardBody className="grid gap-4 sm:grid-cols-2">
           <Field label="Course" name="course_id" required error={e.course_id}>
-            <Select id="course_id" name="course_id" value={course} onChange={(ev) => { setCourse(ev.target.value); const c = courses.find((x) => x.id === ev.target.value); if (c) setFee(String(c.fee)); }}>
+            <Select id="course_id" name="course_id" value={course} onChange={(ev) => setCourse(ev.target.value)}>
               <option value="" disabled>Select a course</option>
               {courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
@@ -82,7 +82,7 @@ export function AdmissionForm({ courses, batches, canInvite, initial, studentId 
           <Field label="Student status" name="status" error={e.status}>
             <Select id="status" name="status" defaultValue="active"><option value="active">Active</option><option value="inactive">Inactive</option></Select>
           </Field>
-          <Field label="Fee amount (₹)" name="fee_amount" required error={e.fee_amount} hint="Defaults to the course fee. Status starts as Pending until a payment is recorded.">
+          <Field label="Fee amount (₹)" name="fee_amount" required error={e.fee_amount} hint="The fee agreed with this student. Status starts as Pending until a payment is recorded.">
             <Input id="fee_amount" name="fee_amount" type="number" min={0} step="1" value={fee} onChange={(ev) => setFee(ev.target.value)} />
           </Field>
           <Field label="Fee due date" name="fee_due" error={e.fee_due}><Input id="fee_due" name="fee_due" type="date" /></Field>

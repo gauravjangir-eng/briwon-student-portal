@@ -16,16 +16,17 @@ Accounts are created only by an admin through invitations; there is no public si
 
 ## Navigation (left sidebar)
 - Dashboard (/admin): key numbers, charts, upcoming sessions, recent activity and pending approvals.
-- People: User Management (/admin/users), Students (/students), Enquiries (/admin/leads), Add Student (/admin/students/new), Trainers & Mentors (/admin/trainers).
+- Points (highlighted, near the top): Points Overview (/admin/points: top students, totals, deduction requests, reminders), Student Points (/academics/points: balances per student), Points Rules (/admin/points/rules).
+- People: User Management (/admin/users), Students (/students), Add Student (/admin/students/new), Trainers & Mentors (/admin/trainers).
 - Academics: Courses & Modules (/admin/courses), Batches (/admin/batches), Sessions & Attendance (/academics/sessions), Corrections & Leave (/admin/attendance), Assignments (/academics/assignments), Projects (/academics/projects), Assessments (/academics/assessments).
 - Fees & Outcomes: Fees (/admin/fees), Certificates (/admin/certificates), Internships (/academics/internships), Placements (/admin/placements).
-- Academy: Announcements (/announcements), Points & Rules (/admin/points), Reports (/admin/reports), Audit Log (/admin/audit), Settings (/admin/settings).
+- Academy: Announcements (/announcements), Reports (/admin/reports), Audit Log (/admin/audit), Settings (/admin/settings).
 - Top bar: search (students by name, Student ID, email or phone, or jump to a page; Ctrl+K), notifications bell, profile menu (Account & security for password and two-step sign-in, Academy settings, Sign out).
 - The sidebar can be collapsed with the "Collapse" button at its bottom; on phones it opens from the menu button.
 
 ## Recommended setup order for a new academy
 1. Settings: check academy name, campus location (for GPS check-in), attendance timings and certificate rules.
-2. Courses & Modules: create a course (name, duration, fee), then add modules in teaching order.
+2. Courses & Modules: create a course (code, name, duration), then add modules in teaching order.
 3. Trainers & Mentors (or User Management → Mentors tab → New mentor): add trainers and invite them.
 4. Batches: create a batch for the course and assign a trainer.
 5. Add Student: admit students into the batch (this also creates the fee record).
@@ -37,11 +38,10 @@ Accounts are created only by an admin through invitations; there is no public si
 ### Add a new student (/admin/students/new)
 1. Open Add Student from the sidebar (or the "Add Student" quick action on the dashboard).
 2. Student details: Full name, Email, Phone number, Date of birth, Address, Emergency contact name and phone, Admission date, Student status.
-3. Course, batch & fees: choose the Course and Batch; Fee amount (₹) defaults to the course fee; set the Fee due date.
+3. Course, batch & fees: choose the Course and Batch; enter the Fee amount (₹) agreed with the student; set the Fee due date. Courses do not carry a fee.
 4. Admission documents (optional uploads, up to 10 MB each).
 5. Leave "send invitation" ticked to email the student a link to set their password (only when email sending is configured).
 6. Save. In one step this creates the student record, a unique Student ID (format BRI-2026-0001), the enrollment and the fee record.
-An enquiry can also become a student: open it under Enquiries and press "Admit as student".
 
 ### Create a batch (/admin/batches)
 1. Go to Batches and press "New batch".
@@ -93,15 +93,14 @@ The Certificates page calculates this for every student. Nothing is issued autom
 - "Share access" copies the login URL, ID and email. For people who have not accepted: Resend invitation or a one-time setup link (for WhatsApp/SMS). For active people: Email a password reset link.
 - Mentor IDs look like BRI-M-2026-0001. Admin accounts cannot be created from the portal, and an admin cannot deactivate their own account.
 
-### Enquiries (/admin/leads)
-Track admission enquiries: status New → Contacted → Follow-up → Visited → Converted / Lost, with next follow-up dates and an activity log (calls, messages, visits). "Admit as student" converts an enquiry.
-
 ### Internships and placements
 - Internships (/academics/internships): create an internship (student, organization, mentor, dates); students submit weekly reports, mentors review them, track tasks and approve completion.
 - Placements (/admin/placements): applications, interview rounds and outcomes per student. Offer details are confidential.
 
 ### Points (/admin/points)
-Students earn points for attendance and work by rules. Trainers can award bonuses; deductions requested by trainers wait for admin approval. Rule changes create a new version; past transactions keep their value.
+Students earn points for attendance and work by rules. Trainers can award bonuses; deductions requested by trainers wait for admin approval.
+- Points Overview (/admin/points): totals, top students, students with low balances, pending deduction requests, recent transactions and "Send points reminder" (notifies every active student of their balance; also sent automatically every Monday morning).
+- Points Rules (/admin/points/rules): change how many points each activity gives or takes. Rule changes create a new version; past transactions keep their value.
 
 ### Reports (/admin/reports)
 Download CSV exports (open in Excel or Google Sheets), filtered by batch and date range.
@@ -121,6 +120,6 @@ Download CSV exports (open in Excel or Google Sheets), filtered by batch and dat
 - Assignment completion: submissions received ÷ (active students in the batch × published assignments whose deadline has passed).
 - Student progress: enrollments by status (Studying = active, Completed, Transferred, Withdrawn).
 - Certificates issued: approved certificates per month by approval date.
-- Pending approvals & alerts: overdue fees, attendance corrections, leave requests, certificates awaiting approval, points deduction requests, submissions to review, enquiry follow-ups due today or earlier.
+- Pending approvals & alerts: overdue fees, attendance corrections, leave requests, certificates awaiting approval, points deduction requests, submissions to review.
 Why a number can be zero: there are no records of that kind yet (for example no students admitted, no sessions marked), the records have a different status (for example batches still "planned" are not "running"), or the item has not reached its trigger (assignments count only after their deadline).
 `.trim();

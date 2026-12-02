@@ -100,6 +100,20 @@ Recommended before real use:
 
 Put real values in Vercel's Environment Variables screen and in your local `.env.local`. Never put them in code or commit them.
 
+## Points section (Admin → Points)
+
+- Points has its own highlighted group at the top of the admin menu: **Points Overview** (`/admin/points`: totals, top students, low balances, deduction requests, recent transactions, reminders), **Student Points** (`/academics/points`) and **Points Rules** (`/admin/points/rules`). The Points Overview entry shows a badge with the number of pending deduction requests.
+- **Reminders:** "Send points reminder" notifies every active student with a portal account of their balance (`points_send_reminders()`, admin only, at most once per 10 minutes, logged as `points_reminder` in the audit log). The same reminder goes out automatically every Monday at 09:00 IST (pg_cron job `briwon-points-weekly`).
+- Courses no longer carry a fee in the portal. The fee is entered per student at admission or enrollment. The `courses.fee_amount` column is kept (default 0) so nothing in the database changes.
+- Enquiries were removed from the portal. The `leads` table and its data are left in the database untouched.
+
+## Speed notes
+
+- The middleware and `getCurrentUser()` check the session with `supabase.auth.getClaims()`, which verifies the JWT locally with Supabase's cached public keys instead of calling Supabase Auth on every request and link prefetch. On projects still using the legacy JWT secret it falls back to the server check. A signed-out or revoked session stops working when its access token expires (1 hour by default); deactivated users are blocked at once by the `profiles.is_active` check.
+- The profile, student and trainer rows are read in one query.
+- Pages visited in the last 30 seconds are reused when moving back and forth (`staleTimes.dynamic`); every save refreshes the page, which clears that cache.
+- The Briwon AI panel's code loads after the page, not with it.
+
 ## Database migrations
 
 Migrations are in `supabase/migrations/` and run in order. They have not been applied to any hosted project yet.
