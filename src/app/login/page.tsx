@@ -34,7 +34,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <p className="mt-6 text-center text-sm text-muted">
         <Link href="/forgot-password" className="font-medium text-brand-600 hover:underline">Forgot your password?</Link>
       </p>
-      <p className="mt-8 text-center text-xs text-muted">Accounts are created by the academy. Your login ID and password come from the academy office or an email invitation.</p>
+      <p className="mt-8 text-center text-xs text-muted">Accounts are created by the academy. You get an invitation link (email or WhatsApp) to set your own password.</p>
     </AuthShell>
   );
 }

@@ -29,7 +29,8 @@ export default async function AdminDashboard() {
   const me = await requireRole("admin");
   const supabase = await createClient();
   const today = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: ACADEMY_TZ }).format(new Date());
-  const firstName = me.fullName.split(/\s+/)[0];
+  // A profile whose name was never set holds the email: greet with the part before "@".
+  const firstName = (me.fullName.split(/\s+/)[0] ?? "").split("@")[0] || "Admin";
 
   return (
     <div className="space-y-6">
@@ -39,7 +40,7 @@ export default async function AdminDashboard() {
         <div className="relative flex flex-wrap items-end justify-between gap-6">
           <div className="min-w-0 max-w-2xl">
             <p className="text-sm font-medium text-brand-200">{today}</p>
-            <h1 className="mt-1 text-2xl font-bold text-white sm:text-[1.75rem]">{greeting()}, {firstName}</h1>
+            <h1 className="mt-1 break-words text-2xl font-bold text-white sm:text-[1.75rem]">{greeting()}, {firstName}</h1>
             <Suspense fallback={<p className="mt-2 h-5 w-80 max-w-full animate-pulse rounded bg-white/10" />}>
               <Overview supabase={supabase} />
             </Suspense>

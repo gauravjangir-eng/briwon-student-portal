@@ -187,7 +187,7 @@ export type Alert = { key: string; count: number; label: string; href: string; t
 
 /** Work waiting for an admin. Only items with a count above zero are returned. */
 export async function loadAlerts(supabase: DB): Promise<Alert[]> {
-  const [corrections, leave, subs, projects, certs, overdue, points, devices, courseBatches] = await Promise.all([
+  const [corrections, leave, subs, projects, certs, overdue, points, devices, courseBatches, checkin, networks] = await Promise.all([
     supabase.from("attendance_correction_requests").select("id", head).eq("status", "pending"),
     supabase.from("leave_requests").select("id", head).eq("status", "pending"),
     supabase.from("submissions").select("id", head).in("status", ["submitted", "late", "under_review"]),
@@ -197,7 +197,15 @@ export async function loadAlerts(supabase: DB): Promise<Alert[]> {
     supabase.from("points_requests").select("id", head).eq("status", "pending"),
     supabase.from("device_requests").select("id", head).eq("status", "pending"),
     supabase.from("courses").select("id, batches(status)").eq("status", "active"),
+    supabase.from("academy_settings").select("*").eq("id", 1).maybeSingle(),
+    supabase.from("academy_networks").select("id", head).eq("is_active", true),
   ]);
+  // Student check-in cannot work until the campus GPS point or the academy WiFi is set.
+  const cs = (checkin.data ?? null) as { checkin_network_mode?: string | null; campus_latitude?: number | null; campus_longitude?: number | null } | null;
+  const mode = cs?.checkin_network_mode ?? "off";
+  const noGps = cs ? cs.campus_latitude == null || cs.campus_longitude == null : false;
+  const noWifi = !networks.error && (networks.count ?? 0) === 0;
+  const checkinBlocked = cs ? (mode === "off" ? noGps : mode === "wifi" ? noWifi : noGps || noWifi) : false;
   // Active courses with no open (planned / active) batch: students cannot be admitted to them yet.
   const noBatch = courseBatches.error ? 0
     : (courseBatches.data ?? []).filter((c) => !(c.batches ?? []).some((b) => b.status === "planned" || b.status === "active")).length;
@@ -205,6 +213,7 @@ export async function loadAlerts(supabase: DB): Promise<Alert[]> {
   const all: Alert[] = [
     // New phone / laptop sign-in requests: Allow or Reject on the Device requests tab.
     { key: "devices", count: devices.error ? 0 : (devices.count ?? 0), label: "login request(s) from a new device: Allow or Reject", href: "/admin/users?tab=devices", tone: "red" },
+    { key: "checkin", count: checkinBlocked ? 1 : 0, label: "setup step left: students cannot mark attendance until the academy WiFi (or campus GPS) is set", href: mode === "off" ? "/admin/settings" : "/admin/settings/wifi", tone: "red" },
     { key: "nobatch", count: noBatch, label: "course(s) without an open batch: create a batch before admitting students", href: "/admin/batches?new=1", tone: "amber" },
     { key: "overdue", count: overdue.count ?? 0, label: "overdue fee account(s)", href: "/admin/fees?status=overdue", tone: "red" },
     { key: "corrections", count: corrections.count ?? 0, label: "attendance correction(s) to approve", href: "/admin/attendance", tone: "amber" },
