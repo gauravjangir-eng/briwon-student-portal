@@ -10,8 +10,13 @@ describe("course, module and batch forms", () => {
     expect(e).toMatchObject({ code: "Enter a course code", name: "Enter the course name", duration_weeks: "Enter the duration in weeks" });
   });
 
+  it("courses no longer take a fee", () => {
+    const r = courseSchema.parse({ code: "c1", name: "TEST course", duration_weeks: "8", fee_amount: "5000" });
+    expect(r).not.toHaveProperty("fee_amount");
+  });
+
   it("course codes are upper-cased", () => {
-    const r = courseSchema.parse({ code: "test-c1", name: "TEST course", duration_weeks: "8", fee_amount: "0" });
+    const r = courseSchema.parse({ code: "test-c1", name: "TEST course", duration_weeks: "8" });
     expect(r.code).toBe("TEST-C1");
   });
 

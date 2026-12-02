@@ -13,7 +13,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   return (
     <>
-      <PageHeader title="Account & security" description={`${user.email} · ${user.role}`} />
+      <PageHeader title="Account & security" description={`${user.email}${user.username ? ` · username ${user.username}` : ""} · ${user.role}`} />
       {sp.missing && <div className="mb-6"><InfoNote tone="amber">Your sign-in is not linked to a student record yet. Please contact the academy office.</InfoNote></div>}
       <Card className="max-w-lg">
         <CardHeader title="Change password" description="Your password is private. Academy staff can never see it." />

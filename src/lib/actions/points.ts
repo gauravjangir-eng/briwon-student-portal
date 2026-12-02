@@ -93,3 +93,14 @@ export async function saveRules(_: Prev, formData: FormData): Promise<ActionResu
   if (error) return dbError(error);
   return ok(changed ? `${changed} rule(s) updated. Past transactions keep the values they were given.` : "Saved.");
 }
+
+/** Admin: notify every active student of their points balance (also runs automatically every Monday). */
+export async function sendPointsReminders(_: Prev, formData: FormData): Promise<ActionResult> {
+  void formData;
+  await requireRole("admin");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("points_send_reminders");
+  if (error) return dbError(error);
+  const n = data ?? 0;
+  return ok(n ? `Reminder sent to ${n} student${n === 1 ? "" : "s"}.` : "No active students with a portal account to remind.");
+}

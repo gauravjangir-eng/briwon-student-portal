@@ -26,6 +26,20 @@ Reference for whoever maintains the Briwon Academy Student Portal. For setup see
 - An admin cannot deactivate or change the role of their own account (database guard). Admin accounts cannot be created from the portal.
 - Invites, reset emails and setup links are logged (`invite`, `password_reset_sent`, `setup_link`) and limited to 30 per admin per hour.
 
+## Attendance only on the academy WiFi (Admin → Settings → Attendance WiFi)
+
+- A browser cannot read the WiFi name, so the check uses the **public IP address** the check-in request comes from. Everyone on the academy router shares that address (IPv4), or one IPv6 `/64` range.
+- `academy_networks` (admin only) lists the allowed addresses/ranges, with provider Airtel / Jio / Other and an on/off switch. `academy_settings.checkin_network_mode` is `off` (GPS only, the old behaviour), `wifi` (network only, no location asked) or `wifi_and_gps`.
+- The portal server reads the IP from Vercel's `x-real-ip` / `x-forwarded-for` (set by Vercel, not the browser) and calls `student_check_in_verified`, which only the service role can execute, so a student cannot claim a fake IP. The old `student_check_in` RPC refuses while WiFi is required. Needs `SUPABASE_SERVICE_ROLE_KEY`.
+- The IP is stored on `check_in_attempts.client_ip` and `attendance.client_ip`. The page shows blocked check-ins of the last 7 days by IP, which is how you notice that the academy's address changed.
+- Home broadband IPs from Airtel and Jio are usually **dynamic** (they can change after a router restart). Ask the provider for a static IP, or re-add the address with "Add this WiFi" when it changes.
+
+## Logins, usernames and one-device sign-in
+
+- **Usernames:** every account gets one automatically (`rahul.sharma`, then `rahul.sharma2` …) from a database trigger. The login page accepts email, username or Student / Mentor ID; usernames and IDs are turned into the email on the server with the service role, so the page never reveals anyone's email. Only an admin can change a username.
+- **Generate login ID & password** (User management → Login & access, or on the admission form): creates the Supabase Auth account directly from the portal, or sets a new password on an existing one. The password is random, shown once to the admin (with a WhatsApp message), never stored or logged, and the person must choose their own at first sign-in (`profiles.must_change_password`). Counts toward the 30-per-hour link limit.
+- **One device per account** (students and mentors; admins are exempt; switch in Settings): the browser keeps a random `briwon_device` cookie and the database stores only its SHA-256 hash (`account_devices`). The first device that signs in is bound. A sign-in from another device is refused and filed in `device_requests`; admins are notified and decide under User management → Device requests. Approving moves the account and the old device is signed out on its next page load (checked server-side in `getCurrentUser` via `claim_device`, not in the middleware). "Reset device" lets the next device bind. Clearing browser data or using a private window counts as a new device.
+
 ## Business rules and defaults
 
 Every value below is editable by an admin in **Settings**, and each change is kept in the settings history.
@@ -99,6 +113,20 @@ Recommended before real use:
 | `NEXT_PUBLIC_SITE_URL` | Vercel + `.env.local` | No | Public URL used in emails and certificate QR codes, e.g. `https://portal.briwonacademy.com` |
 
 Put real values in Vercel's Environment Variables screen and in your local `.env.local`. Never put them in code or commit them.
+
+## Points section (Admin → Points)
+
+- Points has its own highlighted group at the top of the admin menu: **Points Overview** (`/admin/points`: totals, top students, low balances, deduction requests, recent transactions, reminders), **Student Points** (`/academics/points`) and **Points Rules** (`/admin/points/rules`). The Points Overview entry shows a badge with the number of pending deduction requests.
+- **Reminders:** "Send points reminder" notifies every active student with a portal account of their balance (`points_send_reminders()`, admin only, at most once per 10 minutes, logged as `points_reminder` in the audit log). The same reminder goes out automatically every Monday at 09:00 IST (pg_cron job `briwon-points-weekly`).
+- Courses no longer carry a fee in the portal. The fee is entered per student at admission or enrollment. The `courses.fee_amount` column is kept (default 0) so nothing in the database changes.
+- Enquiries were removed from the portal. The `leads` table and its data are left in the database untouched.
+
+## Speed notes
+
+- The middleware and `getCurrentUser()` check the session with `supabase.auth.getClaims()`, which verifies the JWT locally with Supabase's cached public keys instead of calling Supabase Auth on every request and link prefetch. On projects still using the legacy JWT secret it falls back to the server check. A signed-out or revoked session stops working when its access token expires (1 hour by default); deactivated users are blocked at once by the `profiles.is_active` check.
+- The profile, student and trainer rows are read in one query.
+- Pages visited in the last 30 seconds are reused when moving back and forth (`staleTimes.dynamic`); every save refreshes the page, which clears that cache.
+- The Briwon AI panel's code loads after the page, not with it.
 
 ## Database migrations
 

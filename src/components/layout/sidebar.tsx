@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { ChevronDown, ChevronsLeft, ChevronsRight, Menu, X } from "lucide-react";
-import { NAV, SIDEBAR_COOKIE, findNavItem } from "./nav";
+import { NAV, SIDEBAR_COOKIE, findNavItem, type NavBadges } from "./nav";
 import { BrandLogo, BrandMark } from "./brand";
 import { cn } from "@/lib/utils";
 import type { Role } from "@/lib/auth";
@@ -11,13 +11,13 @@ import type { Role } from "@/lib/auth";
 
 const GROUPS_KEY = "briwon_nav_groups";
 
-const ShellContext = createContext<{ collapsed: boolean; toggle: () => void }>({ collapsed: false, toggle: () => {} });
+const ShellContext = createContext<{ collapsed: boolean; toggle: () => void; badges: NavBadges }>({ collapsed: false, toggle: () => {}, badges: {} });
 
 /**
  * Holds the desktop sidebar's collapsed state. The state is kept in a cookie so the server
  * renders the right width on the next page load (no jump).
  */
-export function PortalShell({ role, initialCollapsed, header, children }: { role: Role; initialCollapsed: boolean; header: React.ReactNode; children: React.ReactNode }) {
+export function PortalShell({ role, initialCollapsed, header, badges = {}, children }: { role: Role; initialCollapsed: boolean; header: React.ReactNode; badges?: NavBadges; children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const toggle = () => setCollapsed((c) => {
     const next = !c;
@@ -25,7 +25,7 @@ export function PortalShell({ role, initialCollapsed, header, children }: { role
     return next;
   });
   return (
-    <ShellContext.Provider value={{ collapsed, toggle }}>
+    <ShellContext.Provider value={{ collapsed, toggle, badges }}>
       <Sidebar role={role} />
       <div className={cn("transition-[padding] duration-200", collapsed ? "lg:pl-[76px]" : "lg:pl-64")}>
         {header}
@@ -52,6 +52,7 @@ function NavLinks({ role, collapsed = false, onNavigate }: { role: Role; collaps
   const path = usePathname();
   const active = findNavItem(role, path)?.href;
   const { closed, toggle } = useGroupState();
+  const { badges } = useContext(ShellContext);
   return (
     <nav className={cn(collapsed ? "space-y-3" : "space-y-4")} aria-label="Main">
       {NAV[role].map((section, i) => {
@@ -67,24 +68,28 @@ function NavLinks({ role, collapsed = false, onNavigate }: { role: Role; collaps
                 aria-expanded={isOpen}
                 aria-controls={listId}
                 disabled={hasActive}
-                className="mb-1 flex w-full items-center justify-between rounded-md px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-300/90 hover:text-white disabled:cursor-default disabled:hover:text-brand-300/90"
+                className={cn(
+                  "mb-1 flex w-full items-center justify-between rounded-md px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] hover:text-white disabled:cursor-default",
+                  section.highlight ? "text-amber-300 disabled:hover:text-amber-300" : "text-brand-300/90 disabled:hover:text-brand-300/90",
+                )}
               >
-                {section.title}
+                <span className="flex items-center gap-1.5">{section.highlight && <span className="size-1.5 rounded-full bg-amber-400" aria-hidden />}{section.title}</span>
                 {!hasActive && <ChevronDown className={cn("size-3.5 transition-transform", !isOpen && "-rotate-90")} aria-hidden />}
               </button>
             )}
             {section.title && collapsed && i > 0 && <div className="mx-3 mb-3 h-px bg-white/10" aria-hidden />}
             {isOpen && (
-              <ul id={listId} className="space-y-0.5">
+              <ul id={listId} className={cn("space-y-0.5", section.highlight && !collapsed && "rounded-xl bg-amber-400/[0.07] p-1 ring-1 ring-amber-300/20")}>
                 {section.items.map((item) => {
                   const isActive = item.href === active;
+                  const badge = item.badgeKey ? badges[item.badgeKey] ?? 0 : 0;
                   return (
                     <li key={item.href} className="relative">
                       <Link
                         href={item.href}
                         onClick={onNavigate}
                         aria-current={isActive ? "page" : undefined}
-                        aria-label={collapsed ? item.label : undefined}
+                        aria-label={collapsed ? (badge ? `${item.label} (${badge} pending)` : item.label) : undefined}
                         title={collapsed ? item.label : undefined}
                         className={cn(
                           "group relative flex items-center gap-3 rounded-lg py-2 text-[13.5px] font-medium transition-colors",
@@ -93,8 +98,13 @@ function NavLinks({ role, collapsed = false, onNavigate }: { role: Role; collaps
                         )}
                       >
                         {isActive && <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-brand-400" aria-hidden />}
-                        <item.icon className={cn("size-[18px] shrink-0", isActive ? "text-brand-300" : "text-brand-300/70 group-hover:text-brand-200")} aria-hidden />
+                        <item.icon className={cn("size-[18px] shrink-0", section.highlight ? "text-amber-300" : isActive ? "text-brand-300" : "text-brand-300/70 group-hover:text-brand-200")} aria-hidden />
                         {!collapsed && <span className="truncate">{item.label}</span>}
+                        {badge > 0 && (
+                          collapsed
+                            ? <span className="absolute right-2 top-1.5 size-2 rounded-full bg-amber-400" aria-hidden />
+                            : <span className="ml-auto rounded-full bg-amber-400 px-1.5 py-px text-[11px] font-bold tabular-nums text-brand-950">{badge > 99 ? "99+" : badge}<span className="sr-only"> pending</span></span>
+                        )}
                       </Link>
                     </li>
                   );

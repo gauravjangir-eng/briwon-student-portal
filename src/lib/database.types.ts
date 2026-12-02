@@ -25,14 +25,28 @@ export type Database = {
           Tables: {
             "academy_settings": {
                   Row: {
-                    "academy_name": string,"campus_latitude": number | null,"campus_longitude": number | null,"campus_radius_m": number,"certificate_signatory_name": string,"certificate_signatory_title": string,"checkin_opens_before_min": number,"grade_distinction_pct": number,"grade_merit_pct": number,"grade_pass_pct": number,"id": number,"late_attendance_weight": number,"late_submission_grace_days": number,"late_until_min": number,"late_within_grace_counts": boolean,"max_gps_accuracy_m": number,"min_assignment_score_pct": number,"min_attendance_pct": number,"min_capstone_score_pct": number,"min_final_assessment_pct": number,"min_on_time_assignments_pct": number,"points_allow_negative": boolean,"points_start_at": string,"present_until_min": number,"required_mini_projects": number,"support_email": string | null,"timezone": string,"updated_at": string,"updated_by": string | null,"weight_assignments": number,"weight_final_assessment": number,"weight_projects": number
+                    "academy_name": string,"campus_latitude": number | null,"campus_longitude": number | null,"campus_radius_m": number,"certificate_signatory_name": string,"certificate_signatory_title": string,"checkin_network_mode": string,"checkin_opens_before_min": number,"grade_distinction_pct": number,"grade_merit_pct": number,"grade_pass_pct": number,"id": number,"late_attendance_weight": number,"late_submission_grace_days": number,"late_until_min": number,"late_within_grace_counts": boolean,"max_gps_accuracy_m": number,"min_assignment_score_pct": number,"min_attendance_pct": number,"min_capstone_score_pct": number,"min_final_assessment_pct": number,"min_on_time_assignments_pct": number,"points_allow_negative": boolean,"points_start_at": string,"present_until_min": number,"required_mini_projects": number,"single_device_login": boolean,"support_email": string | null,"timezone": string,"updated_at": string,"updated_by": string | null,"weight_assignments": number,"weight_final_assessment": number,"weight_projects": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "academy_name"?: string,"campus_latitude"?: number | null,"campus_longitude"?: number | null,"campus_radius_m"?: number,"certificate_signatory_name"?: string,"certificate_signatory_title"?: string,"checkin_opens_before_min"?: number,"grade_distinction_pct"?: number,"grade_merit_pct"?: number,"grade_pass_pct"?: number,"id"?: number,"late_attendance_weight"?: number,"late_submission_grace_days"?: number,"late_until_min"?: number,"late_within_grace_counts"?: boolean,"max_gps_accuracy_m"?: number,"min_assignment_score_pct"?: number,"min_attendance_pct"?: number,"min_capstone_score_pct"?: number,"min_final_assessment_pct"?: number,"min_on_time_assignments_pct"?: number,"points_allow_negative"?: boolean,"points_start_at"?: string,"present_until_min"?: number,"required_mini_projects"?: number,"support_email"?: string | null,"timezone"?: string,"updated_at"?: string,"updated_by"?: string | null,"weight_assignments"?: number,"weight_final_assessment"?: number,"weight_projects"?: number
+                    "academy_name"?: string,"campus_latitude"?: number | null,"campus_longitude"?: number | null,"campus_radius_m"?: number,"certificate_signatory_name"?: string,"certificate_signatory_title"?: string,"checkin_network_mode"?: string,"checkin_opens_before_min"?: number,"grade_distinction_pct"?: number,"grade_merit_pct"?: number,"grade_pass_pct"?: number,"id"?: number,"late_attendance_weight"?: number,"late_submission_grace_days"?: number,"late_until_min"?: number,"late_within_grace_counts"?: boolean,"max_gps_accuracy_m"?: number,"min_assignment_score_pct"?: number,"min_attendance_pct"?: number,"min_capstone_score_pct"?: number,"min_final_assessment_pct"?: number,"min_on_time_assignments_pct"?: number,"points_allow_negative"?: boolean,"points_start_at"?: string,"present_until_min"?: number,"required_mini_projects"?: number,"single_device_login"?: boolean,"support_email"?: string | null,"timezone"?: string,"updated_at"?: string,"updated_by"?: string | null,"weight_assignments"?: number,"weight_final_assessment"?: number,"weight_projects"?: number
                   }
                   Update: {
-                    "academy_name"?: string,"campus_latitude"?: number | null,"campus_longitude"?: number | null,"campus_radius_m"?: number,"certificate_signatory_name"?: string,"certificate_signatory_title"?: string,"checkin_opens_before_min"?: number,"grade_distinction_pct"?: number,"grade_merit_pct"?: number,"grade_pass_pct"?: number,"id"?: number,"late_attendance_weight"?: number,"late_submission_grace_days"?: number,"late_until_min"?: number,"late_within_grace_counts"?: boolean,"max_gps_accuracy_m"?: number,"min_assignment_score_pct"?: number,"min_attendance_pct"?: number,"min_capstone_score_pct"?: number,"min_final_assessment_pct"?: number,"min_on_time_assignments_pct"?: number,"points_allow_negative"?: boolean,"points_start_at"?: string,"present_until_min"?: number,"required_mini_projects"?: number,"support_email"?: string | null,"timezone"?: string,"updated_at"?: string,"updated_by"?: string | null,"weight_assignments"?: number,"weight_final_assessment"?: number,"weight_projects"?: number
+                    "academy_name"?: string,"campus_latitude"?: number | null,"campus_longitude"?: number | null,"campus_radius_m"?: number,"certificate_signatory_name"?: string,"certificate_signatory_title"?: string,"checkin_network_mode"?: string,"checkin_opens_before_min"?: number,"grade_distinction_pct"?: number,"grade_merit_pct"?: number,"grade_pass_pct"?: number,"id"?: number,"late_attendance_weight"?: number,"late_submission_grace_days"?: number,"late_until_min"?: number,"late_within_grace_counts"?: boolean,"max_gps_accuracy_m"?: number,"min_assignment_score_pct"?: number,"min_attendance_pct"?: number,"min_capstone_score_pct"?: number,"min_final_assessment_pct"?: number,"min_on_time_assignments_pct"?: number,"points_allow_negative"?: boolean,"points_start_at"?: string,"present_until_min"?: number,"required_mini_projects"?: number,"single_device_login"?: boolean,"support_email"?: string | null,"timezone"?: string,"updated_at"?: string,"updated_by"?: string | null,"weight_assignments"?: number,"weight_final_assessment"?: number,"weight_projects"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"academy_networks": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"is_active": boolean,"label": string,"network": unknown,"provider": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"is_active"?: boolean,"label": string,"network": unknown,"provider"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"is_active"?: boolean,"label"?: string,"network"?: unknown,"provider"?: string
                   }
                   Relationships: [
                     
@@ -50,6 +64,26 @@ export type Database = {
                   }
                   Relationships: [
                     
+                  ]
+                },"account_devices": {
+                  Row: {
+                    "bound_at": string,"device_hash": string,"label": string,"last_seen_at": string | null,"profile_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bound_at"?: string,"device_hash": string,"label"?: string,"last_seen_at"?: string | null,"profile_id": string
+                  }
+                  Update: {
+                    "bound_at"?: string,"device_hash"?: string,"label"?: string,"last_seen_at"?: string | null,"profile_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "account_devices_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"announcements": {
                   Row: {
@@ -195,14 +229,14 @@ isOneToOne: false
                   ]
                 },"attendance": {
                   Row: {
-                    "accuracy_m": number | null,"check_in_at": string | null,"created_at": string,"distance_m": number | null,"id": string,"latitude": number | null,"longitude": number | null,"marked_by": string | null,"session_id": string,"source": string,"status": string,"student_id": string,"updated_at": string
+                    "accuracy_m": number | null,"check_in_at": string | null,"client_ip": unknown,"created_at": string,"distance_m": number | null,"id": string,"latitude": number | null,"longitude": number | null,"marked_by": string | null,"session_id": string,"source": string,"status": string,"student_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accuracy_m"?: number | null,"check_in_at"?: string | null,"created_at"?: string,"distance_m"?: number | null,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"marked_by"?: string | null,"session_id": string,"source": string,"status": string,"student_id": string,"updated_at"?: string
+                    "accuracy_m"?: number | null,"check_in_at"?: string | null,"client_ip"?: unknown,"created_at"?: string,"distance_m"?: number | null,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"marked_by"?: string | null,"session_id": string,"source": string,"status": string,"student_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "accuracy_m"?: number | null,"check_in_at"?: string | null,"created_at"?: string,"distance_m"?: number | null,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"marked_by"?: string | null,"session_id"?: string,"source"?: string,"status"?: string,"student_id"?: string,"updated_at"?: string
+                    "accuracy_m"?: number | null,"check_in_at"?: string | null,"client_ip"?: unknown,"created_at"?: string,"distance_m"?: number | null,"id"?: string,"latitude"?: number | null,"longitude"?: number | null,"marked_by"?: string | null,"session_id"?: string,"source"?: string,"status"?: string,"student_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -429,14 +463,14 @@ isOneToOne: false
                   ]
                 },"check_in_attempts": {
                   Row: {
-                    "accuracy_m": number | null,"attempted_at": string,"distance_m": number | null,"id": number,"result": string,"session_id": string,"student_id": string
+                    "accuracy_m": number | null,"attempted_at": string,"client_ip": unknown,"distance_m": number | null,"id": number,"result": string,"session_id": string,"student_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accuracy_m"?: number | null,"attempted_at"?: string,"distance_m"?: number | null,"id"?: never,"result": string,"session_id": string,"student_id": string
+                    "accuracy_m"?: number | null,"attempted_at"?: string,"client_ip"?: unknown,"distance_m"?: number | null,"id"?: never,"result": string,"session_id": string,"student_id": string
                   }
                   Update: {
-                    "accuracy_m"?: number | null,"attempted_at"?: string,"distance_m"?: number | null,"id"?: never,"result"?: string,"session_id"?: string,"student_id"?: string
+                    "accuracy_m"?: number | null,"attempted_at"?: string,"client_ip"?: unknown,"distance_m"?: number | null,"id"?: never,"result"?: string,"session_id"?: string,"student_id"?: string
                   }
                   Relationships: [
                     {
@@ -498,6 +532,26 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"device_requests": {
+                  Row: {
+                    "created_at": string,"decided_at": string | null,"decided_by": string | null,"device_hash": string,"id": string,"label": string,"profile_id": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"device_hash": string,"id"?: string,"label"?: string,"profile_id": string,"status"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"device_hash"?: string,"id"?: string,"label"?: string,"profile_id"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "device_requests_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"enrollments": {
                   Row: {
@@ -1079,14 +1133,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "avatar_path": string | null,"created_at": string,"email": string,"full_name": string,"id": string,"is_active": boolean,"phone": string | null,"role": string,"updated_at": string
+                    "avatar_path": string | null,"created_at": string,"email": string,"full_name": string,"id": string,"is_active": boolean,"must_change_password": boolean,"phone": string | null,"role": string,"updated_at": string,"username": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_path"?: string | null,"created_at"?: string,"email": string,"full_name"?: string,"id": string,"is_active"?: boolean,"phone"?: string | null,"role"?: string,"updated_at"?: string
+                    "avatar_path"?: string | null,"created_at"?: string,"email": string,"full_name"?: string,"id": string,"is_active"?: boolean,"must_change_password"?: boolean,"phone"?: string | null,"role"?: string,"updated_at"?: string,"username"?: string | null
                   }
                   Update: {
-                    "avatar_path"?: string | null,"created_at"?: string,"email"?: string,"full_name"?: string,"id"?: string,"is_active"?: boolean,"phone"?: string | null,"role"?: string,"updated_at"?: string
+                    "avatar_path"?: string | null,"created_at"?: string,"email"?: string,"full_name"?: string,"id"?: string,"is_active"?: boolean,"must_change_password"?: boolean,"phone"?: string | null,"role"?: string,"updated_at"?: string,"username"?: string | null
                   }
                   Relationships: [
                     
@@ -1218,6 +1272,52 @@ isOneToOne: false
       columns: ["mentor_id"]
 isOneToOne: false
       referencedRelation: "trainers"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"referral_codes": {
+                  Row: {
+                    "code": string,"created_at": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"created_at"?: string,"student_id": string
+                  }
+                  Update: {
+                    "code"?: string,"created_at"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "referral_codes_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: true
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"referrals": {
+                  Row: {
+                    "admin_note": string | null,"city": string | null,"course_id": string | null,"created_at": string,"email": string | null,"full_name": string,"id": string,"ip_hash": string | null,"message": string | null,"phone": string,"referrer_student_id": string,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "admin_note"?: string | null,"city"?: string | null,"course_id"?: string | null,"created_at"?: string,"email"?: string | null,"full_name": string,"id"?: string,"ip_hash"?: string | null,"message"?: string | null,"phone": string,"referrer_student_id": string,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "admin_note"?: string | null,"city"?: string | null,"course_id"?: string | null,"created_at"?: string,"email"?: string | null,"full_name"?: string,"id"?: string,"ip_hash"?: string | null,"message"?: string | null,"phone"?: string,"referrer_student_id"?: string,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "referrals_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "referrals_referrer_student_id_fkey"
+      columns: ["referrer_student_id"]
+isOneToOne: false
+      referencedRelation: "students"
       referencedColumns: ["id"]
     }
                   ]
@@ -1365,11 +1465,16 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "admit_student":
-{ Args: { "p_address": string,"p_admission_date": string,"p_batch": string,"p_course": string,"p_date_of_birth"?: string,"p_email": string,"p_emergency_name": string,"p_emergency_phone": string,"p_fee_amount": number,"p_fee_due"?: string,"p_full_name": string,"p_phone": string,"p_status"?: string,"p_student_id"?: string }; Returns: Json
+            "admin_account_status":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "email_confirmed_at": string,"invited_at": string,"last_sign_in_at": string,"profile_id": string
+            }[]
                            },
-"admin_account_status":
-{ Args: Record<PropertyKey, never>; Returns: { "profile_id": string,"invited_at": string | null,"email_confirmed_at": string | null,"last_sign_in_at": string | null }[]
+"academy_network_match":
+{ Args: { "p_ip": string }; Returns: Json
+                           },
+"admit_student":
+{ Args: { "p_address": string,"p_admission_date": string,"p_batch": string,"p_course": string,"p_date_of_birth"?: string,"p_email": string,"p_emergency_name": string,"p_emergency_phone": string,"p_fee_amount": number,"p_fee_due"?: string,"p_full_name": string,"p_phone": string,"p_status"?: string,"p_student_id"?: string }; Returns: Json
                            },
 "approve_certificate":
 { Args: { "p_completion_date"?: string,"p_enrollment": string }; Returns: string
@@ -1403,6 +1508,12 @@ isOneToOne: false
               "eligibility": Json,"enrollment_id": string
             }[]
                            },
+"claim_device":
+{ Args: { "p_device": string,"p_label"?: string,"p_request"?: boolean }; Returns: string
+                           },
+"decide_device_request":
+{ Args: { "p_approve": boolean,"p_request": string }; Returns: undefined
+                           },
 "enroll_student":
 { Args: { "p_batch": string,"p_fee_amount": number,"p_fee_due"?: string,"p_student": string }; Returns: string
                            },
@@ -1430,6 +1541,9 @@ isOneToOne: false
 "log_action":
 { Args: { "p_action": string,"p_details"?: Json,"p_entity": string,"p_entity_id": string }; Returns: undefined
                            },
+"make_username":
+{ Args: { "p_email": string,"p_name": string }; Returns: string
+                           },
 "mark_notifications_read":
 { Args: { "p_ids"?: (string)[] }; Returns: undefined
                            },
@@ -1451,6 +1565,14 @@ isOneToOne: false
                            },
 "my_role":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"my_referral_code":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"my_referrals":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "course_name": string,"created_at": string,"full_name": string,"id": string,"status": string
+            }[]
                            },
 "my_student_id":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -1517,6 +1639,9 @@ isOneToOne: false
 "points_review_request":
 { Args: { "p_approve": boolean,"p_note": string,"p_request": string }; Returns: undefined
                            },
+"points_send_reminders":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "points_start":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -1537,6 +1662,9 @@ isOneToOne: false
                            },
 "record_assessment_result":
 { Args: { "p_assessment": string,"p_feedback": string,"p_score": number,"p_student": string }; Returns: undefined
+                           },
+"reset_account_device":
+{ Args: { "p_profile": string }; Returns: undefined
                            },
 "review_attendance_correction":
 { Args: { "p_approve": boolean,"p_note"?: string,"p_request": string }; Returns: undefined
@@ -1561,6 +1689,9 @@ isOneToOne: false
                            },
 "student_check_in":
 { Args: { "p_accuracy": number,"p_lat": number,"p_lng": number,"p_session": string }; Returns: Json
+                           },
+"student_check_in_verified":
+{ Args: { "p_accuracy": number | null,"p_ip": string,"p_lat": number | null,"p_lng": number | null,"p_session": string,"p_user": string }; Returns: Json
                            },
 "student_in_batch":
 { Args: { "p_batch": string,"p_student": string }; Returns: boolean

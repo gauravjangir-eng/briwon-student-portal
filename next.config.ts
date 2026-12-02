@@ -4,8 +4,8 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // Geolocation is needed for GPS check-in on our own pages only.
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
+  // Geolocation (GPS check-in) and the microphone (Briwon AI voice input) are allowed on our own pages only.
+  { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(self)" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
 ];
 
@@ -14,7 +14,14 @@ const nextConfig: NextConfig = {
   // Uploads go through server actions (default limit 1 MB). Files are capped at 10 MB each
   // and the admission form takes up to four, so allow 45 MB per request.
   // The middleware buffers request bodies too (default 10 MB), so raise that to match.
-  experimental: { serverActions: { bodySizeLimit: "45mb" }, middlewareClientMaxBodySize: "45mb" },
+  experimental: {
+    serverActions: { bodySizeLimit: "45mb" },
+    middlewareClientMaxBodySize: "45mb",
+    // Keep pages the admin just visited in the browser for 30 seconds, so going back and forth
+    // between sidebar pages is instant instead of reloading every time. Every save refreshes the
+    // page (router.refresh), which clears this cache, so data never looks out of date after a change.
+    staleTimes: { dynamic: 30 },
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

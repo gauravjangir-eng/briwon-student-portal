@@ -5,7 +5,7 @@ import type { CurrentUser } from "@/lib/auth";
 export type Supa = Awaited<ReturnType<typeof createClient>>;
 
 export async function courseOptions(supabase: Supa, activeOnly = true) {
-  let q = supabase.from("courses").select("id, code, name, fee_amount").order("name");
+  let q = supabase.from("courses").select("id, code, name").order("name");
   if (activeOnly) q = q.eq("status", "active");
   const { data } = await q;
   return data ?? [];

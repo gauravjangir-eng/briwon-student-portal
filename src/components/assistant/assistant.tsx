@@ -1,12 +1,25 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, KeyRound, Minus, RotateCw, Sparkles, Square, X } from "lucide-react";
+import { ArrowUp, Check, KeyRound, Loader2, Mic, MicOff, Minus, RotateCw, Sparkles, Square, Volume2, VolumeX, X } from "lucide-react";
 import { isSafePortalLink } from "@/lib/ai/pages";
+import { proposalNote, type Proposal } from "@/lib/ai/proposals";
+import { runAssistantAction } from "@/lib/actions/assistant";
 import { cn } from "@/lib/utils";
+import { useSpeech, speak, stopSpeaking, type SpeechLang } from "./speech";
 
-type Msg = { role: "user" | "assistant"; content: string; error?: boolean };
+type CardState = { state: "pending" | "saving" | "saved" | "failed" | "cancelled"; result?: string };
+type Msg = { role: "user" | "assistant"; content: string; error?: boolean; proposal?: Proposal; card?: CardState; voice?: boolean };
+
+const ACTION_MARK = "\u0000ACTION";
+
+/** The text the model sees for a message: an action card becomes a short note of what happened to it. */
+function forModel(m: Msg): string {
+  if (!m.proposal) return m.content;
+  const state = m.card?.state === "saved" ? "saved" : m.card?.state === "failed" ? "failed" : m.card?.state === "cancelled" ? "cancelled by the admin" : "waiting for the admin";
+  return [m.content.trim(), proposalNote(m.proposal, state, m.card?.result)].filter(Boolean).join("\n\n");
+}
 type View = "closed" | "open" | "minimized";
 
 /** What the server says about Briwon AI (see /api/assistant GET). Codes only, never the key. */
@@ -22,6 +35,9 @@ const BLOCKING = new Set(["missing_key", "invalid_key", "no_credit", "model_unav
 const STORE_KEY = "briwon_ai_chat";
 
 const SUGGESTIONS = [
+  "Aaj ki class me attendance lagao",
+  "Give 10 bonus points to a student",
+  "Post an announcement for all students",
   "How do I add a new student?",
   "How do I create a batch?",
   "How do I assign a trainer?",
@@ -42,7 +58,7 @@ function pageSuggestion(path: string): string | null {
     ["/academics/assignments", "How do late submissions work?"],
     ["/admin/certificates", "Why is a student not eligible for a certificate?"],
     ["/admin/users", "How do I resend an invitation?"],
-    ["/admin/leads", "How do I turn an enquiry into a student?"],
+    ["/admin/points", "How do points reminders work?"],
     ["/admin/settings", "Which settings affect certificate eligibility?"],
     ["/admin/attendance", "How do I approve a leave request?"],
   ];
@@ -61,10 +77,32 @@ export function BriwonAssistant({ firstName }: { firstName: string }) {
   const abort = useRef<AbortController | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const router = useRouter();
+  const [lang, setLang] = useState<SpeechLang>("hi-IN");
+  const [readAloud, setReadAloud] = useState(true);
+
+  useEffect(() => {
+    try {
+      const l = localStorage.getItem("briwon_ai_lang");
+      if (l === "hi-IN" || l === "en-IN") setLang(l);
+      if (localStorage.getItem("briwon_ai_read_aloud") === "off") setReadAloud(false);
+    } catch {}
+  }, []);
+  const changeLang = (l: SpeechLang) => { setLang(l); try { localStorage.setItem("briwon_ai_lang", l); } catch {} };
+  const toggleReadAloud = () => {
+    const next = !readAloud;
+    setReadAloud(next);
+    if (!next) stopSpeaking();
+    try { localStorage.setItem("briwon_ai_read_aloud", next ? "on" : "off"); } catch {}
+  };
 
   // Chat history lasts for this browser tab session only.
   useEffect(() => {
-    try { const saved = sessionStorage.getItem(STORE_KEY); if (saved) setMessages(JSON.parse(saved)); } catch {}
+    try {
+      const saved = sessionStorage.getItem(STORE_KEY);
+      // A card that was saving when the page reloaded may or may not have saved: show it as failed so the admin checks.
+      if (saved) setMessages((JSON.parse(saved) as Msg[]).map((m) => (m.card?.state === "saving" ? { ...m, card: { state: "failed", result: "The page reloaded while saving. Check the record before trying again." } } : m)));
+    } catch {}
   }, []);
   useEffect(() => {
     try { sessionStorage.setItem(STORE_KEY, JSON.stringify(messages.filter((m) => !m.error).slice(-40))); } catch {}
@@ -93,11 +131,12 @@ export function BriwonAssistant({ firstName }: { firstName: string }) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, busy, view]);
 
-  const send = useCallback(async (text: string, history?: Msg[]) => {
+  const send = useCallback(async (text: string, history?: Msg[], voice = false) => {
     const question = text.trim();
     if (!question || busy) return;
+    stopSpeaking();
     const base = (history ?? messages).filter((m) => !m.error);
-    const next: Msg[] = [...base, { role: "user", content: question }];
+    const next: Msg[] = [...base, { role: "user", content: question, voice }];
     setMessages(next);
     setInput("");
     setBusy(true);
@@ -108,7 +147,7 @@ export function BriwonAssistant({ firstName }: { firstName: string }) {
       const res = await fetch("/api/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next.slice(-20).map(({ role, content }) => ({ role, content })), path }),
+        body: JSON.stringify({ messages: next.slice(-20).map((m) => ({ role: m.role, content: forModel(m) })).filter((m) => m.content.trim()), path }),
         signal: controller.signal,
       });
       if (!res.ok || !res.body) {
@@ -124,21 +163,47 @@ export function BriwonAssistant({ firstName }: { firstName: string }) {
         if (done) break;
         answer += decoder.decode(value, { stream: true });
         if (answer.includes("\u0000ERROR")) throw new Error("The answer was interrupted.");
-        setMessages([...next, { role: "assistant", content: answer }]);
+        setMessages([...next, { role: "assistant", content: answer.split(ACTION_MARK)[0]! }]);
       }
-      if (!answer.trim()) throw new Error("Briwon AI returned an empty answer.");
+      const [textPart, actionPart] = answer.split(ACTION_MARK);
+      let proposal: Proposal | undefined;
+      if (actionPart) { try { proposal = JSON.parse(actionPart) as Proposal; } catch { throw new Error("Briwon AI's action card could not be read. Please try again."); } }
+      if (!textPart!.trim() && !proposal) throw new Error("Briwon AI returned an empty answer.");
+      setMessages([...next, { role: "assistant", content: textPart!, ...(proposal ? { proposal, card: { state: "pending" as const } } : {}) }]);
+      if (voice && readAloud) speak(textPart! || (proposal ? `${proposal.title}. Please check and confirm.` : ""), lang);
     } catch (e) {
       if ((e as Error).name === "AbortError") {
         setMessages(answer.trim() ? [...next, { role: "assistant", content: answer + " …" }] : next);
       } else {
-        const partial = answer.replace("\u0000ERROR", "").trim();
+        const partial = answer.replace("\u0000ERROR", "").split(ACTION_MARK)[0]!.trim();
         setMessages([...next, ...(partial ? [{ role: "assistant" as const, content: partial }] : []), { role: "assistant", content: (e as Error).message || "Something went wrong.", error: true }]);
       }
     } finally {
       setBusy(false);
       abort.current = null;
     }
-  }, [busy, messages, path]);
+  }, [busy, messages, path, readAloud, lang]);
+
+  const updateCard = (index: number, card: CardState) =>
+    setMessages((prev) => prev.map((m, i) => (i === index ? { ...m, card } : m)));
+
+  const confirmCard = async (index: number) => {
+    const m = messages[index];
+    if (!m?.proposal || (m.card?.state !== "pending" && m.card?.state !== "failed")) return;
+    updateCard(index, { state: "saving" });
+    try {
+      const res = await runAssistantAction(m.proposal.kind, m.proposal.input, m.proposal.key);
+      updateCard(index, res.ok ? { state: "saved", result: res.message } : { state: "failed", result: res.message ?? "Could not save." });
+      if (res.ok) router.refresh();
+    } catch {
+      updateCard(index, { state: "failed", result: "Could not reach the portal. Check your connection and try again." });
+    }
+  };
+
+  const speech = useSpeech(lang, {
+    onInterim: (t) => setInput(t),
+    onFinal: (t) => { setInput(""); void send(t, undefined, true); },
+  });
 
   const retry = () => {
     const clean = messages.filter((m) => !m.error);
@@ -150,6 +215,8 @@ export function BriwonAssistant({ firstName }: { firstName: string }) {
 
   const closeAndClear = () => {
     abort.current?.abort();
+    speech.stop();
+    stopSpeaking();
     setMessages([]);
     try { sessionStorage.removeItem(STORE_KEY); } catch {}
     setView("closed");
@@ -196,15 +263,16 @@ export function BriwonAssistant({ firstName }: { firstName: string }) {
         <span className="grid size-9 place-items-center rounded-xl bg-white/10"><Sparkles className="size-[18px] text-brand-300" aria-hidden /></span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">Ask Briwon AI</p>
-          <p className="text-[11px] text-brand-200">Portal guide · answers can be wrong, check before acting</p>
+          <p className="text-[11px] text-brand-200">Type or speak · nothing is saved until you confirm</p>
         </div>
+        <button type="button" onClick={toggleReadAloud} aria-pressed={readAloud} aria-label={readAloud ? "Stop reading answers aloud" : "Read answers to voice questions aloud"} title={readAloud ? "Answers to voice questions are read aloud" : "Answers are not read aloud"} className="rounded-lg p-1.5 text-brand-100 hover:bg-white/10 hover:text-white">{readAloud ? <Volume2 className="size-[18px]" /> : <VolumeX className="size-[18px]" />}</button>
         <button type="button" onClick={() => setView("minimized")} aria-label="Minimize chat" title="Minimize (keeps the chat)" className="rounded-lg p-1.5 text-brand-100 hover:bg-white/10 hover:text-white"><Minus className="size-[18px]" /></button>
         <button type="button" onClick={closeAndClear} aria-label="Close and clear chat" title="Close and clear the chat" className="rounded-lg p-1.5 text-brand-100 hover:bg-white/10 hover:text-white"><X className="size-[18px]" /></button>
       </header>
 
       <div ref={listRef} className="flex-1 space-y-4 overflow-y-auto bg-canvas px-4 py-4" aria-live="polite" aria-busy={busy}>
         <Bubble role="assistant">
-          <p>Hi{firstName ? ` ${firstName}` : ""}! I&apos;m Briwon AI, your guide to this portal. Ask me how to do something, what a dashboard number means, or what to do next. I can explain and point you to the right page, but I can&apos;t change any records.</p>
+          <p>Hi{firstName ? ` ${firstName}` : ""}! I&apos;m Briwon AI. Ask how something works, or tell me what to do, by typing or with the mic (Hindi or English). I can mark attendance, award bonus points, post announcements and admit students. I always show you a card first, and nothing is saved until you press <strong>Confirm &amp; save</strong>.</p>
         </Bubble>
 
         {health && health.status !== "ok" && <StatusNotice health={health} onRecheck={() => { forceRecheck.current = true; setHealth(null); }} />}
@@ -234,7 +302,10 @@ export function BriwonAssistant({ firstName }: { firstName: string }) {
               )}
             </div>
           ) : (
-            <Bubble key={i} role={m.role}>{m.role === "assistant" ? (m.content ? <Markdown text={m.content} onNavigate={() => setView("minimized")} /> : <TypingDots />) : <p className="whitespace-pre-wrap">{m.content}</p>}</Bubble>
+            <div key={i} className="space-y-2">
+              {(m.content || !m.proposal) && <Bubble role={m.role}>{m.role === "assistant" ? (m.content ? <Markdown text={m.content} onNavigate={() => setView("minimized")} /> : <TypingDots />) : <p className="whitespace-pre-wrap">{m.voice && <Mic className="mr-1 inline size-3.5 opacity-70" aria-label="Spoken" />}{m.content}</p>}</Bubble>}
+              {m.proposal && <ActionCard proposal={m.proposal} card={m.card ?? { state: "pending" }} onConfirm={() => void confirmCard(i)} onCancel={() => updateCard(i, { state: "cancelled" })} />}
+            </div>
           )
         ))}
         {busy && messages.at(-1)?.role === "user" && <Bubble role="assistant"><TypingDots /></Bubble>}
@@ -251,6 +322,12 @@ export function BriwonAssistant({ firstName }: { firstName: string }) {
         onSubmit={(e) => { e.preventDefault(); void send(input); }}
         className="border-t border-line bg-white p-3"
       >
+        {speech.listening && (
+          <p role="status" className="mb-2 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700">
+            <span className="size-2 animate-pulse rounded-full bg-red-500" aria-hidden /> Listening ({lang === "hi-IN" ? "Hindi" : "English"})… speak now, it sends when you stop.
+          </p>
+        )}
+        {speech.error && !speech.listening && <p role="alert" className="mb-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-900">{speech.error}</p>}
         <div className="flex items-end gap-2 rounded-xl border border-line bg-white px-3 py-2 focus-within:border-brand-400 focus-within:ring-3 focus-within:ring-brand-100">
           <label htmlFor="briwon-ai-input" className="sr-only">Ask a question</label>
           <textarea
@@ -262,18 +339,66 @@ export function BriwonAssistant({ firstName }: { firstName: string }) {
             disabled={configured === false}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(input); } }}
-            placeholder={configured === false ? "Briwon AI is unavailable until this is fixed" : "Ask about any page or workflow…"}
+            placeholder={configured === false ? "Briwon AI is unavailable until this is fixed" : speech.supported ? "Type, or tap the mic and speak…" : "Ask a question or give a task…"}
             className="max-h-32 min-h-[24px] flex-1 resize-none bg-transparent py-1 text-sm outline-none placeholder:text-slate-400 disabled:cursor-not-allowed"
           />
+          {speech.supported && !busy && (
+            <>
+              <button type="button" onClick={() => changeLang(lang === "hi-IN" ? "en-IN" : "hi-IN")} disabled={speech.listening}
+                aria-label={`Voice language: ${lang === "hi-IN" ? "Hindi" : "English"}. Click to switch.`} title="Voice language"
+                className="h-8 shrink-0 rounded-lg border border-line px-1.5 text-[11px] font-semibold text-muted hover:border-brand-300 hover:text-brand-700 disabled:opacity-50">
+                {lang === "hi-IN" ? "हिं" : "EN"}
+              </button>
+              <button type="button" onClick={() => (speech.listening ? speech.stop() : (stopSpeaking(), speech.start()))} disabled={configured === false}
+                aria-pressed={speech.listening} aria-label={speech.listening ? "Stop listening" : "Speak a question or task"}
+                className={cn("grid size-8 shrink-0 place-items-center rounded-lg disabled:opacity-50", speech.listening ? "bg-red-600 text-white hover:bg-red-700" : "bg-slate-100 text-ink hover:bg-slate-200")}>
+                {speech.listening ? <MicOff className="size-4" /> : <Mic className="size-4" />}
+              </button>
+            </>
+          )}
           {busy ? (
             <button type="button" onClick={() => abort.current?.abort()} aria-label="Stop answer" className="grid size-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-ink hover:bg-slate-200"><Square className="size-3.5 fill-current" /></button>
           ) : (
             <button type="submit" aria-label="Send question" disabled={!input.trim() || configured === false} className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-700 text-white hover:bg-brand-800 disabled:bg-slate-200 disabled:text-slate-400"><ArrowUp className="size-4" /></button>
           )}
         </div>
-        <p className="mt-1.5 text-center text-[10.5px] text-muted">Don&apos;t paste passwords or personal student details. Briwon AI never changes records.</p>
+        <p className="mt-1.5 text-center text-[10.5px] text-muted">Don&apos;t share passwords. Briwon AI can be wrong: check every card before you confirm.</p>
       </form>
     </section>
+  );
+}
+
+function ActionCard({ proposal, card, onConfirm, onCancel }: { proposal: Proposal; card: CardState; onConfirm: () => void; onCancel: () => void }) {
+  const done = card.state === "saved" || card.state === "cancelled";
+  return (
+    <div className={cn("ml-0 max-w-[92%] rounded-2xl border bg-white p-3.5 text-sm shadow-sm",
+      card.state === "saved" ? "border-green-200" : card.state === "failed" ? "border-red-200" : card.state === "cancelled" ? "border-line opacity-70" : "border-brand-300")}>
+      <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand-700">
+        <Sparkles className="size-3.5" aria-hidden /> {proposal.title}
+      </p>
+      <dl className="space-y-1.5">
+        {proposal.rows.map((r, i) => (
+          <div key={i} className="grid grid-cols-[7.5rem_1fr] gap-2">
+            <dt className="text-xs text-muted">{r.label}</dt>
+            <dd className="whitespace-pre-wrap break-words text-[13px] text-ink">{r.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {card.result && (
+        <p role={card.state === "failed" ? "alert" : "status"} className={cn("mt-3 rounded-lg px-2.5 py-1.5 text-xs", card.state === "saved" ? "bg-green-50 text-green-800" : "bg-red-50 text-red-800")}>{card.result}</p>
+      )}
+      {card.state === "cancelled" && <p className="mt-3 text-xs text-muted">Cancelled. Nothing was saved.</p>}
+      {!done && (
+        <div className="mt-3 flex gap-2">
+          <button type="button" onClick={onConfirm} disabled={card.state === "saving"}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-60">
+            {card.state === "saving" ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Check className="size-3.5" aria-hidden />}
+            {card.state === "saving" ? "Saving…" : card.state === "failed" ? "Try again" : "Confirm & save"}
+          </button>
+          <button type="button" onClick={onCancel} disabled={card.state === "saving"} className="rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-muted hover:text-ink disabled:opacity-60">Cancel</button>
+        </div>
+      )}
+    </div>
   );
 }
 

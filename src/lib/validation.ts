@@ -24,6 +24,8 @@ export const admissionSchema = z.object({
   fee_due: date.optional(),
   status: z.enum(STUDENT_STATUSES).default("active"),
   send_invite: z.string().optional(),
+  /** "password": create the login now and show the username + password; "invite": email; "later": nothing */
+  login_mode: z.enum(["password", "invite", "later"]).optional(),
   lead_id: z.guid().optional(),
   // Chosen by the admission page so documents can be uploaded into the student's folder first
   student_id: z.guid(),
@@ -83,7 +85,6 @@ export const courseSchema = z.object({
   learning_objectives: z.string().optional().transform((v) => (v ?? "").split(/\r?\n/).map((l) => l.replace(/^\s*[-*•]\s*/, "").trim()).filter(Boolean))
     .pipe(z.array(z.string().max(300, "Keep each objective under 300 characters")).max(30, "Use at most 30 objectives")),
   duration_weeks: z.coerce.number({ message: "Enter the duration in weeks" }).int("Use whole weeks").min(1, "At least 1 week").max(260, "At most 260 weeks"),
-  fee_amount: money,
   status: z.enum(["active", "archived"]).default("active"),
 });
 
@@ -262,6 +263,7 @@ export const settingsSchema = z.object({
   min_assignment_score_pct: z.coerce.number().min(0).max(100),
   late_submission_grace_days: z.coerce.number().int().min(0).max(60),
   late_within_grace_counts: z.string().optional().transform((v) => v === "on"),
+  single_device_login: z.string().optional().transform((v) => v === "on"),
   required_mini_projects: z.coerce.number().int().min(0).max(20),
   min_capstone_score_pct: z.coerce.number().min(0).max(100),
   min_final_assessment_pct: z.coerce.number().min(0).max(100),
@@ -352,4 +354,25 @@ export const leadActivitySchema = z.object({
   lead_id: z.guid(),
   kind: z.enum(LEAD_ACTIVITY_KINDS),
   body: z.string().min(2, "Write a short note").max(2000),
+});
+
+// Student referrals. There is deliberately no amount / reward field: any reward is handled offline.
+export const REFERRAL_STATUSES = ["new", "contacted", "joined", "not_interested"] as const;
+
+export const referralSchema = z.object({
+  code: z.string().trim().regex(/^[A-Za-z0-9]{8}$/, "This referral link is not valid"),
+  full_name: z.string().min(2, "Enter your full name").max(120),
+  phone,
+  email: z.email("Enter a valid email").transform((v) => v.toLowerCase()).optional(),
+  city: z.string().max(80).optional(),
+  course_id: z.guid().optional(),
+  message: z.string().max(1000).optional(),
+  // Honeypot: real people never see or fill this field.
+  website: z.string().max(0).optional(),
+});
+
+export const referralUpdateSchema = z.object({
+  id: z.guid(),
+  status: z.enum(REFERRAL_STATUSES),
+  admin_note: z.string().max(1000).optional(),
 });

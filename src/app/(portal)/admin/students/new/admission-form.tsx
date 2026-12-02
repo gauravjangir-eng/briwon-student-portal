@@ -8,20 +8,25 @@ import { BusyProvider, SubmitButton, useKeepFormValues, useUploadingSubmit } fro
 import { InfoNote } from "@/components/ui/misc";
 import { admitStudent, checkAdmissionEmail } from "@/lib/actions/admin";
 import { todayInAcademy } from "@/lib/utils";
+import { CredentialsPanel } from "../../users/user-actions";
+import { Button } from "@/components/ui/button";
 
 export type AdmissionInitial = { lead_id: string; full_name: string; email: string | null; phone: string; course_id: string | null };
-type Props = { courses: { id: string; name: string; fee: number }[]; batches: { id: string; label: string; course_id: string }[]; canInvite: boolean; initial?: AdmissionInitial; studentId: string };
+type Props = { courses: { id: string; name: string }[]; batches: { id: string; label: string; course_id: string }[]; canInvite: boolean; initial?: AdmissionInitial; studentId: string };
 
 export function AdmissionForm({ courses, batches, canInvite, initial, studentId }: Props) {
   const [state, action, isPending] = useActionState(admitStudent, null);
   const { onSubmit, busy } = useUploadingSubmit(action, isPending);
   const initialCourse = initial?.course_id && courses.some((c) => c.id === initial.course_id) ? initial.course_id : "";
   const [course, setCourse] = useState(initialCourse);
-  const [fee, setFee] = useState(initialCourse ? String(courses.find((c) => c.id === initialCourse)!.fee) : "");
+  const [fee, setFee] = useState("");
   const router = useRouter();
   const { ref } = useKeepFormValues();
   const e = state?.errors ?? {};
-  const [invite, setInvite] = useState(canInvite);
+  // Login access: generate username + password now (default), email an invitation, or decide later.
+  const [loginMode, setLoginMode] = useState<"password" | "invite" | "later">(canInvite ? "password" : "later");
+  const invite = loginMode !== "later";
+  const [created, setCreated] = useState<{ studentId: string; credentials: Record<string, string>; message?: string } | null>(null);
   // Existing-account check as soon as the email is entered (the server checks again on submit).
   const [emailCheck, setEmailCheck] = useState<Awaited<ReturnType<typeof checkAdmissionEmail>> | null>(null);
   const [checking, setChecking] = useState(false);
@@ -36,9 +41,25 @@ export function AdmissionForm({ courses, batches, canInvite, initial, studentId 
 
   useEffect(() => {
     if (!state) return;
-    if (state.ok) { toast.success(state.message); router.push(`/students/${state.data?.studentId}`); }
+    if (state.ok && state.data?.credentials) {
+      // Show the username + password once before leaving the page.
+      toast.success(state.message);
+      setCreated({ studentId: String(state.data.studentId), credentials: state.data.credentials as Record<string, string>, message: state.message });
+    } else if (state.ok) { toast.success(state.message); router.push(`/students/${state.data?.studentId}`); }
     else toast.error(state.message);
   }, [state, router]);
+
+  if (created) {
+    return (
+      <Card className="max-w-xl">
+        <CardHeader title="Student admitted" description={created.message} />
+        <CardBody className="space-y-4">
+          <CredentialsPanel data={created.credentials} />
+          <Button onClick={() => router.push(`/students/${created.studentId}`)}>Open student profile</Button>
+        </CardBody>
+      </Card>
+    );
+  }
 
   return (
     <BusyProvider value={busy}>
@@ -67,7 +88,7 @@ export function AdmissionForm({ courses, batches, canInvite, initial, studentId 
         <CardHeader title="Course, batch & fees" />
         <CardBody className="grid gap-4 sm:grid-cols-2">
           <Field label="Course" name="course_id" required error={e.course_id}>
-            <Select id="course_id" name="course_id" value={course} onChange={(ev) => { setCourse(ev.target.value); const c = courses.find((x) => x.id === ev.target.value); if (c) setFee(String(c.fee)); }}>
+            <Select id="course_id" name="course_id" value={course} onChange={(ev) => setCourse(ev.target.value)}>
               <option value="" disabled>Select a course</option>
               {courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
@@ -82,7 +103,7 @@ export function AdmissionForm({ courses, batches, canInvite, initial, studentId 
           <Field label="Student status" name="status" error={e.status}>
             <Select id="status" name="status" defaultValue="active"><option value="active">Active</option><option value="inactive">Inactive</option></Select>
           </Field>
-          <Field label="Fee amount (₹)" name="fee_amount" required error={e.fee_amount} hint="Defaults to the course fee. Status starts as Pending until a payment is recorded.">
+          <Field label="Fee amount (₹)" name="fee_amount" required error={e.fee_amount} hint="The fee agreed with this student. Status starts as Pending until a payment is recorded.">
             <Input id="fee_amount" name="fee_amount" type="number" min={0} step="1" value={fee} onChange={(ev) => setFee(ev.target.value)} />
           </Field>
           <Field label="Fee due date" name="fee_due" error={e.fee_due}><Input id="fee_due" name="fee_due" type="date" /></Field>
@@ -102,13 +123,22 @@ export function AdmissionForm({ courses, batches, canInvite, initial, studentId 
       <Card>
         <CardBody className="flex flex-wrap items-center justify-between gap-4">
           {canInvite ? (
-            <label className="flex items-center gap-3 text-sm">
-              <input type="checkbox" name="send_invite" checked={invite} onChange={(ev) => setInvite(ev.target.checked)} className="size-4 accent-brand-700" />
-              Email the student an invitation to set their own password
-            </label>
-          ) : <InfoNote tone="amber">Invitations are disabled until <code>SUPABASE_SERVICE_ROLE_KEY</code> is configured. You can send the invite later from the student profile.</InfoNote>}
+            <fieldset className="space-y-2 text-sm">
+              <legend className="mb-1 font-semibold">Portal login</legend>
+              {([
+                ["password", "Generate login ID & password now (shown once, to share on WhatsApp)"],
+                ["invite", "Email an invitation to set their own password"],
+                ["later", "Decide later (from User management)"],
+              ] as const).map(([value, label]) => (
+                <label key={value} className="flex items-center gap-3">
+                  <input type="radio" name="login_mode" value={value} checked={loginMode === value} onChange={() => setLoginMode(value)} className="size-4 accent-brand-700" />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          ) : <InfoNote tone="amber">Login creation is disabled until <code>SUPABASE_SERVICE_ROLE_KEY</code> is configured. You can create the login later from the student profile.</InfoNote>}
           <SubmitButton size="lg" pendingText={invite && emailCheck?.status !== "link" ? "Creating account…" : "Saving…"} disabled={emailCheck?.status === "blocked"}>
-            {canInvite && invite && emailCheck?.status !== "link" ? "Create account & send invitation" : "Add student"}
+            {canInvite && invite && emailCheck?.status !== "link" ? (loginMode === "password" ? "Add student & create login" : "Create account & send invitation") : "Add student"}
           </SubmitButton>
         </CardBody>
       </Card>

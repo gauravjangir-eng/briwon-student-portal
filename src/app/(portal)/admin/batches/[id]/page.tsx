@@ -22,7 +22,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const supabase = await createClient();
   const [{ data: b }, { data: bt }, { data: trainers }, { data: roster }, { data: sessions }, courses, { data: students }] = await Promise.all([
-    supabase.from("batches").select("*, courses(name, fee_amount)").eq("id", id).maybeSingle(),
+    supabase.from("batches").select("*, courses(name)").eq("id", id).maybeSingle(),
     supabase.from("batch_trainers").select("trainer_id, is_primary, trainers(full_name, email)").eq("batch_id", id),
     supabase.from("trainers").select("id, full_name").eq("status", "active").order("full_name"),
     supabase.from("enrollments").select("id, status, enrolled_on, students(id, full_name, student_code, status)").eq("batch_id", id).order("created_at"),
@@ -117,7 +117,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
                       </Select>
                     </FormField>
                     <div className="grid gap-4 sm:grid-cols-2">
-                      <FormField label="Course fee (₹)" name="fee_amount" required><Input id="fee_amount" name="fee_amount" type="number" min={0} step="1" defaultValue={b.courses?.fee_amount ?? 0} /></FormField>
+                      <FormField label="Fee amount (₹)" name="fee_amount" required><Input id="fee_amount" name="fee_amount" type="number" min={0} step="1" /></FormField>
                       <FormField label="Fee due date" name="fee_due"><Input id="fee_due" name="fee_due" type="date" /></FormField>
                     </div>
                     <div className="flex justify-end"><SubmitButton>Enroll student</SubmitButton></div>

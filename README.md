@@ -46,7 +46,11 @@ Emails sent by the local stack (invites, password resets) are captured by Mailpi
 
 ## Ask Briwon AI (optional)
 
-Admins get an "Ask Briwon AI" assistant (bottom-right button) that explains portal workflows and dashboard numbers. It runs on the server through the Anthropic API and only reads aggregate counts; it cannot change records.
+Admins get an "Ask Briwon AI" assistant (bottom-right button) that explains portal workflows and dashboard numbers, and can do routine data entry from typed or spoken commands (Hindi or English):
+
+- **Voice:** the mic button uses the browser's own speech recognition (Chrome, Edge, Safari). The हिं/EN button switches the language. When a question was spoken, the answer is read aloud (speaker button in the header turns this off). No extra key is needed. The site's `Permissions-Policy` allows the microphone for this site only.
+- **Tasks:** mark attendance for a session, award bonus points, publish an announcement, admit a student. The AI looks records up with read-only tools (`src/lib/ai/tools.ts`, run with the admin's own session so RLS applies) and then shows a confirmation card. **Nothing is saved until the admin presses Confirm & save**, which calls `runAssistantAction` (`src/lib/actions/assistant.ts`): admin-only, validates again, and runs the same server action the portal's forms use.
+- Anything else (fees, certificates, edits, deletes, settings) is explained with steps and a link, not done by the AI.
 
 | Variable | Where | Notes |
 | --- | --- | --- |

@@ -1,6 +1,5 @@
 import "server-only";
 import type { createClient } from "@/lib/supabase/server";
-import { LEAD_OPEN_STATUSES } from "@/lib/validation";
 import { ACADEMY_TZ, todayInAcademy } from "@/lib/utils";
 
 /**
@@ -188,18 +187,16 @@ export type Alert = { key: string; count: number; label: string; href: string; t
 
 /** Work waiting for an admin. Only items with a count above zero are returned. */
 export async function loadAlerts(supabase: DB): Promise<Alert[]> {
-  const today = todayInAcademy();
-  const [corrections, leave, subs, projects, certs, overdue, followUps, points] = await Promise.all([
+  const [corrections, leave, subs, projects, certs, overdue, points] = await Promise.all([
     supabase.from("attendance_correction_requests").select("id", head).eq("status", "pending"),
     supabase.from("leave_requests").select("id", head).eq("status", "pending"),
     supabase.from("submissions").select("id", head).in("status", ["submitted", "late", "under_review"]),
     supabase.from("project_submissions").select("id", head).in("status", ["submitted", "under_review"]),
     supabase.from("certificates").select("id", head).eq("status", "pending_approval"),
     supabase.from("fees").select("id", head).eq("status", "overdue"),
-    supabase.from("leads").select("id", head).lte("next_follow_up", today).in("status", [...LEAD_OPEN_STATUSES]),
     supabase.from("points_requests").select("id", head).eq("status", "pending"),
   ]);
-  [corrections, leave, subs, projects, certs, overdue, followUps, points].forEach((r) => check(r, "Approvals"));
+  [corrections, leave, subs, projects, certs, overdue, points].forEach((r) => check(r, "Approvals"));
   const all: Alert[] = [
     { key: "overdue", count: overdue.count ?? 0, label: "overdue fee account(s)", href: "/admin/fees?status=overdue", tone: "red" },
     { key: "corrections", count: corrections.count ?? 0, label: "attendance correction(s) to approve", href: "/admin/attendance", tone: "amber" },
@@ -208,7 +205,6 @@ export async function loadAlerts(supabase: DB): Promise<Alert[]> {
     { key: "points", count: points.count ?? 0, label: "points deduction request(s)", href: "/admin/points", tone: "amber" },
     { key: "subs", count: subs.count ?? 0, label: "assignment submission(s) to review", href: "/academics/assignments", tone: "blue" },
     { key: "projects", count: projects.count ?? 0, label: "project submission(s) to review", href: "/academics/projects", tone: "blue" },
-    { key: "followups", count: followUps.count ?? 0, label: "enquiry follow-up(s) due", href: "/admin/leads?due=1", tone: "blue" },
   ];
   return all.filter((a) => a.count > 0);
 }

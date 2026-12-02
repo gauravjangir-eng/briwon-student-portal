@@ -1,7 +1,10 @@
 "use server";
 import { z } from "zod";
 import { requireStudent } from "@/lib/auth";
+import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
+import { clientIpFromHeaders } from "@/lib/network";
 import { studentSelfSchema } from "@/lib/validation";
 import { takeFile } from "@/lib/storage";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
@@ -9,16 +12,28 @@ import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
 type Prev = ActionResult | null;
 const nul = <T,>(v: T | undefined) => (v ?? null) as T;
 
-export async function checkIn(sessionId: string, coords: { lat: number; lng: number; accuracy: number }): Promise<ActionResult> {
-  await requireStudent();
-  const parsed = z.object({ sessionId: z.guid(), lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), accuracy: z.number().min(0).max(100000) })
-    .safeParse({ sessionId, ...coords });
+export async function checkIn(sessionId: string, coords: { lat: number; lng: number; accuracy: number } | null): Promise<ActionResult> {
+  const user = await requireStudent();
+  const parsed = z.object({ sessionId: z.guid(), coords: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), accuracy: z.number().min(0).max(100000) }).nullable() })
+    .safeParse({ sessionId, coords });
   if (!parsed.success) return fail("We could not read your location. Please try again.");
-  const supabase = await createClient();
-  // Time and distance are evaluated on the server (database), never trusted from the device.
-  const { data, error } = await supabase.rpc("student_check_in", { p_session: sessionId, p_lat: coords.lat, p_lng: coords.lng, p_accuracy: coords.accuracy });
+  const c = parsed.data.coords;
+  // Time, distance and the academy WiFi check are evaluated in the database, never trusted from the device.
+  // With the service role the server passes the request's public IP (set by the host, not the browser);
+  // only the server can call that function, so a student cannot claim to be on the academy WiFi.
+  if (!hasServiceRoleKey() && !c) return fail("Check-in needs the academy WiFi check, which is not set up on the server yet. Please tell the academy office.");
+  let { data, error } = hasServiceRoleKey()
+    ? await createAdminClient().rpc("student_check_in_verified", {
+      p_user: user.id, p_session: sessionId, p_lat: c?.lat ?? null, p_lng: c?.lng ?? null, p_accuracy: c?.accuracy ?? null,
+      p_ip: clientIpFromHeaders(await headers()) ?? "",
+    })
+    : await (await createClient()).rpc("student_check_in", { p_session: sessionId, p_lat: c!.lat, p_lng: c!.lng, p_accuracy: c!.accuracy });
+  // WiFi migration not applied yet (function missing): keep the old GPS check-in working instead of failing.
+  if (error?.code === "PGRST202" && hasServiceRoleKey() && c) {
+    ({ data, error } = await (await createClient()).rpc("student_check_in", { p_session: sessionId, p_lat: c.lat, p_lng: c.lng, p_accuracy: c.accuracy }));
+  }
   if (error) return dbError(error);
-  const r = data as { ok: boolean; message: string; status?: string };
+  const r = data as { ok: boolean; message: string; status?: string; code?: string };
   return r.ok ? ok(r.message, { status: r.status }) : fail(r.message);
 }
 

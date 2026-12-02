@@ -1,22 +1,30 @@
 import {
   Award, BarChart3, Coins, BookOpen, Briefcase, CalendarDays, CalendarCheck, ClipboardCheck, ClipboardList, FileText, FolderKanban,
-  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserRoundSearch, UserCog, Wallet, Layers, Plane, IdCard, Building2,
+  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Trophy, SlidersHorizontal, Wallet, Layers, Plane, IdCard, Building2, Gift,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/auth";
 
-export type NavItem = { href: string; label: string; icon: LucideIcon };
-export type NavSection = { title?: string; items: NavItem[] };
+/** Counts shown as a small badge next to a menu entry (e.g. pending points requests). */
+export type NavBadges = Partial<Record<"pointsRequests", number>>;
+export type NavItem = { href: string; label: string; icon: LucideIcon; badgeKey?: keyof NavBadges };
+/** `highlight` gives the group an accent colour so it stands out in the menu. */
+export type NavSection = { title?: string; highlight?: boolean; items: NavItem[] };
 
 export const NAV: Record<Role, NavSection[]> = {
   admin: [
     { items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }] },
+    { title: "Points", highlight: true, items: [
+      { href: "/admin/points", label: "Points Overview", icon: Trophy, badgeKey: "pointsRequests" },
+      { href: "/academics/points", label: "Student Points", icon: Coins },
+      { href: "/admin/points/rules", label: "Points Rules", icon: SlidersHorizontal },
+    ] },
     { title: "People", items: [
       { href: "/admin/users", label: "User Management", icon: UserCog },
       { href: "/students", label: "Students", icon: Users },
-      { href: "/admin/leads", label: "Enquiries", icon: UserRoundSearch },
       { href: "/admin/students/new", label: "Add Student", icon: UserPlus },
       { href: "/admin/trainers", label: "Trainers & Mentors", icon: UserSquare2 },
+      { href: "/admin/referrals", label: "Referrals", icon: Gift },
     ] },
     { title: "Academics", items: [
       { href: "/admin/courses", label: "Courses & Modules", icon: BookOpen },
@@ -35,7 +43,6 @@ export const NAV: Record<Role, NavSection[]> = {
     ] },
     { title: "Academy", items: [
       { href: "/announcements", label: "Announcements", icon: Megaphone },
-      { href: "/admin/points", label: "Points & Rules", icon: Coins },
       { href: "/admin/reports", label: "Reports", icon: BarChart3 },
       { href: "/admin/audit", label: "Audit Log", icon: History },
       { href: "/admin/settings", label: "Settings", icon: Settings },
@@ -61,6 +68,7 @@ export const NAV: Record<Role, NavSection[]> = {
   ],
   student: [
     { items: [{ href: "/student", label: "Dashboard", icon: LayoutDashboard }] },
+    { title: "Points", highlight: true, items: [{ href: "/student/points", label: "My points", icon: Coins }] },
     { title: "Learning", items: [
       { href: "/student/course", label: "My course", icon: BookOpen },
       { href: "/student/timetable", label: "Timetable & check-in", icon: CalendarDays },
@@ -71,12 +79,12 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/student/certificate", label: "Certificate", icon: GraduationCap },
     ] },
     { title: "My records", items: [
-      { href: "/student/points", label: "My points", icon: Coins },
       { href: "/student/fees", label: "Fees", icon: Wallet },
       { href: "/student/internship", label: "Internship", icon: Plane },
       { href: "/student/placement", label: "Placement", icon: Building2 },
       { href: "/student/documents", label: "Documents", icon: ShieldCheck },
       { href: "/student/profile", label: "Profile & ID", icon: IdCard },
+      { href: "/student/referrals", label: "Refer a friend", icon: Gift },
     ] },
     { items: [{ href: "/announcements", label: "Announcements", icon: Megaphone }] },
   ],
