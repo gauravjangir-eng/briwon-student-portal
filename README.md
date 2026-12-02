@@ -44,20 +44,15 @@ All use the password `Briwon@2026`. These exist only in the local development da
 
 Emails sent by the local stack (invites, password resets) are captured by Mailpit at http://127.0.0.1:54324. No real email is sent.
 
-## Ask Briwon AI (optional)
+## Ask Briwon AI — free inbuilt Briwon Academy Assistant
 
-Admins get an "Ask Briwon AI" assistant (bottom-right button) that explains portal workflows and dashboard numbers, and can do routine data entry from typed or spoken commands (Hindi or English):
+Every signed-in user gets the assistant (bottom-right button). It is **not** a paid AI service: there is no API key, no billing and no external AI call. It answers from the academy's own knowledge base with keyword and phrase matching (English, Hinglish and common Hindi words), and says so plainly when something is not in the knowledge base instead of guessing.
 
-- **Voice:** the mic button uses the browser's own speech recognition (Chrome, Edge, Safari). The हिं/EN button switches the language. When a question was spoken, the answer is read aloud (speaker button in the header turns this off). No extra key is needed. The site's `Permissions-Policy` allows the microphone for this site only.
-- **Tasks:** mark attendance for a session, award bonus points, publish an announcement, admit a student. The AI looks records up with read-only tools (`src/lib/ai/tools.ts`, run with the admin's own session so RLS applies) and then shows a confirmation card. **Nothing is saved until the admin presses Confirm & save**, which calls `runAssistantAction` (`src/lib/actions/assistant.ts`): admin-only, validates again, and runs the same server action the portal's forms use.
-- Anything else (fees, certificates, edits, deletes, settings) is explained with steps and a link, not done by the AI.
-
-| Variable | Where | Notes |
-| --- | --- | --- |
-| `ANTHROPIC_API_KEY` | Server only (Vercel → Settings → Environment Variables) | An API key from the Claude Console (platform.claude.com) with API credit. A Claude Pro/Max subscription does **not** include API access. Never prefix it with `NEXT_PUBLIC_`. |
-| `ANTHROPIC_MODEL` | Optional | Defaults to `claude-opus-5-5`. |
-
-Without the key the portal works normally and the assistant shows a setup message. The assistant's knowledge of the portal lives in `src/lib/ai/knowledge.ts`; update it when features change.
+- **Knowledge base:** built-in answers in `src/lib/ai/academy-kb.ts` (academy, programs, topics, contact, portal how-tos) plus the admin guide in `src/lib/ai/knowledge.ts` for staff. Admins add or replace answers under **Settings → Briwon Assistant** (`/admin/settings/assistant`), stored in `assistant_kb_entries` (migration `20261203000100_assistant_knowledge.sql`). Fees, batch timings, trainer names and admission availability stay "not available yet" until an admin fills them in.
+- **Students:** academy and portal questions, plus their own attendance, marks/progress, fees, certificate, points and pending assignments, read with their own session (RLS), so no other student's data can be returned. Attendance itself is only marked from the dashboard card (time + GPS/WiFi checks), never from the chat.
+- **Admins:** the same answers, dashboard numbers, and four actions from typed or spoken commands: attendance ("sab present, Amit absent"), bonus points ("give 10 points to Rahul Sharma for helping"), announcements ("post an announcement for students: …") and admissions (name, email, phone, batch code, emergency contact). Each becomes a confirmation card; **nothing is saved until the admin presses Confirm & save**, which calls `runAssistantAction` (`src/lib/actions/assistant.ts`): admin-only, validates again, and runs the same server action (and audit log) as the portal's forms.
+- **Voice:** the mic uses the browser's own speech recognition (Chrome, Edge, Safari). The हिं/EN button switches the language; English mode works best for student names.
+- Code: matcher `src/lib/ai/matcher.ts`, command parsing `src/lib/ai/commands.ts`, answers `src/lib/ai/responder.ts`, route `src/app/api/assistant/route.ts`.
 
 ## Scripts
 

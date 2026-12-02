@@ -32,6 +32,23 @@ export const ASSISTANT_PAGES: { href: string; label: string }[] = [
   { href: "/notifications", label: "Notifications" },
   { href: "/account", label: "Account & security" },
   { href: "/verify", label: "Public certificate verification" },
+  { href: "/admin/settings/assistant", label: "Briwon Assistant knowledge base" },
+  { href: "/trainer", label: "Trainer dashboard" },
+  { href: "/student", label: "My dashboard" },
+  { href: "/student/timetable", label: "Timetable & check-in" },
+  { href: "/student/attendance", label: "My attendance" },
+  { href: "/student/assignments", label: "My assignments" },
+  { href: "/student/projects", label: "My projects" },
+  { href: "/student/assessments", label: "My assessments" },
+  { href: "/student/certificate", label: "My certificate" },
+  { href: "/student/course", label: "My course" },
+  { href: "/student/fees", label: "My fees" },
+  { href: "/student/internship", label: "My internship" },
+  { href: "/student/placement", label: "My placement" },
+  { href: "/student/points", label: "My points" },
+  { href: "/student/referrals", label: "Refer a friend" },
+  { href: "/student/profile", label: "Profile & ID" },
+  { href: "/student/documents", label: "My documents" },
 ];
 
 const allowed = new Set(ASSISTANT_PAGES.map((p) => p.href));
@@ -40,11 +57,11 @@ export function isSafePortalLink(href: string) {
   if (!href.startsWith("/") || href.startsWith("//")) return false;
   if (allowed.has(href)) return true;
   const path = href.split(/[?#]/)[0]!;
-  return /^\/(admin\/(batches|courses|fees|leads)|academics\/(sessions|assignments|projects|assessments|internships)|students)\/[A-Za-z0-9-]+$/.test(path) || allowed.has(path);
+  return /^\/(admin\/(batches|courses|fees|leads)|academics\/(sessions|assignments|projects|assessments|internships)|students|student\/assignments)\/[A-Za-z0-9-]+$/.test(path) || allowed.has(path);
 }
 
 export function pageLabel(path: string) {
   const match = ASSISTANT_PAGES.filter((p) => !p.href.includes("?") && (path === p.href || path.startsWith(p.href + "/"))).sort((a, b) => b.href.length - a.href.length)[0];
-  if (!match) return "an admin page";
+  if (!match) return "a portal page";
   return path === match.href ? match.label : `a detail page under ${match.label}`;
 }

@@ -42,13 +42,14 @@ export default async function PortalLayout({ children }: { children: React.React
   return (
     <div className="min-h-dvh">
       <PortalShell role={user.role} initialCollapsed={collapsed} header={header} badges={{ pointsRequests }}>
-        <main className={`mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8 ${user.role === "admin" ? "pb-24 lg:pb-24" : ""}`}>
+        <main className="mx-auto w-full max-w-[1400px] px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:py-8 lg:pb-24">
           <div className="mb-4 md:hidden"><GlobalSearch role={user.role} /></div>
           <Breadcrumbs role={user.role} />
           {children}
         </main>
       </PortalShell>
-      {user.role === "admin" && <BriwonAssistant firstName={user.fullName.split(/\s+/)[0] ?? ""} />}
+      {/* Free inbuilt assistant for every role. Admin actions are admin-only on the server. */}
+      <BriwonAssistant firstName={user.fullName.split(/\s+/)[0] ?? ""} role={user.role} />
     </div>
   );
 }
