@@ -24,8 +24,8 @@ export const admissionSchema = z.object({
   fee_due: date.optional(),
   status: z.enum(STUDENT_STATUSES).default("active"),
   send_invite: z.string().optional(),
-  /** "password": create the login now and show the username + password; "invite": email; "later": nothing */
-  login_mode: z.enum(["password", "invite", "later"]).optional(),
+  /** "invite": email a set-password invitation (+ WhatsApp message); "later": no login yet. Passwords are never generated or shown. */
+  login_mode: z.enum(["invite", "later"]).optional(),
   lead_id: z.guid().optional(),
   // Chosen by the admission page so documents can be uploaded into the student's folder first
   student_id: z.guid(),

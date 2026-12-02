@@ -6,7 +6,7 @@
 
 export { ASSISTANT_PAGES, isSafePortalLink, pageLabel } from "./pages";
 
-// The text below is sent to the model on every question. It lists only real features.
+// The text below is split into sections by heading and searched for staff "how do I…" questions.
 export const PORTAL_KNOWLEDGE = `
 # Briwon Academy Student Portal — admin guide
 
@@ -25,9 +25,11 @@ Accounts are created only by an admin through invitations; there is no public si
 - The sidebar can be collapsed with the "Collapse" button at its bottom; on phones it opens from the menu button.
 
 ## Ask Briwon AI (this assistant)
-- Bottom-right button on admin pages. Type, or tap the mic and speak in Hindi or English (the हिं/EN button switches the voice language). Answers to spoken questions are read aloud; the speaker button in the chat header turns that off.
-- It can prepare four changes: mark attendance for a session, award bonus points to a student, publish an announcement, and admit a new student. Each one appears as a card; nothing is saved until the admin presses Confirm & save, and Cancel discards it.
-- The microphone needs Chrome, Edge or Safari and the browser's microphone permission for this site.
+- Bottom-right button on every portal page. It is the free inbuilt Briwon Academy Assistant: it answers from the academy's own knowledge base and never uses a paid AI service. Type, or tap the mic and speak in Hindi or English (the हिं/EN button switches the voice language). Answers to spoken questions are read aloud; the speaker button in the chat header turns that off.
+- Admins can ask it to prepare four changes: mark attendance for a session ("sab present, Amit absent"), award bonus points ("give 10 points to Rahul Sharma for helping"), publish an announcement ("post an announcement for students: …") and admit a new student (name, email, phone, batch code, emergency contact in one message). Each one appears as a card; nothing is saved until the admin presses Confirm & save, and Cancel discards it.
+- Students can ask about courses, the portal and their own attendance, marks, fees and certificate. Trainers get portal help.
+- Edit or add answers (fees, batch timings, offers and so on) under Settings → Briwon Assistant (/admin/settings/assistant).
+- The microphone needs Chrome, Edge or Safari and the browser's microphone permission for this site. For student names by voice, the English (EN) voice mode works best.
 
 ## Recommended setup order for a new academy
 1. Settings: check academy name, campus location (for GPS check-in), attendance timings and certificate rules.

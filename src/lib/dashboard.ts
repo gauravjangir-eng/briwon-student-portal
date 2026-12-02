@@ -187,7 +187,7 @@ export type Alert = { key: string; count: number; label: string; href: string; t
 
 /** Work waiting for an admin. Only items with a count above zero are returned. */
 export async function loadAlerts(supabase: DB): Promise<Alert[]> {
-  const [corrections, leave, subs, projects, certs, overdue, points] = await Promise.all([
+  const [corrections, leave, subs, projects, certs, overdue, points, devices, courseBatches] = await Promise.all([
     supabase.from("attendance_correction_requests").select("id", head).eq("status", "pending"),
     supabase.from("leave_requests").select("id", head).eq("status", "pending"),
     supabase.from("submissions").select("id", head).in("status", ["submitted", "late", "under_review"]),
@@ -195,9 +195,17 @@ export async function loadAlerts(supabase: DB): Promise<Alert[]> {
     supabase.from("certificates").select("id", head).eq("status", "pending_approval"),
     supabase.from("fees").select("id", head).eq("status", "overdue"),
     supabase.from("points_requests").select("id", head).eq("status", "pending"),
+    supabase.from("device_requests").select("id", head).eq("status", "pending"),
+    supabase.from("courses").select("id, batches(status)").eq("status", "active"),
   ]);
+  // Active courses with no open (planned / active) batch: students cannot be admitted to them yet.
+  const noBatch = courseBatches.error ? 0
+    : (courseBatches.data ?? []).filter((c) => !(c.batches ?? []).some((b) => b.status === "planned" || b.status === "active")).length;
   [corrections, leave, subs, projects, certs, overdue, points].forEach((r) => check(r, "Approvals"));
   const all: Alert[] = [
+    // New phone / laptop sign-in requests: Allow or Reject on the Device requests tab.
+    { key: "devices", count: devices.error ? 0 : (devices.count ?? 0), label: "login request(s) from a new device: Allow or Reject", href: "/admin/users?tab=devices", tone: "red" },
+    { key: "nobatch", count: noBatch, label: "course(s) without an open batch: create a batch before admitting students", href: "/admin/batches?new=1", tone: "amber" },
     { key: "overdue", count: overdue.count ?? 0, label: "overdue fee account(s)", href: "/admin/fees?status=overdue", tone: "red" },
     { key: "corrections", count: corrections.count ?? 0, label: "attendance correction(s) to approve", href: "/admin/attendance", tone: "amber" },
     { key: "leave", count: leave.count ?? 0, label: "leave request(s) to review", href: "/admin/attendance", tone: "amber" },

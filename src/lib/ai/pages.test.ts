@@ -23,6 +23,6 @@ describe("pageLabel", () => {
     expect(pageLabel("/admin/fees")).toBe("Fees");
     expect(pageLabel("/admin/fees/123")).toBe("a detail page under Fees");
     expect(pageLabel("/admin")).toBe("Dashboard");
-    expect(pageLabel("/somewhere")).toBe("an admin page");
+    expect(pageLabel("/somewhere")).toBe("a portal page");
   });
 });

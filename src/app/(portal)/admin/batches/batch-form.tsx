@@ -6,13 +6,13 @@ export const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 type B = { id: string; course_id: string; code: string; name: string; start_date: string; end_date: string; schedule_days: number[]; class_start_time: string; class_end_time: string; capacity: number; location: string | null; status: string };
 
-export function BatchForm({ b, courses, trainers }: { b?: B; courses: { id: string; name: string }[]; trainers?: { id: string; full_name: string }[] }) {
+export function BatchForm({ b, courses, trainers, defaultCourseId }: { b?: B; courses: { id: string; name: string }[]; trainers?: { id: string; full_name: string }[]; defaultCourseId?: string }) {
   return (
     <ActionForm action={saveBatch} resetOnSuccess={!b}>
       {b && <input type="hidden" name="id" value={b.id} />}
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField label="Course" name="course_id" required>
-          <Select id="course_id" name="course_id" defaultValue={b?.course_id ?? ""} disabled={!!b}>
+          <Select id="course_id" name="course_id" defaultValue={b?.course_id ?? (defaultCourseId && courses.some((c) => c.id === defaultCourseId) ? defaultCourseId : "")} disabled={!!b}>
             <option value="" disabled>Select a course</option>
             {courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>

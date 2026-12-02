@@ -8,7 +8,7 @@ import { BusyProvider, SubmitButton, useKeepFormValues, useUploadingSubmit } fro
 import { InfoNote } from "@/components/ui/misc";
 import { admitStudent, checkAdmissionEmail } from "@/lib/actions/admin";
 import { todayInAcademy } from "@/lib/utils";
-import { CredentialsPanel } from "../../users/user-actions";
+import { AccessPanel, accessFrom, type AccessShareData } from "@/components/access-panel";
 import { Button } from "@/components/ui/button";
 
 export type AdmissionInitial = { lead_id: string; full_name: string; email: string | null; phone: string; course_id: string | null };
@@ -23,10 +23,10 @@ export function AdmissionForm({ courses, batches, canInvite, initial, studentId 
   const router = useRouter();
   const { ref } = useKeepFormValues();
   const e = state?.errors ?? {};
-  // Login access: generate username + password now (default), email an invitation, or decide later.
-  const [loginMode, setLoginMode] = useState<"password" | "invite" | "later">(canInvite ? "password" : "later");
+  // Login access: invitation to set their own password (default) or decide later. No password is ever generated or shown.
+  const [loginMode, setLoginMode] = useState<"invite" | "later">(canInvite ? "invite" : "later");
   const invite = loginMode !== "later";
-  const [created, setCreated] = useState<{ studentId: string; credentials: Record<string, string>; message?: string } | null>(null);
+  const [created, setCreated] = useState<{ studentId: string; access: AccessShareData; message?: string } | null>(null);
   // Existing-account check as soon as the email is entered (the server checks again on submit).
   const [emailCheck, setEmailCheck] = useState<Awaited<ReturnType<typeof checkAdmissionEmail>> | null>(null);
   const [checking, setChecking] = useState(false);
@@ -41,10 +41,11 @@ export function AdmissionForm({ courses, batches, canInvite, initial, studentId 
 
   useEffect(() => {
     if (!state) return;
-    if (state.ok && state.data?.credentials) {
-      // Show the username + password once before leaving the page.
+    const access = accessFrom(state);
+    if (state.ok && access) {
+      // Show the email status + WhatsApp message before leaving the page.
       toast.success(state.message);
-      setCreated({ studentId: String(state.data.studentId), credentials: state.data.credentials as Record<string, string>, message: state.message });
+      setCreated({ studentId: String(state.data?.studentId), access, message: state.message });
     } else if (state.ok) { toast.success(state.message); router.push(`/students/${state.data?.studentId}`); }
     else toast.error(state.message);
   }, [state, router]);
@@ -54,7 +55,7 @@ export function AdmissionForm({ courses, batches, canInvite, initial, studentId 
       <Card className="max-w-xl">
         <CardHeader title="Student admitted" description={created.message} />
         <CardBody className="space-y-4">
-          <CredentialsPanel data={created.credentials} />
+          <AccessPanel access={created.access} />
           <Button onClick={() => router.push(`/students/${created.studentId}`)}>Open student profile</Button>
         </CardBody>
       </Card>
@@ -93,7 +94,9 @@ export function AdmissionForm({ courses, batches, canInvite, initial, studentId 
               {courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
           </Field>
-          <Field label="Batch" name="batch_id" required error={e.batch_id} hint={course && !batches.some((b) => b.course_id === course) ? "No open batches for this course. Create one first." : undefined}>
+          <Field label="Batch" name="batch_id" required error={e.batch_id} hint={course && !batches.some((b) => b.course_id === course)
+            ? <>No open batch for this course yet. <a href={`/admin/batches?new=1&course=${course}`} className="font-medium text-brand-700 underline">Create a batch</a>, then come back.</>
+            : undefined}>
             <Select id="batch_id" name="batch_id" defaultValue="" key={course} disabled={!course}>
               <option value="" disabled>{course ? "Select a batch" : "Choose a course first"}</option>
               {batches.filter((b) => b.course_id === course).map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
@@ -126,8 +129,7 @@ export function AdmissionForm({ courses, batches, canInvite, initial, studentId 
             <fieldset className="space-y-2 text-sm">
               <legend className="mb-1 font-semibold">Portal login</legend>
               {([
-                ["password", "Generate login ID & password now (shown once, to share on WhatsApp)"],
-                ["invite", "Email an invitation to set their own password"],
+                ["invite", "Send an invitation (email + WhatsApp) to set their own password"],
                 ["later", "Decide later (from User management)"],
               ] as const).map(([value, label]) => (
                 <label key={value} className="flex items-center gap-3">
@@ -138,7 +140,7 @@ export function AdmissionForm({ courses, batches, canInvite, initial, studentId 
             </fieldset>
           ) : <InfoNote tone="amber">Login creation is disabled until <code>SUPABASE_SERVICE_ROLE_KEY</code> is configured. You can create the login later from the student profile.</InfoNote>}
           <SubmitButton size="lg" pendingText={invite && emailCheck?.status !== "link" ? "Creating account…" : "Saving…"} disabled={emailCheck?.status === "blocked"}>
-            {canInvite && invite && emailCheck?.status !== "link" ? (loginMode === "password" ? "Add student & create login" : "Create account & send invitation") : "Add student"}
+            {canInvite && invite && emailCheck?.status !== "link" ? "Add student & send invitation" : "Add student"}
           </SubmitButton>
         </CardBody>
       </Card>

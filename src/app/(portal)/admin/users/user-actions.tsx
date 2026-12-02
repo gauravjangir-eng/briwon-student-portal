@@ -1,13 +1,14 @@
 "use client";
 import * as React from "react";
 import { useActionState, useEffect, useState } from "react";
-import { Check, Copy, KeyRound, Link2, Mail, MessageCircle, Smartphone } from "lucide-react";
+import { Check, Copy, KeyRound, Link2, Mail, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { ConfirmAction, Dialog, SubmitButton } from "@/components/ui/client";
-import { createSetupLink, decideDeviceRequest, generateLogin, resendInvitation, resetDevice, sendPasswordReset, setUserActive } from "@/lib/actions/users";
+import { createSetupLink, decideDeviceRequest, resendInvitation, resetDevice, sendPasswordReset, setUserActive } from "@/lib/actions/users";
 import type { AccountStatus } from "@/lib/accounts";
+import { InviteButton } from "@/components/access-panel";
 
 export type UserRow = {
   kind: "student" | "mentor";
@@ -89,49 +90,6 @@ function SetupLink({ row }: { row: UserRow }) {
   );
 }
 
-/** Username + password shown once after they are generated, with a ready-made WhatsApp / SMS message. */
-export function CredentialsPanel({ data: d, message: note }: { data: Record<string, string>; message?: string }) {
-  const message = `Hello ${d.name}, your Briwon Academy portal login:\nLink: ${d.loginUrl}\nUsername: ${d.username}\nPassword: ${d.password}\nPlease change your password after signing in. Your account works on one phone or computer only.`;
-  return (
-    <div className="space-y-3 rounded-xl border border-green-200 bg-green-50 p-3">
-      <p className="text-sm font-semibold text-green-900">{note ? `${note} ` : ""}Copy these now: the password is not shown again.</p>
-      <CopyRow label="Username (login ID)" value={d.username} mono />
-      <CopyRow label="Password" value={d.password} mono />
-      <CopyRow label="Message for WhatsApp / SMS" value={message.replace(/\n/g, " | ")} />
-      <Button asChild variant="outline" size="sm" className="w-full justify-start">
-        <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer"><MessageCircle /> Share on WhatsApp</a>
-      </Button>
-      <p className="text-xs text-green-900">They will be asked to choose their own password the first time they sign in.</p>
-    </div>
-  );
-}
-
-/**
- * Creates the login (or a new password) and shows the username + password once, with a ready-made
- * message for WhatsApp / SMS. The person must choose their own password after the first sign-in.
- */
-function GenerateLogin({ row }: { row: UserRow }) {
-  const [state, run] = useActionState(generateLogin, null);
-  const router = useRouter();
-  const d = state?.ok ? (state.data as Record<string, string>) : null;
-  useEffect(() => {
-    if (!state) return;
-    if (state.ok) router.refresh();
-    else if (state.message) toast.error(state.message);
-  }, [state, router]);
-  if (d) return <CredentialsPanel data={d} message={state?.message} />;
-  const hasAccount = row.status === "active" || row.status === "invited";
-  return (
-    <form action={run}>
-      <input type="hidden" name="kind" value={row.kind} />
-      <input type="hidden" name="id" value={row.id} />
-      <SubmitButton size="sm" pendingText="Generating…" className="w-full justify-start">
-        <KeyRound /> {hasAccount ? "Generate a new password" : "Generate login ID & password"}
-      </SubmitButton>
-    </form>
-  );
-}
-
 /** Small form that runs an action with hidden fields and reports the result as a toast. */
 function QuickAction({ action, fields, children, variant = "outline", pendingText }: {
   action: typeof resetDevice; fields: Record<string, string>; children: React.ReactNode; variant?: "outline" | "primary" | "ghost" | "danger"; pendingText: string;
@@ -166,7 +124,7 @@ export function ResetDeviceButton({ profileId }: { profileId: string }) {
 export function ShareAccess({ row, loginUrl }: { row: UserRow; loginUrl: string }) {
   const notAccepted = row.status === "not_invited" || row.status === "invited";
   return (
-    <Dialog wide title={`Login & access: ${row.name}`} description="Generate a login ID and password to hand over, or let them set their own password through an email link."
+    <Dialog wide title={`Login & access: ${row.name}`} description="They always choose their own password: send an invitation (email + WhatsApp) or a one-time setup link. Passwords are never shown here."
       trigger={<Button size="sm" variant="outline"><KeyRound /> Login & access</Button>}>
       <div className="space-y-4">
         <CopyRow label="Portal login URL" value={loginUrl} />
@@ -178,14 +136,11 @@ export function ShareAccess({ row, loginUrl }: { row: UserRow; loginUrl: string 
         ) : (
           <>
             <div className="space-y-2 border-t border-line pt-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Login ID & password</p>
-              <GenerateLogin row={row} />
-            </div>
-            <div className="space-y-2 border-t border-line pt-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Or by email</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">{notAccepted ? "Invitation (they set their own password)" : "Forgot password"}</p>
               {notAccepted ? (
                 <>
-                  <RunAction action={resendInvitation} row={row} pendingText="Sending…"><Mail /> {row.status === "not_invited" ? "Send invitation email" : "Resend invitation email"}</RunAction>
+                  <InviteButton action={resendInvitation} fields={{ kind: row.kind, id: row.id }} className="w-full justify-start"
+                    label={<><Mail /> {row.status === "not_invited" ? "Give access (email + WhatsApp)" : "Resend access (email + WhatsApp)"}</>} />
                   <SetupLink row={row} />
                 </>
               ) : (

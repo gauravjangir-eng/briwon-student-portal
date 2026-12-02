@@ -29,7 +29,7 @@ export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLab
 
 export function Field({
   label, name, error, hint, required, children, className,
-}: { label: string; name?: string; error?: string[] | string; hint?: string; required?: boolean; children: React.ReactNode; className?: string }) {
+}: { label: string; name?: string; error?: string[] | string; hint?: React.ReactNode; required?: boolean; children: React.ReactNode; className?: string }) {
   const msg = Array.isArray(error) ? error[0] : error;
   return (
     <div className={cn("space-y-1.5", className)}>

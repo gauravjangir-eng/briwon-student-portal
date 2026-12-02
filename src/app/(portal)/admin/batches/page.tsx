@@ -31,7 +31,7 @@ export default async function BatchesPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title="Batches" description="Schedules, trainers, capacity and enrollment."
-        actions={<Dialog wide defaultOpen={sp.new === "1"} title="New batch" trigger={<Button><Plus /> New batch</Button>}><BatchForm courses={courses} trainers={trainers ?? []} /></Dialog>} />
+        actions={<Dialog wide defaultOpen={sp.new === "1"} title="New batch" trigger={<Button><Plus /> New batch</Button>}><BatchForm courses={courses} trainers={trainers ?? []} defaultCourseId={sp.new === "1" ? sp.course : undefined} /></Dialog>} />
       <Card>
         <FilterBar q={sp.q} values={sp} placeholder="Batch code or name" filters={[
           { name: "status", label: "Status", options: ["planned", "active", "completed", "cancelled"].map((s) => ({ value: s, label: s[0]!.toUpperCase() + s.slice(1) })) },

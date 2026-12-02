@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { headers } from "next/headers";
 import { Toaster } from "sonner";
 import "./globals.css";
 
-const body = Inter({ subsets: ["latin"], variable: "--font-body", display: "swap" });
-const heading = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-heading", weight: ["600", "700", "800"], display: "swap" });
+// Self-hosted (variable weight) so the build never depends on downloading from Google Fonts.
+const body = localFont({ src: "./fonts/inter-latin-wght.woff2", variable: "--font-body", weight: "100 900", display: "swap" });
+const heading = localFont({ src: "./fonts/plus-jakarta-sans-latin-wght.woff2", variable: "--font-heading", weight: "200 800", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Briwon Academy Portal", template: "%s · Briwon Academy" },
