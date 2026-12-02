@@ -6,6 +6,7 @@ import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { createEmailLinkClient } from "@/lib/supabase/email-links";
 import { findExistingAccount, overLinkLimit, sendInvite, setPasswordRedirect, staffEmailMessage } from "@/lib/invites";
 import { accountTargetSchema, mentorSchema } from "@/lib/validation";
+import { issueCredentials } from "@/lib/credentials";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
 
 type Prev = ActionResult | null;
@@ -13,8 +14,9 @@ type Target = z.infer<typeof accountTargetSchema>;
 
 /**
  * Account actions for Admin → User management. Every action checks the admin role on the server first;
- * the database (RLS + guards) checks it again. Passwords are never read, set or shown here:
- * people always set their own password through a Supabase Auth link.
+ * the database (RLS + guards) checks it again. Passwords are never stored or read back. The only place a
+ * password is shown is generateLogin(): a fresh random password, shown once to the admin to hand over,
+ * which the person must replace with their own at first sign-in.
  */
 
 async function loadRecord(t: Target) {
@@ -153,4 +155,46 @@ export async function setUserActive(_: Prev, formData: FormData): Promise<Action
   const { error } = await supabase.from("profiles").update({ is_active: active }).eq("id", parsed.data.profile_id);
   if (error) return dbError(error);
   return ok(active ? "Account activated. They can sign in again." : "Account deactivated. They can no longer sign in; their records are kept.");
+}
+
+/**
+ * Creates the portal login (Supabase Auth account) for a student or mentor record, or gives an existing
+ * account a new password, and returns the username + password once for the admin to share.
+ * Everything happens here: no step in the Supabase or Vercel dashboards is needed.
+ * The person is asked to choose their own password the first time they sign in.
+ */
+export async function generateLogin(_: Prev, formData: FormData): Promise<ActionResult> {
+  await requireRole("admin");
+  const parsed = parseForm(accountTargetSchema, formData);
+  if (parsed.error) return parsed.error;
+  if (!hasServiceRoleKey()) return fail("This needs SUPABASE_SERVICE_ROLE_KEY in Vercel's environment variables (one-time setup).");
+  const r = await loadRecord(parsed.data);
+  if (!r) return fail("User not found.");
+  const limited = await overLinkLimit();
+  if (limited) return limited;
+
+  return issueCredentials(parsed.data.kind, r);
+}
+
+/** Approve (move the account to the new device; the old one is signed out) or reject a device request. */
+export async function decideDeviceRequest(_: Prev, formData: FormData): Promise<ActionResult> {
+  await requireRole("admin");
+  const parsed = parseForm(z.object({ request_id: z.guid(), approve: z.enum(["true", "false"]) }), formData);
+  if (parsed.error) return parsed.error;
+  const supabase = await createClient();
+  const approve = parsed.data.approve === "true";
+  const { error } = await supabase.rpc("decide_device_request", { p_request: parsed.data.request_id, p_approve: approve });
+  if (error) return dbError(error);
+  return ok(approve ? "Approved. They can sign in on the new device now; the old device is signed out." : "Request rejected. The account stays on its current device.");
+}
+
+/** Unbinds an account from its device: the next phone or computer it signs in on becomes its device. */
+export async function resetDevice(_: Prev, formData: FormData): Promise<ActionResult> {
+  await requireRole("admin");
+  const parsed = parseForm(z.object({ profile_id: z.guid() }), formData);
+  if (parsed.error) return parsed.error;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reset_account_device", { p_profile: parsed.data.profile_id });
+  if (error) return dbError(error);
+  return ok("Device reset. The next phone or computer they sign in on becomes their device.");
 }

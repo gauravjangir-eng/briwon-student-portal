@@ -33,7 +33,7 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
   const { data: s } = await supabase.from("students").select("*").eq("id", id).maybeSingle();
   if (!s) notFound();
 
-  const [{ data: enrollments }, { data: subs }, { data: projects }, { data: results }, { data: fees }, { data: docs }, { data: internships }, { data: placements }, { data: profile }, batches] = await Promise.all([
+  const [{ data: enrollments }, { data: subs }, { data: projects }, { data: results }, { data: fees }, { data: docs }, { data: internships }, { data: placements }, { data: profile }, batches, { data: device }] = await Promise.all([
     supabase.from("enrollments").select("id, status, enrolled_on, ended_on, notes, batch_id, course_id, transferred_from, batches(code, name), courses(name)").eq("student_id", id).order("created_at", { ascending: false }),
     supabase.from("submissions").select("id, status, marks, is_late, submitted_at, assignments(id, title, max_marks, deadline, is_required)").eq("student_id", id).order("submitted_at", { ascending: false }),
     supabase.from("project_submissions").select("id, status, marks, presentation_status, projects(title, kind, max_marks)").eq("student_id", id),
@@ -42,8 +42,10 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
     isAdmin ? supabase.from("student_documents").select("*").eq("student_id", id).order("created_at", { ascending: false }) : Promise.resolve({ data: null }),
     supabase.from("internships").select("id, title, organization, status, progress_pct").eq("student_id", id),
     isAdmin ? supabase.from("placements").select("id, company, job_role, status, updated_at").eq("student_id", id) : Promise.resolve({ data: null }),
-    isAdmin && s.profile_id ? supabase.from("profiles").select("is_active").eq("id", s.profile_id).maybeSingle() : Promise.resolve({ data: null }),
+    // "*" keeps working before the usernames migration adds its column.
+    isAdmin && s.profile_id ? supabase.from("profiles").select("*").eq("id", s.profile_id).maybeSingle() : Promise.resolve({ data: null }),
     isAdmin ? batchOptions(supabase, user) : Promise.resolve([]),
+    isAdmin && s.profile_id ? supabase.from("account_devices").select("label, bound_at").eq("profile_id", s.profile_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
 
   const [points, { data: bonusRule }] = await Promise.all([
@@ -72,7 +74,8 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
         description={<span className="flex flex-wrap items-center gap-2"><span className="font-mono">{s.student_code}</span><StatusBadge status={s.status} />{s.archived_at && <Badge tone="red">Archived</Badge>}</span>}
         actions={isAdmin && (
           <>
-            <ShareAccess loginUrl={`${env.siteUrl}/login`} row={{ kind: "student", id: s.id, profileId: s.profile_id, name: s.full_name, email: s.email, code: s.student_code, status: account }} />
+            <ShareAccess loginUrl={`${env.siteUrl}/login`} row={{ kind: "student", id: s.id, profileId: s.profile_id, name: s.full_name, email: s.email, code: s.student_code, status: account,
+              username: profile?.username ?? null, device: device ? { label: device.label, boundAt: device.bound_at } : null }} />
             {s.profile_id && profile && (
               <ConfirmAction action={setAccountActive} fields={{ profile_id: s.profile_id, active: String(!profile.is_active) }} size="md"
                 label={profile.is_active ? "Disable portal access" : "Enable portal access"} title={profile.is_active ? "Disable portal access?" : "Enable portal access?"}

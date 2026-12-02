@@ -24,6 +24,8 @@ export const admissionSchema = z.object({
   fee_due: date.optional(),
   status: z.enum(STUDENT_STATUSES).default("active"),
   send_invite: z.string().optional(),
+  /** "password": create the login now and show the username + password; "invite": email; "later": nothing */
+  login_mode: z.enum(["password", "invite", "later"]).optional(),
   lead_id: z.guid().optional(),
   // Chosen by the admission page so documents can be uploaded into the student's folder first
   student_id: z.guid(),
@@ -261,6 +263,7 @@ export const settingsSchema = z.object({
   min_assignment_score_pct: z.coerce.number().min(0).max(100),
   late_submission_grace_days: z.coerce.number().int().min(0).max(60),
   late_within_grace_counts: z.string().optional().transform((v) => v === "on"),
+  single_device_login: z.string().optional().transform((v) => v === "on"),
   required_mini_projects: z.coerce.number().int().min(0).max(20),
   min_capstone_score_pct: z.coerce.number().min(0).max(100),
   min_final_assessment_pct: z.coerce.number().min(0).max(100),

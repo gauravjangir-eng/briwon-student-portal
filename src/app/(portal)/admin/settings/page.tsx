@@ -39,6 +39,7 @@ export default async function SettingsPage() {
             <FormField label="Support email" name="support_email"><Input id="support_email" name="support_email" type="email" defaultValue={s.support_email ?? ""} /></FormField>
             <FormField label="Certificate signatory name" name="certificate_signatory_name" required><Input id="certificate_signatory_name" name="certificate_signatory_name" defaultValue={s.certificate_signatory_name} /></FormField>
             <FormField label="Signatory title" name="certificate_signatory_title" required><Input id="certificate_signatory_title" name="certificate_signatory_title" defaultValue={s.certificate_signatory_title} /></FormField>
+            <label className="flex items-start gap-2 text-sm sm:col-span-2"><input type="checkbox" name="single_device_login" defaultChecked={s.single_device_login ?? true} className="mt-0.5 size-4 accent-brand-700" /> <span>One device per account: students and mentors can use the portal on one phone or computer only. Signing in on another device needs an admin&apos;s approval (User management, Device requests). Admins are not limited.</span></label>
           </CardBody>
         </Card>
         <Card>

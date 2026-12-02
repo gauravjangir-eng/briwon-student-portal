@@ -34,6 +34,12 @@ Reference for whoever maintains the Briwon Academy Student Portal. For setup see
 - The IP is stored on `check_in_attempts.client_ip` and `attendance.client_ip`. The page shows blocked check-ins of the last 7 days by IP, which is how you notice that the academy's address changed.
 - Home broadband IPs from Airtel and Jio are usually **dynamic** (they can change after a router restart). Ask the provider for a static IP, or re-add the address with "Add this WiFi" when it changes.
 
+## Logins, usernames and one-device sign-in
+
+- **Usernames:** every account gets one automatically (`rahul.sharma`, then `rahul.sharma2` …) from a database trigger. The login page accepts email, username or Student / Mentor ID; usernames and IDs are turned into the email on the server with the service role, so the page never reveals anyone's email. Only an admin can change a username.
+- **Generate login ID & password** (User management → Login & access, or on the admission form): creates the Supabase Auth account directly from the portal, or sets a new password on an existing one. The password is random, shown once to the admin (with a WhatsApp message), never stored or logged, and the person must choose their own at first sign-in (`profiles.must_change_password`). Counts toward the 30-per-hour link limit.
+- **One device per account** (students and mentors; admins are exempt; switch in Settings): the browser keeps a random `briwon_device` cookie and the database stores only its SHA-256 hash (`account_devices`). The first device that signs in is bound. A sign-in from another device is refused and filed in `device_requests`; admins are notified and decide under User management → Device requests. Approving moves the account and the old device is signed out on its next page load (checked server-side in `getCurrentUser` via `claim_device`, not in the middleware). "Reset device" lets the next device bind. Clearing browser data or using a private window counts as a new device.
+
 ## Business rules and defaults
 
 Every value below is editable by an admin in **Settings**, and each change is kept in the settings history.

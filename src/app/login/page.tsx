@@ -15,8 +15,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (user) redirect(homeFor(user.role));
   const linkError = sp.error && Object.hasOwn(LINK_ERRORS, sp.error) ? LINK_ERRORS[sp.error as LinkError] : null;
   return (
-    <AuthShell title="Welcome back" subtitle="Sign in with the email registered at Briwon Academy.">
+    <AuthShell title="Welcome back" subtitle="Sign in with your username or the email registered at Briwon Academy.">
       <SupabaseSetupNote />
+      {sp.error === "device" && (
+        <div className="mb-6"><InfoNote tone="amber">You were signed out on this device because your account is in use on another device. Your account works on one phone or computer at a time. Sign in again to send a request to the academy office, or ask an admin to move your account to this device.</InfoNote></div>
+      )}
       {linkError && (
         <div className="mb-6 space-y-3">
           <InfoNote tone="amber">{linkError}</InfoNote>
@@ -31,7 +34,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <p className="mt-6 text-center text-sm text-muted">
         <Link href="/forgot-password" className="font-medium text-brand-600 hover:underline">Forgot your password?</Link>
       </p>
-      <p className="mt-8 text-center text-xs text-muted">Accounts are created by the academy. New students receive an email invitation to set their password.</p>
+      <p className="mt-8 text-center text-xs text-muted">Accounts are created by the academy. Your login ID and password come from the academy office or an email invitation.</p>
     </AuthShell>
   );
 }

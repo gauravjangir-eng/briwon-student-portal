@@ -12,7 +12,7 @@ import { fail, ok, type ActionResult } from "@/lib/actions/result";
 /** Where invitation, set-password and reset links land. */
 export const setPasswordRedirect = () => `${env.siteUrl}/auth/confirm?next=/set-password`;
 
-const LINK_ACTIONS = ["invite", "password_reset_sent", "setup_link"];
+const LINK_ACTIONS = ["invite", "password_reset_sent", "setup_link", "credentials_generated"];
 
 /** Max 30 invitations / reset emails / setup links per admin per hour. Returns an error result when over the limit. */
 export async function overLinkLimit(): Promise<ActionResult | null> {
