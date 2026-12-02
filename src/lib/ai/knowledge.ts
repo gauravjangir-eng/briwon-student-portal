@@ -16,7 +16,7 @@ Accounts are created only by an admin through invitations; there is no public si
 
 ## Navigation (left sidebar)
 - Dashboard (/admin): key numbers, charts, upcoming sessions, recent activity and pending approvals.
-- People: User Management (/admin/users), Students (/students), Enquiries (/admin/leads), Add Student (/admin/students/new), Trainers & Mentors (/admin/trainers).
+- People: User Management (/admin/users), Students (/students), Enquiries (/admin/leads), Add Student (/admin/students/new), Trainers & Mentors (/admin/trainers), Referrals (/admin/referrals).
 - Academics: Courses & Modules (/admin/courses), Batches (/admin/batches), Sessions & Attendance (/academics/sessions), Corrections & Leave (/admin/attendance), Assignments (/academics/assignments), Projects (/academics/projects), Assessments (/academics/assessments).
 - Fees & Outcomes: Fees (/admin/fees), Certificates (/admin/certificates), Internships (/academics/internships), Placements (/admin/placements).
 - Academy: Announcements (/announcements), Points & Rules (/admin/points), Reports (/admin/reports), Audit Log (/admin/audit), Settings (/admin/settings).
@@ -95,6 +95,9 @@ The Certificates page calculates this for every student. Nothing is issued autom
 
 ### Enquiries (/admin/leads)
 Track admission enquiries: status New → Contacted → Follow-up → Visited → Converted / Lost, with next follow-up dates and an activity log (calls, messages, visits). "Admit as student" converts an enquiry.
+
+### Student referrals (/admin/referrals)
+Every student has a personal referral link under "Refer a friend" (/student/referrals) that they can copy or share on WhatsApp. A friend who opens it fills a short form (name, phone, optional email, city, course and message). Each referral shows who referred them; admins set the status New → Contacted → Joined / Not interested and can keep a private note. The student sees their referrals' names and statuses, and is notified when one is contacted or joins. Rewards for students are handled offline; the portal stores no reward amounts.
 
 ### Internships and placements
 - Internships (/academics/internships): create an internship (student, organization, mentor, dates); students submit weekly reports, mentors review them, track tasks and approve completion.

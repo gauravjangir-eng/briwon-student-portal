@@ -8,6 +8,7 @@ export const ASSISTANT_PAGES: { href: string; label: string }[] = [
   { href: "/admin/leads", label: "Enquiries" },
   { href: "/admin/students/new", label: "Add Student" },
   { href: "/admin/trainers", label: "Trainers & Mentors" },
+  { href: "/admin/referrals", label: "Student referrals" },
   { href: "/admin/courses", label: "Courses & Modules" },
   { href: "/admin/batches", label: "Batches" },
   { href: "/admin/batches?new=1", label: "New batch form" },

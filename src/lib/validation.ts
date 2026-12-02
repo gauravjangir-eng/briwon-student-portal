@@ -353,3 +353,24 @@ export const leadActivitySchema = z.object({
   kind: z.enum(LEAD_ACTIVITY_KINDS),
   body: z.string().min(2, "Write a short note").max(2000),
 });
+
+// Student referrals. There is deliberately no amount / reward field: any reward is handled offline.
+export const REFERRAL_STATUSES = ["new", "contacted", "joined", "not_interested"] as const;
+
+export const referralSchema = z.object({
+  code: z.string().trim().regex(/^[A-Za-z0-9]{8}$/, "This referral link is not valid"),
+  full_name: z.string().min(2, "Enter your full name").max(120),
+  phone,
+  email: z.email("Enter a valid email").transform((v) => v.toLowerCase()).optional(),
+  city: z.string().max(80).optional(),
+  course_id: z.guid().optional(),
+  message: z.string().max(1000).optional(),
+  // Honeypot: real people never see or fill this field.
+  website: z.string().max(0).optional(),
+});
+
+export const referralUpdateSchema = z.object({
+  id: z.guid(),
+  status: z.enum(REFERRAL_STATUSES),
+  admin_note: z.string().max(1000).optional(),
+});
