@@ -23,6 +23,11 @@ Accounts are created only by an admin through invitations; there is no public si
 - Top bar: search (students by name, Student ID, email or phone, or jump to a page; Ctrl+K), notifications bell, profile menu (Account & security for password and two-step sign-in, Academy settings, Sign out).
 - The sidebar can be collapsed with the "Collapse" button at its bottom; on phones it opens from the menu button.
 
+## Ask Briwon AI (this assistant)
+- Bottom-right button on admin pages. Type, or tap the mic and speak in Hindi or English (the हिं/EN button switches the voice language). Answers to spoken questions are read aloud; the speaker button in the chat header turns that off.
+- It can prepare four changes: mark attendance for a session, award bonus points to a student, publish an announcement, and admit a new student. Each one appears as a card; nothing is saved until the admin presses Confirm & save, and Cancel discards it.
+- The microphone needs Chrome, Edge or Safari and the browser's microphone permission for this site.
+
 ## Recommended setup order for a new academy
 1. Settings: check academy name, campus location (for GPS check-in), attendance timings and certificate rules.
 2. Courses & Modules: create a course (name, duration, fee), then add modules in teaching order.

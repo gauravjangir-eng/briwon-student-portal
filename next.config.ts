@@ -4,8 +4,8 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // Geolocation is needed for GPS check-in on our own pages only.
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
+  // Geolocation (GPS check-in) and the microphone (Briwon AI voice input) are allowed on our own pages only.
+  { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(self)" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
 ];
 
