@@ -94,7 +94,9 @@ export function AdmissionForm({ courses, batches, canInvite, initial, studentId 
               {courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
           </Field>
-          <Field label="Batch" name="batch_id" required error={e.batch_id} hint={course && !batches.some((b) => b.course_id === course) ? "No open batches for this course. Create one first." : undefined}>
+          <Field label="Batch" name="batch_id" required error={e.batch_id} hint={course && !batches.some((b) => b.course_id === course)
+            ? <>No open batch for this course yet. <a href={`/admin/batches?new=1&course=${course}`} className="font-medium text-brand-700 underline">Create a batch</a>, then come back.</>
+            : undefined}>
             <Select id="batch_id" name="batch_id" defaultValue="" key={course} disabled={!course}>
               <option value="" disabled>{course ? "Select a batch" : "Choose a course first"}</option>
               {batches.filter((b) => b.course_id === course).map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
