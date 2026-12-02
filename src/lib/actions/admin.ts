@@ -6,6 +6,7 @@ import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { findExistingAccount, sendInvite, staffEmailMessage, type ExistingAccount } from "@/lib/invites";
 import { admissionSchema, settingsSchema, studentUpdateSchema, trainerSchema } from "@/lib/validation";
 import { takeFile } from "@/lib/storage";
+import { issueCredentials } from "@/lib/credentials";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
 
 type Prev = ActionResult | null;
@@ -86,6 +87,7 @@ export async function admitStudent(_: Prev, formData: FormData): Promise<ActionR
   }
 
   let inviteMsg = "";
+  let credentials: Record<string, unknown> | undefined;
   if (existing.kind === "unlinked_student_account") {
     // The person already has a student portal account (no record was linked to it yet): link it
     // instead of inviting, which would fail or create confusion. Their password is unchanged.
@@ -93,12 +95,16 @@ export async function admitStudent(_: Prev, formData: FormData): Promise<ActionR
     inviteMsg = linkError
       ? " An account already exists for this email but could not be linked. Please contact support."
       : " This email already had a portal account, so it was linked to the new record (no invitation sent). Use Share access on their profile to send an invitation or a password reset link.";
-  } else if (v.send_invite === "on") {
+  } else if (v.login_mode === "password") {
+    const cred = await issueCredentials("student", { id: result.student_id, full_name: v.full_name, email: v.email, profile_id: null, code: result.student_code });
+    if (cred.ok) credentials = cred.data;
+    else inviteMsg = ` Login not created: ${cred.message} Use Login & access on their profile to try again.`;
+  } else if (v.login_mode === "invite" || (!v.login_mode && v.send_invite === "on")) {
     const inv = await sendInvite(v.email, v.full_name);
     inviteMsg = inv.ok ? " Invitation email sent." : ` Invite not sent: ${inv.message}`;
     if (inv.ok) await supabase.from("students").update({ invited_at: new Date().toISOString() }).eq("id", result.student_id);
   }
-  return ok(`Admitted ${v.full_name} as ${result.student_code}.${inviteMsg}${uploadErrors.length ? ` Some documents failed: ${uploadErrors.join("; ")}` : ""}`, { studentId: result.student_id });
+  return ok(`Admitted ${v.full_name} as ${result.student_code}.${inviteMsg}${uploadErrors.length ? ` Some documents failed: ${uploadErrors.join("; ")}` : ""}`, { studentId: result.student_id, credentials });
 }
 
 /** Message shown when an email cannot be used for a new admission, or null when it can. */

@@ -1,12 +1,12 @@
 "use client";
 import * as React from "react";
 import { useActionState, useEffect, useState } from "react";
-import { Check, Copy, KeyRound, Link2, Mail, Share2 } from "lucide-react";
+import { Check, Copy, KeyRound, Link2, Mail, MessageCircle, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { ConfirmAction, Dialog, SubmitButton } from "@/components/ui/client";
-import { createSetupLink, resendInvitation, sendPasswordReset, setUserActive } from "@/lib/actions/users";
+import { createSetupLink, decideDeviceRequest, generateLogin, resendInvitation, resetDevice, sendPasswordReset, setUserActive } from "@/lib/actions/users";
 import type { AccountStatus } from "@/lib/accounts";
 
 export type UserRow = {
@@ -17,6 +17,10 @@ export type UserRow = {
   email: string;
   code: string | null;
   status: AccountStatus;
+  /** Login username (auto-generated) */
+  username?: string | null;
+  /** The one device this account is bound to */
+  device?: { label: string; boundAt: string } | null;
 };
 
 function CopyRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
@@ -85,27 +89,122 @@ function SetupLink({ row }: { row: UserRow }) {
   );
 }
 
+/** Username + password shown once after they are generated, with a ready-made WhatsApp / SMS message. */
+export function CredentialsPanel({ data: d, message: note }: { data: Record<string, string>; message?: string }) {
+  const message = `Hello ${d.name}, your Briwon Academy portal login:\nLink: ${d.loginUrl}\nUsername: ${d.username}\nPassword: ${d.password}\nPlease change your password after signing in. Your account works on one phone or computer only.`;
+  return (
+    <div className="space-y-3 rounded-xl border border-green-200 bg-green-50 p-3">
+      <p className="text-sm font-semibold text-green-900">{note ? `${note} ` : ""}Copy these now: the password is not shown again.</p>
+      <CopyRow label="Username (login ID)" value={d.username} mono />
+      <CopyRow label="Password" value={d.password} mono />
+      <CopyRow label="Message for WhatsApp / SMS" value={message.replace(/\n/g, " | ")} />
+      <Button asChild variant="outline" size="sm" className="w-full justify-start">
+        <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer"><MessageCircle /> Share on WhatsApp</a>
+      </Button>
+      <p className="text-xs text-green-900">They will be asked to choose their own password the first time they sign in.</p>
+    </div>
+  );
+}
+
+/**
+ * Creates the login (or a new password) and shows the username + password once, with a ready-made
+ * message for WhatsApp / SMS. The person must choose their own password after the first sign-in.
+ */
+function GenerateLogin({ row }: { row: UserRow }) {
+  const [state, run] = useActionState(generateLogin, null);
+  const router = useRouter();
+  const d = state?.ok ? (state.data as Record<string, string>) : null;
+  useEffect(() => {
+    if (!state) return;
+    if (state.ok) router.refresh();
+    else if (state.message) toast.error(state.message);
+  }, [state, router]);
+  if (d) return <CredentialsPanel data={d} message={state?.message} />;
+  const hasAccount = row.status === "active" || row.status === "invited";
+  return (
+    <form action={run}>
+      <input type="hidden" name="kind" value={row.kind} />
+      <input type="hidden" name="id" value={row.id} />
+      <SubmitButton size="sm" pendingText="Generating…" className="w-full justify-start">
+        <KeyRound /> {hasAccount ? "Generate a new password" : "Generate login ID & password"}
+      </SubmitButton>
+    </form>
+  );
+}
+
+/** Small form that runs an action with hidden fields and reports the result as a toast. */
+function QuickAction({ action, fields, children, variant = "outline", pendingText }: {
+  action: typeof resetDevice; fields: Record<string, string>; children: React.ReactNode; variant?: "outline" | "primary" | "ghost" | "danger"; pendingText: string;
+}) {
+  const [state, run] = useActionState(action, null);
+  const router = useRouter();
+  useEffect(() => {
+    if (!state) return;
+    if (state.ok) { toast.success(state.message); router.refresh(); } else if (state.message) toast.error(state.message);
+  }, [state, router]);
+  return (
+    <form action={run}>
+      {Object.entries(fields).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+      <SubmitButton variant={variant} size="sm" pendingText={pendingText}>{children}</SubmitButton>
+    </form>
+  );
+}
+
+export function DeviceRequestButtons({ requestId }: { requestId: string }) {
+  return (
+    <div className="flex justify-end gap-2">
+      <QuickAction action={decideDeviceRequest} fields={{ request_id: requestId, approve: "true" }} variant="primary" pendingText="Approving…">Approve</QuickAction>
+      <QuickAction action={decideDeviceRequest} fields={{ request_id: requestId, approve: "false" }} variant="ghost" pendingText="Rejecting…">Reject</QuickAction>
+    </div>
+  );
+}
+
+export function ResetDeviceButton({ profileId }: { profileId: string }) {
+  return <QuickAction action={resetDevice} fields={{ profile_id: profileId }} pendingText="Resetting…"><Smartphone /> Reset device</QuickAction>;
+}
+
 export function ShareAccess({ row, loginUrl }: { row: UserRow; loginUrl: string }) {
   const notAccepted = row.status === "not_invited" || row.status === "invited";
   return (
-    <Dialog wide title={`Share access: ${row.name}`} description="Passwords are never shown. The person always sets their own password through a secure Supabase link."
-      trigger={<Button size="sm" variant="outline"><Share2 /> Share access</Button>}>
+    <Dialog wide title={`Login & access: ${row.name}`} description="Generate a login ID and password to hand over, or let them set their own password through an email link."
+      trigger={<Button size="sm" variant="outline"><KeyRound /> Login & access</Button>}>
       <div className="space-y-4">
         <CopyRow label="Portal login URL" value={loginUrl} />
+        {row.username && <CopyRow label="Username (login ID)" value={row.username} mono />}
         <CopyRow label={row.kind === "student" ? "Student ID" : "Mentor ID"} value={row.code ?? "—"} mono />
         <CopyRow label="Login email" value={row.email} />
-        <div className="space-y-2 border-t border-line pt-4">
-          {row.status === "inactive" ? (
-            <p className="text-sm text-muted">This account is deactivated. Activate it before sharing access.</p>
-          ) : notAccepted ? (
-            <>
-              <RunAction action={resendInvitation} row={row} pendingText="Sending…"><Mail /> {row.status === "not_invited" ? "Send invitation email" : "Resend invitation email"}</RunAction>
-              <SetupLink row={row} />
-            </>
-          ) : (
-            <RunAction action={sendPasswordReset} row={row} pendingText="Sending…"><KeyRound /> Email a password reset link</RunAction>
-          )}
-        </div>
+        {row.status === "inactive" ? (
+          <p className="border-t border-line pt-4 text-sm text-muted">This account is deactivated. Activate it before sharing access.</p>
+        ) : (
+          <>
+            <div className="space-y-2 border-t border-line pt-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Login ID & password</p>
+              <GenerateLogin row={row} />
+            </div>
+            <div className="space-y-2 border-t border-line pt-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Or by email</p>
+              {notAccepted ? (
+                <>
+                  <RunAction action={resendInvitation} row={row} pendingText="Sending…"><Mail /> {row.status === "not_invited" ? "Send invitation email" : "Resend invitation email"}</RunAction>
+                  <SetupLink row={row} />
+                </>
+              ) : (
+                <RunAction action={sendPasswordReset} row={row} pendingText="Sending…"><Mail /> Email a password reset link</RunAction>
+              )}
+            </div>
+            {row.profileId && (
+              <div className="space-y-2 border-t border-line pt-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted">Device</p>
+                {row.device ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm"><Smartphone className="mr-1 inline size-4 text-muted" />{row.device.label}<span className="block text-xs text-muted">Signed in on this device only</span></p>
+                    <ResetDeviceButton profileId={row.profileId} />
+                  </div>
+                ) : <p className="text-sm text-muted">Not bound yet. The first phone or computer they sign in on becomes their device.</p>}
+              </div>
+            )}
+          </>
+        )}
       </div>
     </Dialog>
   );

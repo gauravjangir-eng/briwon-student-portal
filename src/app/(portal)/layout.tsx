@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { BrandMark } from "@/components/layout/brand";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -12,6 +13,8 @@ import { BriwonAssistant } from "@/components/assistant/assistant";
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const user = await requireRole();
+  // The academy generated this password: the person chooses their own before using the portal.
+  if (user.mustChangePassword) redirect("/set-password");
   const supabase = await createClient();
   const [{ count }, { data: latest }, jar] = await Promise.all([
     supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),

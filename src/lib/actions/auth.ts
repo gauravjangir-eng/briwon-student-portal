@@ -8,23 +8,53 @@ import { homeFor, getCurrentUser, type Role } from "@/lib/auth";
 import { fail, ok, parseForm, type ActionResult } from "./result";
 import { passwordSchema } from "@/lib/validation";
 import { safeNextPath } from "@/lib/redirects";
+import { classifyLogin } from "@/lib/login-id";
+import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
+import { currentDevice } from "@/lib/device-server";
 
 const NOT_CONFIGURED = "The portal is not connected to Supabase yet. Please contact the academy office.";
 
 const signInSchema = z.object({
-  email: z.email("Enter a valid email address"),
+  login: z.string().min(1, "Enter your email or username"),
   password: z.string().min(1, "Enter your password"),
   next: z.string().optional(),
 });
+
+const BAD_LOGIN = "Incorrect username/email or password.";
+
+/**
+ * The email behind a username or Student / Mentor ID. Looked up on the server with the service role,
+ * so nobody can use the login page (or the public API) to find out someone's email address.
+ */
+async function emailForLogin(login: string): Promise<{ email: string } | { error: string }> {
+  const id = classifyLogin(login);
+  if (!id) return { error: "Enter your email address or username." };
+  if (id.kind === "email") return { email: id.value };
+  if (!hasServiceRoleKey()) return { error: "Username sign-in is not set up yet. Please sign in with your email address." };
+  const admin = createAdminClient();
+  if (id.kind === "username") {
+    const { data } = await admin.from("profiles").select("email").eq("username", id.value).maybeSingle();
+    return data ? { email: data.email } : { error: BAD_LOGIN };
+  }
+  const [{ data: s }, { data: t }] = await Promise.all([
+    admin.from("students").select("email").eq("student_code", id.value).maybeSingle(),
+    admin.from("trainers").select("email").eq("trainer_code", id.value).maybeSingle(),
+  ]);
+  const email = s?.email ?? t?.email;
+  return email ? { email } : { error: BAD_LOGIN };
+}
 
 export async function signIn(_: ActionResult | null, formData: FormData): Promise<ActionResult> {
   if (!isSupabaseConfigured) return fail(NOT_CONFIGURED);
   const parsed = parseForm(signInSchema, formData);
   if (parsed.error) return parsed.error;
+  const who = await emailForLogin(parsed.data.login);
+  // Same message as a wrong password, so the form never reveals which usernames exist.
+  if ("error" in who) return fail(who.error);
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithPassword({ email: parsed.data.email.toLowerCase(), password: parsed.data.password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email: who.email, password: parsed.data.password });
   if (error || !data.user) {
-    return fail(error?.status === 429 ? "Too many attempts. Please wait a few minutes and try again." : "Incorrect email or password.");
+    return fail(error?.status === 429 ? "Too many attempts. Please wait a few minutes and try again." : BAD_LOGIN);
   }
   // Three different problems used to share one "inactive" message, which hid the real cause.
   const { data: profile, error: profileError } = await supabase.from("profiles").select("role, is_active").eq("id", data.user.id).maybeSingle();
@@ -40,6 +70,17 @@ export async function signIn(_: ActionResult | null, formData: FormData): Promis
       return fail("Your password is correct, but this sign-in has no portal profile yet. Please contact the academy office.");
     }
     return fail("Your account is inactive. Please contact the academy office.");
+  }
+  // One device per account (students and mentors). A sign-in from another device is held for an admin.
+  if (profile.role !== "admin") {
+    const device = await currentDevice({ create: true });
+    const { data: check, error: deviceError } = await supabase.rpc("claim_device", { p_device: device.hash ?? "", p_label: device.label, p_request: true });
+    if (deviceError && deviceError.code !== "PGRST202") console.error("[sign in] device check failed", deviceError.code);
+    if (check === "blocked") {
+      // "local": end only this attempt. A global sign-out would also log out the approved device.
+      await supabase.auth.signOut({ scope: "local" });
+      return fail("This account is already signed in on another device. We have sent a request to the academy office: you can sign in here as soon as an admin approves this device.");
+    }
   }
   const target = safeNextPath(parsed.data.next, homeFor(profile.role as Role));
   // Accounts with two-step sign-in go to the code page first
@@ -93,6 +134,8 @@ export async function setPassword(_: ActionResult | null, formData: FormData): P
     console.error("[set password]", error.code ?? error.name, error.status);
     return fail("Could not update your password. Please try again.");
   }
+  // An admin-generated password has now been replaced by the person's own.
+  await supabase.from("profiles").update({ must_change_password: false }).eq("id", user.id).eq("must_change_password", true);
   const portalUser = await getCurrentUser();
   return ok("Password saved.", { redirect: portalUser ? homeFor(portalUser.role) : "/login" });
 }
