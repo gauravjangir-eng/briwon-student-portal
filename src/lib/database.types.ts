@@ -37,6 +37,18 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"assistant_kb_entries": {
+                  Row: {
+                    "answer": string,"audience": string,"created_at": string,"id": string,"is_active": boolean,"keywords": string[],"slug": string,"title": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answer": string,"audience"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"keywords"?: string[],"slug": string,"title": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "answer"?: string,"audience"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"keywords"?: string[],"slug"?: string,"title"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: []
                 },"academy_networks": {
                   Row: {
                     "created_at": string,"created_by": string | null,"id": string,"is_active": boolean,"label": string,"network": unknown,"provider": string

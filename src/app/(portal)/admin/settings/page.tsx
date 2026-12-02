@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Wifi } from "lucide-react";
+import { BookOpen, Wifi } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { settings } from "@/lib/queries";
@@ -30,6 +30,10 @@ export default async function SettingsPage() {
       <Link href="/admin/settings/wifi" className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3 text-sm hover:border-brand-200 hover:bg-brand-50">
         <span className="flex items-center gap-2"><Wifi className="size-4 text-brand-700" /> <span><span className="font-medium">Attendance WiFi</span> <span className="text-muted">· count check-ins only on the academy Airtel / Jio WiFi</span></span></span>
         <span className="text-xs font-medium text-brand-700">{s.checkin_network_mode === "off" ? "Off" : s.checkin_network_mode === "wifi" ? "WiFi only" : "WiFi + GPS"} →</span>
+      </Link>
+      <Link href="/admin/settings/assistant" className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3 text-sm hover:border-brand-200 hover:bg-brand-50">
+        <span className="flex items-center gap-2"><BookOpen className="size-4 text-brand-700" /> <span><span className="font-medium">Briwon Assistant</span> <span className="text-muted">· edit the free assistant&apos;s answers (fees, batch timings and more)</span></span></span>
+        <span className="text-xs font-medium text-brand-700">Knowledge base →</span>
       </Link>
       <ActionForm action={saveSettings} className="space-y-6">
         <Card>
