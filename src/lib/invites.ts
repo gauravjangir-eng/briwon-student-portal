@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 import { fail, ok, type ActionResult } from "@/lib/actions/result";
+import { isMailerConfigured, sendMail } from "@/lib/mailer";
+import { ACCESS_SUBJECT, accessEmailHtml, accessMessage, mailtoUrl, whatsappUrl } from "@/lib/access-message";
 
 /**
  * Account emails and links. NOT a server action module: these helpers do no role check of their own,
@@ -24,25 +26,91 @@ export async function overLinkLimit(): Promise<ActionResult | null> {
   return (count ?? 0) >= 30 ? fail("Limit reached (30 invitations or links per hour). Please try again later.") : null;
 }
 
-/** Sends a Supabase Auth invitation. Also re-sends to an account that was invited but never accepted. */
-export async function sendInvite(email: string, fullName: string): Promise<ActionResult> {
+export type AccessShare = {
+  /** Ready-made "aapko access diya gaya hai" message */
+  text: string;
+  /** wa.me click-to-chat link with the message filled in (free; the admin presses Send in WhatsApp) */
+  whatsappUrl: string;
+  /** mailto: link with the same message, for the admin's own mail app */
+  mailtoUrl: string;
+  /** One-time set-password link, when the portal created one */
+  setupLink: string | null;
+  /** True when an email was actually sent (by the portal's SMTP or by Supabase) */
+  emailed: boolean;
+  phone: string | null;
+  email: string;
+  name: string;
+};
+
+type Who = { kind?: "mentor" | "student"; code?: string | null; phone?: string | null };
+
+/**
+ * Gives a person access: sends the "aapko access diya gaya hai" email and returns a ready-made WhatsApp
+ * message for the admin to send. Also re-sends to an account that was invited but never accepted.
+ *
+ * 1. With SMTP configured (see mailer.ts): creates a one-time setup link and emails it from the portal.
+ * 2. Otherwise Supabase sends its invitation email. Supabase's built-in email only reaches the Supabase
+ *    project's team members and a few emails per hour, so when it refuses, the portal still creates a
+ *    setup link that the admin can send by WhatsApp or from their own mail app.
+ */
+export async function sendInvite(email: string, fullName: string, who: Who = {}): Promise<ActionResult> {
   if (!hasServiceRoleKey()) return fail("Invitations need SUPABASE_SERVICE_ROLE_KEY on the server. The record was saved; send the invite once it is configured.");
   const limited = await overLinkLimit();
   if (limited) return limited;
   const supabase = await createClient();
   const admin = createAdminClient();
-  const { error } = await admin.auth.admin.inviteUserByEmail(email, {
-    data: { full_name: fullName },
-    redirectTo: setPasswordRedirect(),
-  });
-  if (error) {
-    if (/already been registered|already exists/i.test(error.message)) return fail("This person has already set up their account. Use Reset password instead.");
-    if (/rate limit/i.test(error.message)) return fail("Supabase's email limit was reached. Use \"Copy setup link\" instead, or try again in an hour.");
-    console.error("[invite]", error);
-    return fail("Could not send the invitation. Check the email settings in Supabase.");
+  const kind = who.kind ?? "mentor";
+  const loginUrl = `${env.siteUrl}/login`;
+
+  const makeLink = async (): Promise<string | null | "registered"> => {
+    const { data, error } = await admin.auth.admin.generateLink({
+      type: "invite", email, options: { data: { full_name: fullName }, redirectTo: setPasswordRedirect() },
+    });
+    if (error) {
+      if (/already been registered|already exists/i.test(error.message)) return "registered";
+      console.error("[invite-link]", error.code ?? error.name);
+      return null;
+    }
+    return data.properties?.action_link ?? null;
+  };
+
+  let setupLink: string | null = null;
+  let emailed = false;
+  let note = "";
+
+  if (isMailerConfigured()) {
+    const link = await makeLink();
+    if (link === "registered") return fail("This person has already set up their account. Use Reset password instead.");
+    if (!link) return fail("Could not create the invitation link. Please try again.");
+    setupLink = link;
+    const info = { name: fullName, kind, loginUrl, setupLink, code: who.code };
+    emailed = await sendMail(email, ACCESS_SUBJECT, accessMessage(info), accessEmailHtml(info));
+    if (!emailed) note = " The email could not be sent (check SMTP_USER / SMTP_PASS). Send the message on WhatsApp instead.";
+  } else {
+    const { error } = await admin.auth.admin.inviteUserByEmail(email, { data: { full_name: fullName }, redirectTo: setPasswordRedirect() });
+    if (error && /already been registered|already exists/i.test(error.message)) return fail("This person has already set up their account. Use Reset password instead.");
+    if (!error) {
+      emailed = true;
+    } else {
+      console.error("[invite]", error.code ?? error.name, error.message);
+      // Supabase refused to email (limit reached or address not allowed): fall back to a link for WhatsApp.
+      const link = await makeLink();
+      if (link === "registered") return fail("This person has already set up their account. Use Reset password instead.");
+      if (!link) return fail("Could not send the invitation. Check the email settings in Supabase.");
+      setupLink = link;
+      note = /rate limit/i.test(error.message)
+        ? " Supabase's email limit was reached, so no email went out. Send the message on WhatsApp or by email below."
+        : " Supabase could not send the email. Send the message on WhatsApp or by email below.";
+    }
   }
-  await supabase.rpc("log_action", { p_action: "invite", p_entity: "auth_user", p_entity_id: email, p_details: {} });
-  return ok(`Invitation sent to ${email}.`);
+
+  const text = accessMessage({ name: fullName, kind, loginUrl, setupLink, code: who.code });
+  const access: AccessShare = {
+    text, setupLink, emailed, email, name: fullName, phone: who.phone ?? null,
+    whatsappUrl: whatsappUrl(who.phone, text), mailtoUrl: mailtoUrl(email, ACCESS_SUBJECT, text),
+  };
+  await supabase.rpc("log_action", { p_action: "invite", p_entity: "auth_user", p_entity_id: email, p_details: { emailed, link: Boolean(setupLink) } });
+  return ok(emailed ? `Access email sent to ${email}.${note}` : `Access link created for ${email}.${note}`, { access });
 }
 
 export type ExistingAccount =

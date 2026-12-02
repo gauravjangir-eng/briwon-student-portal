@@ -33,10 +33,10 @@ export async function inviteTrainer(_: Prev, formData: FormData): Promise<Action
   const parsed = parseForm(id, formData);
   if (parsed.error) return parsed.error;
   const supabase = await createClient();
-  const { data: t } = await supabase.from("trainers").select("email, full_name, profile_id").eq("id", parsed.data.id).single();
+  const { data: t } = await supabase.from("trainers").select("email, full_name, profile_id, phone, trainer_code").eq("id", parsed.data.id).single();
   if (!t) return fail("Trainer not found.");
   if (t.profile_id) return fail("This trainer already has an account.");
-  return sendInvite(t.email, t.full_name);
+  return sendInvite(t.email, t.full_name, { kind: "mentor", code: t.trainer_code, phone: t.phone });
 }
 
 // ---------- Admission ----------
@@ -100,8 +100,8 @@ export async function admitStudent(_: Prev, formData: FormData): Promise<ActionR
     if (cred.ok) credentials = cred.data;
     else inviteMsg = ` Login not created: ${cred.message} Use Login & access on their profile to try again.`;
   } else if (v.login_mode === "invite" || (!v.login_mode && v.send_invite === "on")) {
-    const inv = await sendInvite(v.email, v.full_name);
-    inviteMsg = inv.ok ? " Invitation email sent." : ` Invite not sent: ${inv.message}`;
+    const inv = await sendInvite(v.email, v.full_name, { kind: "student", code: result.student_code, phone: v.phone });
+    inviteMsg = inv.ok ? ` ${inv.message}` : ` Invite not sent: ${inv.message}`;
     if (inv.ok) await supabase.from("students").update({ invited_at: new Date().toISOString() }).eq("id", result.student_id);
   }
   return ok(`Admitted ${v.full_name} as ${result.student_code}.${inviteMsg}${uploadErrors.length ? ` Some documents failed: ${uploadErrors.join("; ")}` : ""}`, { studentId: result.student_id, credentials });

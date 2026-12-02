@@ -87,8 +87,12 @@ export function useKeepFormValues() {
 }
 
 export function ActionForm({
-  action, children, className, resetOnSuccess = false, redirectTo, onSuccessClose = true, successToast = true,
-}: { action: Action; children: React.ReactNode; className?: string; resetOnSuccess?: boolean; redirectTo?: string; onSuccessClose?: boolean; successToast?: boolean }) {
+  action, children, className, resetOnSuccess = false, redirectTo, onSuccessClose = true, successToast = true, onSuccess,
+}: {
+  action: Action; children: React.ReactNode; className?: string; resetOnSuccess?: boolean; redirectTo?: string; onSuccessClose?: boolean; successToast?: boolean;
+  /** Called with the result after a successful submit (e.g. to show what the action returned) */
+  onSuccess?: (state: ActionResult) => void;
+}) {
   const [state, formAction, isPending] = useActionState(action, null);
   const { ref, reset } = useKeepFormValues();
   const { onSubmit, busy } = useUploadingSubmit(formAction, isPending);
@@ -99,6 +103,7 @@ export function ActionForm({
     if (state.ok) {
       if (successToast && state.message) toast.success(state.message);
       if (resetOnSuccess) reset();
+      onSuccess?.(state);
       if (onSuccessClose) close?.();
       if (redirectTo) router.push(redirectTo);
       else router.refresh();

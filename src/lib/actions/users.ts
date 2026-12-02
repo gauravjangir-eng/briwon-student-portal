@@ -22,10 +22,10 @@ type Target = z.infer<typeof accountTargetSchema>;
 async function loadRecord(t: Target) {
   const supabase = await createClient();
   if (t.kind === "student") {
-    const { data } = await supabase.from("students").select("id, full_name, email, profile_id, code:student_code").eq("id", t.id).maybeSingle();
+    const { data } = await supabase.from("students").select("id, full_name, email, phone, profile_id, code:student_code").eq("id", t.id).maybeSingle();
     return data;
   }
-  const { data } = await supabase.from("trainers").select("id, full_name, email, profile_id, code:trainer_code").eq("id", t.id).maybeSingle();
+  const { data } = await supabase.from("trainers").select("id, full_name, email, phone, profile_id, code:trainer_code").eq("id", t.id).maybeSingle();
   return data;
 }
 
@@ -57,11 +57,13 @@ export async function createMentor(_: Prev, formData: FormData): Promise<ActionR
   }
 
   let inviteMsg = "";
+  let access: unknown;
   if (send_invite === "on") {
-    const inv = await sendInvite(v.email, v.full_name);
-    inviteMsg = inv.ok ? " Invitation email sent." : ` Invite not sent: ${inv.message}`;
+    const inv = await sendInvite(v.email, v.full_name, { kind: "mentor", code: mentor.trainer_code, phone: v.phone });
+    inviteMsg = inv.ok ? ` ${inv.message}` : ` Invite not sent: ${inv.message}`;
+    access = inv.data?.access;
   }
-  return ok(`Mentor ${v.full_name} created as ${mentor.trainer_code}.${batchMsg}${inviteMsg}`);
+  return ok(`Mentor ${v.full_name} created as ${mentor.trainer_code}.${batchMsg}${inviteMsg}`, access ? { access } : undefined);
 }
 
 /** First invitation, or a fresh one for someone who has not accepted yet. */
@@ -73,7 +75,7 @@ export async function resendInvitation(_: Prev, formData: FormData): Promise<Act
   const r = await loadRecord(parsed.data);
   if (!r) return fail("User not found.");
   if (r.profile_id && (await hasAccepted(r.profile_id))) return fail("This person has already set up their account. Use Reset password instead.");
-  const res = await sendInvite(r.email, r.full_name);
+  const res = await sendInvite(r.email, r.full_name, { kind: parsed.data.kind, code: r.code, phone: r.phone });
   if (res.ok && parsed.data.kind === "student") {
     const supabase = await createClient();
     await supabase.from("students").update({ invited_at: new Date().toISOString() }).eq("id", r.id);
