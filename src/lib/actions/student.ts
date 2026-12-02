@@ -22,12 +22,16 @@ export async function checkIn(sessionId: string, coords: { lat: number; lng: num
   // With the service role the server passes the request's public IP (set by the host, not the browser);
   // only the server can call that function, so a student cannot claim to be on the academy WiFi.
   if (!hasServiceRoleKey() && !c) return fail("Check-in needs the academy WiFi check, which is not set up on the server yet. Please tell the academy office.");
-  const { data, error } = hasServiceRoleKey()
+  let { data, error } = hasServiceRoleKey()
     ? await createAdminClient().rpc("student_check_in_verified", {
       p_user: user.id, p_session: sessionId, p_lat: c?.lat ?? null, p_lng: c?.lng ?? null, p_accuracy: c?.accuracy ?? null,
       p_ip: clientIpFromHeaders(await headers()) ?? "",
     })
     : await (await createClient()).rpc("student_check_in", { p_session: sessionId, p_lat: c!.lat, p_lng: c!.lng, p_accuracy: c!.accuracy });
+  // WiFi migration not applied yet (function missing): keep the old GPS check-in working instead of failing.
+  if (error?.code === "PGRST202" && hasServiceRoleKey() && c) {
+    ({ data, error } = await (await createClient()).rpc("student_check_in", { p_session: sessionId, p_lat: c.lat, p_lng: c.lng, p_accuracy: c.accuracy }));
+  }
   if (error) return dbError(error);
   const r = data as { ok: boolean; message: string; status?: string; code?: string };
   return r.ok ? ok(r.message, { status: r.status }) : fail(r.message);

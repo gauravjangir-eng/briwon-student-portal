@@ -40,7 +40,7 @@ export default async function TimetablePage() {
         <InfoNote>
           <MapPin className="mr-1 inline size-4" /> Check in from {st.checkin_opens_before_min} min before class. Up to {st.present_until_min} min after the start counts as <b>Present</b>, up to {st.late_until_min} min as <b>Late</b>, later is <b>Absent</b>.
           {st.checkin_network_mode !== "wifi" && <> Your location is read once when you tap “Check in” and is checked against the academy location ({st.campus_radius_m} m radius). We never track you continuously.</>}
-          {st.checkin_network_mode !== "off" && <> <Wifi className="mx-1 inline size-4" /><b>Connect to the Briwon WiFi (Airtel or Jio) before you check in.</b> Attendance from mobile data or any other internet does not count.</>}
+          {(st.checkin_network_mode ?? "off") !== "off" && <> <Wifi className="mx-1 inline size-4" /><b>Connect to the Briwon WiFi (Airtel or Jio) before you check in.</b> Attendance from mobile data or any other internet does not count.</>}
         </InfoNote>
       </div>
       {!sessions?.length ? <Card><EmptyState icon={CalendarDays} title="No classes in the next three weeks" /></Card> : (
