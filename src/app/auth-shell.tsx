@@ -11,7 +11,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-300">From admission to placement</p>
           <h2 className="mt-3 text-4xl font-extrabold leading-tight">One place for every step of your learning journey.</h2>
           <ul className="mt-8 space-y-3 text-brand-100">
-            {["Timetable, GPS check-in and attendance", "Assignments, projects and feedback", "Certificate progress, internships and placements"].map((t) => (
+            {["Timetable, one-tap check-in and attendance", "Assignments, projects and feedback", "Certificate progress, internships and placements"].map((t) => (
               <li key={t} className="flex items-center gap-3"><span className="size-1.5 rounded-full bg-brand-400" />{t}</li>
             ))}
           </ul>
