@@ -68,11 +68,13 @@ export const NAV: Record<Role, NavSection[]> = {
   ],
   student: [
     { items: [{ href: "/student", label: "Dashboard", icon: LayoutDashboard }] },
+    { title: "Attendance", highlight: true, items: [
+      { href: "/student/attendance", label: "Mark attendance", icon: CalendarCheck },
+      { href: "/student/timetable", label: "Timetable & check-in", icon: CalendarDays },
+    ] },
     { title: "Points", highlight: true, items: [{ href: "/student/points", label: "My points", icon: Coins }] },
     { title: "Learning", items: [
       { href: "/student/course", label: "My course", icon: BookOpen },
-      { href: "/student/timetable", label: "Timetable & check-in", icon: CalendarDays },
-      { href: "/student/attendance", label: "Attendance", icon: CalendarCheck },
       { href: "/student/assignments", label: "Assignments", icon: ClipboardList },
       { href: "/student/projects", label: "Projects", icon: FolderKanban },
       { href: "/student/assessments", label: "Assessments", icon: FileText },

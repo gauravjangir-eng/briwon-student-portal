@@ -30,8 +30,8 @@ export const isSupabaseConfigured = Boolean(
  * The portal's public address, used in invite and password-reset links and certificate QR codes.
  * 1. NEXT_PUBLIC_SITE_URL when set, unless it points to localhost on a Vercel build
  *    (a value copied from .env.local by mistake would send every email link to localhost).
- * 2. On Vercel without a usable value: the branch address for Preview, the production
- *    address for Production, so links always point at the deployment that sent them.
+ * 2. On Vercel without a usable value: the production address (also on Preview builds), falling
+ *    back to the branch address only when Vercel gives no production address.
  * 3. Otherwise (local development): http://localhost:3000.
  */
 export function resolveSiteUrl(e: Record<string, string | undefined>): string {
@@ -39,10 +39,11 @@ export function resolveSiteUrl(e: Record<string, string | undefined>): string {
   const configured = e.NEXT_PUBLIC_SITE_URL?.trim();
   if (configured && !(onVercel && LOCAL_HOST.test(configured))) return configured.replace(/\/+$/, "");
   if (onVercel) {
-    const vercelEnv = e.NEXT_PUBLIC_VERCEL_ENV ?? e.VERCEL_ENV;
-    const host = vercelEnv === "production"
-      ? e.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL ?? e.VERCEL_PROJECT_PRODUCTION_URL
-      : e.NEXT_PUBLIC_VERCEL_BRANCH_URL ?? e.VERCEL_BRANCH_URL ?? e.NEXT_PUBLIC_VERCEL_URL ?? e.VERCEL_URL;
+    // Always the production address when Vercel provides it: preview builds share the production
+    // database, and preview URLs sit behind Vercel's login, so a student opening a link from a
+    // preview build would hit "Log in to Vercel" instead of the portal.
+    const host = e.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL ?? e.VERCEL_PROJECT_PRODUCTION_URL
+      ?? e.NEXT_PUBLIC_VERCEL_BRANCH_URL ?? e.VERCEL_BRANCH_URL ?? e.NEXT_PUBLIC_VERCEL_URL ?? e.VERCEL_URL;
     if (host) return `https://${host.replace(/^https?:\/\//, "").replace(/\/+$/, "")}`;
   }
   return "http://localhost:3000";
