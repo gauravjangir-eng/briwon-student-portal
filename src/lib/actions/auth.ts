@@ -2,8 +2,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { createEmailLinkClient } from "@/lib/supabase/email-links";
-import { env, isSupabaseConfigured } from "@/lib/env";
+import { isSupabaseConfigured } from "@/lib/env";
 import { homeFor, getCurrentUser, type Role } from "@/lib/auth";
 import { fail, ok, parseForm, type ActionResult } from "./result";
 import { passwordSchema } from "@/lib/validation";
@@ -12,6 +11,7 @@ import { classifyLogin } from "@/lib/login-id";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { currentDevice } from "@/lib/device-server";
 import { generatePassword } from "@/lib/generated-password";
+import { sendResetEmail } from "@/lib/invites";
 
 const NOT_CONFIGURED = "The portal is not connected to Supabase yet. Please contact the academy office.";
 
@@ -104,9 +104,7 @@ export async function requestPasswordReset(_: ActionResult | null, formData: For
   if (!isSupabaseConfigured) return fail(NOT_CONFIGURED);
   try {
     // Implicit-flow client: the link must work from any device and after more than 5 minutes.
-    const { error } = await createEmailLinkClient().auth.resetPasswordForEmail(parsed.data.email.toLowerCase(), {
-      redirectTo: `${env.siteUrl}/auth/confirm?next=/set-password`,
-    });
+    const { error } = await sendResetEmail(parsed.data.email.toLowerCase());
     // Rate limits apply to everyone, so saying so does not reveal whether the account exists.
     if (error?.status === 429) return fail("Too many reset requests. Please wait a few minutes and try again.");
     if (error) console.error("[password reset]", error.code ?? error.name, error.status);
@@ -170,7 +168,7 @@ export async function sendMyResetLink(): Promise<ActionResult> {
   if (!isSupabaseConfigured) return fail(NOT_CONFIGURED);
   const user = await getCurrentUser();
   if (!user) return fail("Please sign in again.");
-  const { error } = await createEmailLinkClient().auth.resetPasswordForEmail(user.email, { redirectTo: `${env.siteUrl}/auth/confirm?next=/set-password` });
+  const { error } = await sendResetEmail(user.email);
   if (error?.status === 429) return fail("Too many reset requests. Please wait a few minutes and try again.");
   if (error) {
     console.error("[my reset]", error.code ?? error.name, error.status);

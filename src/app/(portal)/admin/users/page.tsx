@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MailPlus, Smartphone, UserCog, UserPlus } from "lucide-react";
+import { MailPlus, Smartphone, UserCog, UserPlus, Users } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { hasServiceRoleKey } from "@/lib/supabase/admin";
@@ -17,6 +17,7 @@ import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import { DeviceRequestButtons, ShareAccess, ToggleActive, type UserRow } from "./user-actions";
 import { MentorForm } from "./mentor-form";
 import { InviteForm } from "./invite-form";
+import { BulkStudentsForm } from "./bulk-form";
 
 export const metadata = { title: "User management" };
 
@@ -140,6 +141,9 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       <PageHeader title="User management" description="Admins, mentors and students, each in its own section. Invite someone by email: they activate the account and get their username and password automatically. Students and mentors work on one device at a time."
         actions={<div className="flex flex-wrap gap-2">
           {inviteButton}
+          {canInvite && tab === "students" && (
+            <Dialog wide title="Bulk add students" description="Paste a list or pick a CSV. Every student gets a Student ID and a login in one go." trigger={<Button variant="outline"><Users /> Bulk add students</Button>}><BulkStudentsForm batches={batches} /></Dialog>
+          )}
           {tab === "admins" || tab === "invites" || tab === "devices" ? null : tab === "mentors"
             ? <Dialog wide title="New mentor" description="A Mentor ID like BRI-M-2026-0001 is created automatically." trigger={<Button variant="outline"><UserPlus /> New mentor</Button>}><MentorForm batches={batches} canInvite={canInvite} /></Dialog>
             : <Button asChild variant="outline"><Link href="/admin/students/new"><UserPlus /> Full admission form</Link></Button>}
