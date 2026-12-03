@@ -42,7 +42,7 @@ export type AccessShare = {
   name: string;
 };
 
-type Who = { kind?: "mentor" | "student"; code?: string | null; phone?: string | null };
+type Who = { kind?: "mentor" | "student" | "admin"; code?: string | null; phone?: string | null };
 
 /**
  * Gives a person access: sends the "aapko access diya gaya hai" email and returns a ready-made WhatsApp

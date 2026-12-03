@@ -6,7 +6,7 @@
 export type AccessInfo = {
   name: string;
   /** "mentor" or "student": shown in the message */
-  kind: "mentor" | "student";
+  kind: "mentor" | "student" | "admin";
   /** Portal login page, e.g. https://portal.example.com/login */
   loginUrl: string;
   /** One-time "set your password" link, when there is one */
@@ -17,7 +17,7 @@ export type AccessInfo = {
 
 export const ACCESS_SUBJECT = "Aapko Briwon Academy portal ka access diya gaya hai";
 
-const roleLabel = (k: AccessInfo["kind"]) => (k === "mentor" ? "Mentor" : "Student");
+const roleLabel = (k: AccessInfo["kind"]) => (k === "mentor" ? "Mentor" : k === "admin" ? "Admin" : "Student");
 
 /** Plain-text message (Hinglish), used for WhatsApp and as the email body. */
 export function accessMessage(a: AccessInfo): string {
@@ -27,9 +27,9 @@ export function accessMessage(a: AccessInfo): string {
     "",
   ];
   if (a.setupLink) {
-    lines.push("1. Apna password set karne ke liye yeh link kholein (yeh sirf ek baar chalega):", a.setupLink, "", `2. Uske baad yahan login karein: ${a.loginUrl}`);
+    lines.push("1. Account activate karne ke liye yeh link kholein aur \"Activate my account\" dabayein. Aapka username aur password wahin ban jayega (link sirf ek baar chalega):", a.setupLink, "", `2. Uske baad yahan login karein: ${a.loginUrl}`);
   } else {
-    lines.push(`Login karein: ${a.loginUrl}`, "Password set karne ka link aapke email par bheja gaya hai.");
+    lines.push(`Login karein: ${a.loginUrl}`, "Activate karne ka link aapke email par bheja gaya hai. Use kholkar \"Activate my account\" dabayein, username aur password wahin mil jayega.");
   }
   if (a.code) lines.push(`${roleLabel(a.kind)} ID: ${a.code}`);
   lines.push("", "Koi problem ho to academy office se contact karein.", "Briwon Academy");
@@ -70,7 +70,7 @@ export function accessEmailHtml(a: AccessInfo): string {
     `<p>Namaste ${esc(a.name)},</p>`,
     `<p><strong>Aapko Briwon Academy portal ka ${roleLabel(a.kind)} access diya gaya hai.</strong></p>`,
     a.setupLink
-      ? `<p>Apna password set karne ke liye neeche button dabayein. Yeh link sirf ek baar chalega.</p>${button(a.setupLink, "Password set karein")}<p>Uske baad yahan login karein: <a href="${esc(a.loginUrl)}">${esc(a.loginUrl)}</a></p>`
+      ? `<p>Account activate karne ke liye neeche button dabayein, phir &quot;Activate my account&quot; dabayein. Aapka username aur password wahin ban jayega. Yeh link sirf ek baar chalega.</p>${button(a.setupLink, "Account activate karein")}<p>Uske baad yahan login karein: <a href="${esc(a.loginUrl)}">${esc(a.loginUrl)}</a></p>`
       : `<p>Login karein:</p>${button(a.loginUrl, "Portal kholein")}`,
     a.code ? `<p>${roleLabel(a.kind)} ID: <strong>${esc(a.code)}</strong></p>` : "",
     `<p style="color:#64748b">Koi problem ho to academy office se contact karein.<br>Briwon Academy</p>`,

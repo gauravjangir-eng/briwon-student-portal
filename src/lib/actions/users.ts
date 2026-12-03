@@ -5,7 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { createEmailLinkClient } from "@/lib/supabase/email-links";
 import { findExistingAccount, overLinkLimit, sendInvite, setPasswordRedirect, staffEmailMessage } from "@/lib/invites";
-import { accountTargetSchema, mentorSchema } from "@/lib/validation";
+import { accountTargetSchema, inviteUserSchema, mentorSchema } from "@/lib/validation";
+import { admitStudent } from "./admin";
+import { todayInAcademy } from "@/lib/utils";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
 
 type Prev = ActionResult | null;
@@ -13,8 +15,9 @@ type Target = z.infer<typeof accountTargetSchema>;
 
 /**
  * Account actions for Admin → User management. Every action checks the admin role on the server first;
- * the database (RLS + guards) checks it again. The portal never generates, stores or shows a password:
- * people always choose their own through an invitation, setup or reset link.
+ * the database (RLS + guards) checks it again. Admins never see or store a password: people activate
+ * their own account from the invitation link (the portal can make a password for them and shows it to
+ * them only), or choose their own.
  */
 
 async function loadRecord(t: Target) {
@@ -178,4 +181,60 @@ export async function resetDevice(_: Prev, formData: FormData): Promise<ActionRe
   const { error } = await supabase.rpc("reset_account_device", { p_profile: parsed.data.profile_id });
   if (error) return dbError(error);
   return ok("Device reset. The next phone or computer they sign in on becomes their device.");
+}
+
+/**
+ * Admin → Invite user. One form for all three roles; the person gets the invitation email (plus a
+ * WhatsApp message for the admin to send) and activates the account from the link.
+ * - Student: creates the student record (ID, enrollment in the chosen batch, fee 0 to fill in later),
+ *   or links an existing unlinked student account, through the normal admission path.
+ * - Mentor: creates the mentor record (Mentor ID) and invites.
+ * - Admin: invites, then gives the new account the admin role. Never changes an existing account.
+ */
+export async function inviteUser(_: Prev, formData: FormData): Promise<ActionResult> {
+  await requireRole("admin");
+  const parsed = parseForm(inviteUserSchema, formData);
+  if (parsed.error) return parsed.error;
+  const v = parsed.data;
+  if (!hasServiceRoleKey()) return fail("Invitations need SUPABASE_SERVICE_ROLE_KEY on the server.");
+
+  if (v.role === "mentor") {
+    const fd = new FormData();
+    fd.set("full_name", v.full_name); fd.set("email", v.email); if (v.phone) fd.set("phone", v.phone); fd.set("send_invite", "on");
+    return createMentor(null, fd);
+  }
+
+  if (v.role === "student") {
+    const supabase = await createClient();
+    const { data: batch } = await supabase.from("batches").select("course_id").eq("id", v.batch_id!).maybeSingle();
+    if (!batch) return fail("Batch not found.", { batch_id: ["Choose a batch"] });
+    const fd = new FormData();
+    const fields: Record<string, string> = {
+      full_name: v.full_name, email: v.email, phone: v.phone!, course_id: batch.course_id, batch_id: v.batch_id!,
+      admission_date: todayInAcademy(), emergency_contact_name: "Not given yet", emergency_contact_phone: v.phone!,
+      fee_amount: "0", status: "active", login_mode: "invite", student_id: crypto.randomUUID(),
+    };
+    for (const [k, val] of Object.entries(fields)) fd.set(k, val);
+    return admitStudent(null, fd);
+  }
+
+  // Admin
+  const existing = await findExistingAccount(v.email);
+  if (existing.kind !== "none") return fail(existing.kind === "staff" ? staffEmailMessage(existing) : "This email already belongs to a student.", { email: ["Already in use"] });
+  const inv = await sendInvite(v.email, v.full_name, { kind: "admin", phone: v.phone });
+  if (!inv.ok) return inv;
+  const admin = createAdminClient();
+  const { data: profile } = await admin.from("profiles").select("id, role").eq("email", v.email).maybeSingle();
+  if (!profile) return fail("The invitation was created but the account could not be found. Please try again.");
+  const [{ error: metaErr }, { error: roleErr }] = await Promise.all([
+    admin.auth.admin.updateUserById(profile.id, { app_metadata: { role: "admin" } }),
+    admin.from("profiles").update({ role: "admin" }).eq("id", profile.id),
+  ]);
+  if (metaErr || roleErr) {
+    console.error("[invite admin]", metaErr?.code ?? roleErr?.code);
+    return fail("The invitation was sent, but the admin role could not be set. Open User management and try again.");
+  }
+  const supabase = await createClient();
+  await supabase.rpc("log_action", { p_action: "admin_invited", p_entity: "auth_user", p_entity_id: profile.id, p_details: { email: v.email } });
+  return ok(`Admin invitation: ${inv.message}`, inv.data);
 }
