@@ -85,7 +85,7 @@ function NavLinks({ role, collapsed = false, onNavigate }: { role: Role; collaps
                   const badge = item.badgeKey ? badges[item.badgeKey] ?? 0 : 0;
                   return (
                     <li key={item.href} className="relative">
-                      <Link
+                      <Link unstable_dynamicOnHover
                         href={item.href}
                         onClick={onNavigate}
                         aria-current={isActive ? "page" : undefined}
