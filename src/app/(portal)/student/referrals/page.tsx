@@ -1,5 +1,5 @@
 import { Gift, UserPlus } from "lucide-react";
-import { requireStudent } from "@/lib/auth";
+import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { referralLink } from "@/lib/referrals";
@@ -13,7 +13,7 @@ import { ShareLink } from "./share-link";
 export const metadata = { title: "Refer a friend" };
 
 export default async function MyReferrals() {
-  const user = await requireStudent();
+  const user = await requireStudentPage();
   const supabase = await createClient();
   const [{ data: code, error }, { data: rows }] = await Promise.all([
     supabase.rpc("my_referral_code"),

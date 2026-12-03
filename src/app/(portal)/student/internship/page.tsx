@@ -1,5 +1,5 @@
 import { Plane } from "lucide-react";
-import { requireStudent } from "@/lib/auth";
+import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { DescriptionList, EmptyState, PageHeader, Progress } from "@/components/ui/misc";
@@ -12,7 +12,7 @@ import { formatDate, formatDateTime, humanize } from "@/lib/utils";
 export const metadata = { title: "My internship" };
 
 export default async function MyInternship() {
-  const user = await requireStudent();
+  const user = await requireStudentPage();
   const supabase = await createClient();
   const { data: list } = await supabase.from("internships").select("*, trainers(full_name), internship_tasks(*), internship_reports(*)").eq("student_id", user.studentId).order("start_date", { ascending: false });
   if (!list?.length) return <><PageHeader title="Internship" /><Card><EmptyState icon={Plane} title="No internship assigned yet" description="The academy will add your internship here once it is arranged." /></Card></>;

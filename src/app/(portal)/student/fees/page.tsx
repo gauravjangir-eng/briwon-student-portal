@@ -1,5 +1,5 @@
 import { FileDown, Wallet } from "lucide-react";
-import { requireStudent } from "@/lib/auth";
+import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageHeader, Progress } from "@/components/ui/misc";
@@ -11,7 +11,7 @@ import { formatCurrency, formatDate, humanize } from "@/lib/utils";
 export const metadata = { title: "My fees" };
 
 export default async function MyFees() {
-  const user = await requireStudent();
+  const user = await requireStudentPage();
   const supabase = await createClient();
   const { data: fees } = await supabase.from("fees").select("*, enrollments(courses(name), batches(code)), payment_records(*)").eq("student_id", user.studentId);
   if (!fees?.length) return <><PageHeader title="Fees" /><Card><EmptyState icon={Wallet} title="No fee records" /></Card></>;

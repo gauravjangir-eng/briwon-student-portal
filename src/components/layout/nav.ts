@@ -1,6 +1,6 @@
 import {
   Award, BarChart3, Coins, BookOpen, Briefcase, CalendarDays, CalendarCheck, ClipboardCheck, ClipboardList, FileText, FolderKanban,
-  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Trophy, SlidersHorizontal, Wallet, Layers, Plane, IdCard, Building2, Gift, MailCheck, Smartphone, UsersRound,
+  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Trophy, SlidersHorizontal, Wallet, Layers, Plane, IdCard, Building2, Gift, MailCheck, Smartphone, UsersRound, Eye,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/auth";
@@ -26,6 +26,7 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/admin/users/bulk", label: "Bulk Add Students", icon: UsersRound },
       { href: "/admin/users/invites", label: "Invites & Activation", icon: MailCheck },
       { href: "/admin/users/devices", label: "Device Requests", icon: Smartphone },
+      { href: "/admin/panels", label: "Student & Mentor View", icon: Eye },
     ] },
     { title: "Records", items: [
       { href: "/students", label: "Student Records", icon: UserCog },

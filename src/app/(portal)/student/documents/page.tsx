@@ -1,5 +1,5 @@
 import { FileText } from "lucide-react";
-import { requireStudent } from "@/lib/auth";
+import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
@@ -14,7 +14,7 @@ import { formatDateTime, humanize } from "@/lib/utils";
 export const metadata = { title: "My documents" };
 
 export default async function MyDocuments() {
-  const user = await requireStudent();
+  const user = await requireStudentPage();
   const supabase = await createClient();
   const { data: docs } = await supabase.from("student_documents").select("*").eq("student_id", user.studentId).order("created_at", { ascending: false });
   return (

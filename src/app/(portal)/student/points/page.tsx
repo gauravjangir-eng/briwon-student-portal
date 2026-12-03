@@ -1,4 +1,4 @@
-import { requireStudent } from "@/lib/auth";
+import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { pointsFor } from "@/lib/queries";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -8,7 +8,7 @@ import { PointsHistory, PointsStats } from "@/components/points";
 export const metadata = { title: "My points" };
 
 export default async function MyPoints() {
-  const user = await requireStudent();
+  const user = await requireStudentPage();
   const supabase = await createClient();
   const [{ summary, rows }, { data: rules }] = await Promise.all([
     pointsFor(supabase, user.studentId, 500),

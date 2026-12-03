@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ClipboardList } from "lucide-react";
-import { requireStudent } from "@/lib/auth";
+import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { currentEnrollment, settings } from "@/lib/queries";
 import { Card } from "@/components/ui/card";
@@ -12,7 +12,7 @@ import { formatDateTime } from "@/lib/utils";
 export const metadata = { title: "My assignments" };
 
 export default async function MyAssignments() {
-  const user = await requireStudent();
+  const user = await requireStudentPage();
   const supabase = await createClient();
   const en = await currentEnrollment(supabase, user.studentId);
   if (!en) return <><PageHeader title="Assignments" /><Card><EmptyState title="No active enrollment" /></Card></>;

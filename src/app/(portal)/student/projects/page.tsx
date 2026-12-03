@@ -1,5 +1,5 @@
 import { FolderKanban } from "lucide-react";
-import { requireStudent } from "@/lib/auth";
+import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { currentEnrollment } from "@/lib/queries";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -15,7 +15,7 @@ import { formatDate, formatDateTime, humanize, projectStatus } from "@/lib/utils
 export const metadata = { title: "My projects" };
 
 export default async function MyProjects() {
-  const user = await requireStudent();
+  const user = await requireStudentPage();
   const supabase = await createClient();
   const en = await currentEnrollment(supabase, user.studentId);
   if (!en) return <><PageHeader title="Projects" /><Card><EmptyState title="No active enrollment" /></Card></>;
