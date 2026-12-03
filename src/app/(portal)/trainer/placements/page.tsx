@@ -1,5 +1,5 @@
 import { Briefcase } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requireTrainerPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Card } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/misc";
@@ -11,7 +11,7 @@ import { MockInterviews } from "@/components/mock-interviews";
 export const metadata = { title: "Placements" };
 
 export default async function TrainerPlacements() {
-  await requireRole("trainer");
+  await requireTrainerPage();
   const supabase = await createClient();
   const [{ data }, { data: students }, { data: mocks }] = await Promise.all([
     supabase.rpc("trainer_placement_overview"),

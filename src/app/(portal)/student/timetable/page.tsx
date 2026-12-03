@@ -1,5 +1,5 @@
 import { CalendarDays, MapPin, Video, Wifi } from "lucide-react";
-import { requireStudent } from "@/lib/auth";
+import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { currentEnrollment, settings } from "@/lib/queries";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -11,7 +11,7 @@ import { CheckInButton } from "./check-in";
 export const metadata = { title: "Timetable & check-in" };
 
 export default async function TimetablePage() {
-  const user = await requireStudent();
+  const user = await requireStudentPage();
   const supabase = await createClient();
   const [en, st] = await Promise.all([currentEnrollment(supabase, user.studentId), settings(supabase)]);
   if (!en) return <><PageHeader title="Timetable" /><Card><EmptyState title="No active enrollment" /></Card></>;

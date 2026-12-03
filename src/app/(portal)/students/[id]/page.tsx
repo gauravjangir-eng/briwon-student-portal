@@ -20,6 +20,7 @@ import { setAccountActive, setStudentArchived, updateStudent, uploadStudentDocum
 import { enrollStudent, setEnrollmentStatus, transferStudent } from "@/lib/actions/catalog";
 import { accountStatus, invitationStatus } from "@/lib/accounts";
 import { ShareAccess } from "@/app/(portal)/admin/users/user-actions";
+import { OpenPanelButton } from "@/app/(portal)/admin/panels/open-panel-button";
 import { env } from "@/lib/env";
 
 export const metadata = { title: "Student profile" };
@@ -74,6 +75,7 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
         description={<span className="flex flex-wrap items-center gap-2"><span className="font-mono">{s.student_code}</span><StatusBadge status={s.status} />{s.archived_at && <Badge tone="red">Archived</Badge>}</span>}
         actions={isAdmin && (
           <>
+            <OpenPanelButton kind="student" id={s.id} />
             <ShareAccess loginUrl={`${env.siteUrl}/login`} row={{ kind: "student", id: s.id, profileId: s.profile_id, name: s.full_name, email: s.email, code: s.student_code, status: account,
               username: profile?.username ?? null, device: device ? { label: device.label, boundAt: device.bound_at } : null }} />
             {s.profile_id && profile && (

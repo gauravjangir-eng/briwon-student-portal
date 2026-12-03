@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Building2 } from "lucide-react";
-import { requireStudent } from "@/lib/auth";
+import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState, InfoNote, PageHeader } from "@/components/ui/misc";
@@ -12,7 +12,7 @@ import { MockInterviews } from "@/components/mock-interviews";
 export const metadata = { title: "My placement" };
 
 export default async function MyPlacement() {
-  const user = await requireStudent();
+  const user = await requireStudentPage();
   const supabase = await createClient();
   const [{ data: list }, { data: rounds }, { data: me }, { data: mocks }] = await Promise.all([
     supabase.rpc("my_placements"),

@@ -1,5 +1,5 @@
 import { CalendarCheck, Plus } from "lucide-react";
-import { requireStudent } from "@/lib/auth";
+import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { attendanceSummary, currentEnrollment, settings } from "@/lib/queries";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -17,7 +17,7 @@ import { TodayAttendanceCard } from "../today-attendance";
 export const metadata = { title: "My attendance" };
 
 export default async function MyAttendance() {
-  const user = await requireStudent();
+  const user = await requireStudentPage();
   const supabase = await createClient();
   const en = await currentEnrollment(supabase, user.studentId);
   if (!en) return <><PageHeader title="Attendance" /><Card><EmptyState title="No active enrollment" /></Card></>;

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CalendarCheck, ClipboardCheck, FileText, FolderKanban, Layers, Plane, Users } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requireTrainerPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { batchOptions } from "@/lib/queries";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -12,7 +12,7 @@ import { formatDate, formatTime, todayInAcademy } from "@/lib/utils";
 export const metadata = { title: "Trainer dashboard" };
 
 export default async function TrainerDashboard() {
-  const user = await requireRole("trainer");
+  const user = await requireTrainerPage();
   const supabase = await createClient();
   if (!user.trainerId) return <><PageHeader title="Welcome" /><InfoNote tone="amber">Your account is not linked to a trainer record yet. Please contact the academy admin.</InfoNote></>;
   const batches = await batchOptions(supabase, user);

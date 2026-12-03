@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -106,4 +107,45 @@ export async function requireStudent() {
   const user = await requireRole("student");
   if (!user.studentId) redirect("/account?missing=student");
   return user as CurrentUser & { studentId: string };
+}
+
+// ---------- Panel view (admin previews the student or mentor panel) ----------
+
+/** Cookie holding "student:<id>" or "trainer:<id>" while an admin previews that panel. */
+export const PANEL_VIEW_COOKIE = "briwon_panel_view";
+export type PanelView = { kind: "student" | "trainer"; id: string; name: string; code: string | null };
+
+/**
+ * The panel an admin is previewing, or null. Only ever honoured for a signed-in admin, and only for
+ * pages: server actions keep their own role checks, so a preview can look but never act for someone.
+ */
+export const getPanelView = cache(async (): Promise<PanelView | null> => {
+  const user = await getCurrentUser();
+  if (user?.role !== "admin") return null;
+  const raw = (await cookies()).get(PANEL_VIEW_COOKIE)?.value ?? "";
+  const m = /^(student|trainer):([0-9a-f-]{36})$/i.exec(raw);
+  if (!m) return null;
+  const kind = m[1] as PanelView["kind"];
+  const id = m[2]!;
+  const supabase = await createClient();
+  if (kind === "student") {
+    const { data } = await supabase.from("students").select("full_name, student_code").eq("id", id).maybeSingle();
+    return data ? { kind, id, name: data.full_name, code: data.student_code } : null;
+  }
+  const { data } = await supabase.from("trainers").select("full_name, trainer_code").eq("id", id).maybeSingle();
+  return data ? { kind, id, name: data.full_name, code: data.trainer_code } : null;
+});
+
+/** Student pages: the signed-in student, or the student an admin is previewing (read-only). */
+export async function requireStudentPage(): Promise<CurrentUser & { studentId: string; preview: boolean }> {
+  const view = await getPanelView();
+  if (view?.kind === "student") return { ...(await requireRole("admin")), fullName: view.name, studentId: view.id, preview: true };
+  return { ...(await requireStudent()), preview: false };
+}
+
+/** Mentor pages: the signed-in mentor, or the mentor an admin is previewing (read-only). */
+export async function requireTrainerPage(): Promise<CurrentUser & { preview: boolean }> {
+  const view = await getPanelView();
+  if (view?.kind === "trainer") return { ...(await requireRole("admin")), fullName: view.name, trainerId: view.id, preview: true };
+  return { ...(await requireRole("trainer")), preview: false };
 }

@@ -1,5 +1,5 @@
 import QRCode from "qrcode";
-import { requireStudent } from "@/lib/auth";
+import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { currentEnrollment } from "@/lib/queries";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -15,7 +15,7 @@ import { formatDate, initials } from "@/lib/utils";
 export const metadata = { title: "My profile" };
 
 export default async function MyProfile() {
-  const user = await requireStudent();
+  const user = await requireStudentPage();
   const supabase = await createClient();
   const [{ data: s }, en] = await Promise.all([supabase.from("students").select("*").eq("id", user.studentId).single(), currentEnrollment(supabase, user.studentId)]);
   if (!s) return null;

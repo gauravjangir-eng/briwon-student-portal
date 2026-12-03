@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { Paperclip } from "lucide-react";
-import { requireStudent } from "@/lib/auth";
+import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { settings } from "@/lib/queries";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -15,7 +15,7 @@ import { formatDate, formatDateTime, submissionTypeLabel } from "@/lib/utils";
 export const metadata = { title: "Assignment" };
 
 export default async function MyAssignment({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requireStudent();
+  const user = await requireStudentPage();
   const { id } = await params;
   const supabase = await createClient();
   const { data: a } = await supabase.from("assignments").select("*, modules(title)").eq("id", id).maybeSingle();

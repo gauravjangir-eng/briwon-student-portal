@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CalendarCheck, ClipboardList, FolderKanban, GraduationCap, IdCard, Wallet } from "lucide-react";
-import { requireStudent } from "@/lib/auth";
+import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { currentEnrollment, eligibilityFor, pointsFor } from "@/lib/queries";
 import { PointsCard } from "@/components/points";
@@ -17,7 +17,7 @@ import { loadTodayAttendance } from "@/lib/today-attendance";
 export const metadata = { title: "My dashboard" };
 
 export default async function StudentDashboard() {
-  const user = await requireStudent();
+  const user = await requireStudentPage();
   const supabase = await createClient();
   const [{ data: me }, en] = await Promise.all([
     supabase.from("students").select("full_name, student_code, status, archived_at").eq("id", user.studentId).single(),
