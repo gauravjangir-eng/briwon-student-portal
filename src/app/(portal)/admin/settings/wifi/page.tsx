@@ -23,7 +23,7 @@ export default async function AttendanceWifiPage() {
   const supabase = await createClient();
   const myIp = clientIpFromHeaders(await headers());
   const since = new Date(Date.now() - 7 * 864e5).toISOString();
-  const [s, { data: networks }, match, { data: blocked }] = await Promise.all([
+  const [s, { data: networks }, { data: match }, { data: blocked }] = await Promise.all([
     settings(supabase),
     supabase.from("academy_networks").select("id, label, provider, network, is_active, created_at").order("created_at"),
     myIp ? supabase.rpc("academy_network_match", { p_ip: myIp }) : Promise.resolve({ data: null }),
