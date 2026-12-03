@@ -2,6 +2,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
+import { createEmailLinkClient } from "@/lib/supabase/email-links";
 import { fail, ok, type ActionResult } from "@/lib/actions/result";
 import { isMailerConfigured, sendMail } from "@/lib/mailer";
 import { ACCESS_SUBJECT, accessEmailHtml, accessMessage, mailtoUrl, whatsappUrl } from "@/lib/access-message";
@@ -13,6 +14,17 @@ import { ACCESS_SUBJECT, accessEmailHtml, accessMessage, mailtoUrl, whatsappUrl 
 
 /** Where invitation, set-password and reset links land. */
 export const setPasswordRedirect = () => `${env.siteUrl}/auth/confirm?next=/set-password`;
+
+/**
+ * The portal's own one-time link for a generateLink() result: opens /auth/confirm on the portal, which
+ * verifies the token itself. Unlike Supabase's action_link it never goes through Supabase's redirect
+ * check, so it works even when the Site URL / Redirect URLs in Supabase point somewhere else.
+ */
+export function portalLink(props: { hashed_token?: string; verification_type?: string } | undefined | null): string | null {
+  if (!props?.hashed_token || !props.verification_type) return null;
+  const q = new URLSearchParams({ token_hash: props.hashed_token, type: props.verification_type, next: "/set-password" });
+  return `${env.siteUrl}/auth/confirm?${q}`;
+}
 
 const LINK_ACTIONS = ["invite", "password_reset_sent", "setup_link", "credentials_generated"];
 
@@ -71,7 +83,7 @@ export async function sendInvite(email: string, fullName: string, who: Who = {})
       console.error("[invite-link]", error.code ?? error.name);
       return null;
     }
-    return data.properties?.action_link ?? null;
+    return portalLink(data.properties);
   };
 
   let setupLink: string | null = null;
@@ -127,7 +139,7 @@ export async function accessForExistingAccount(profileId: string, email: string,
   const limited = await overLinkLimit();
   if (limited) return limited;
   const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo: setPasswordRedirect() } });
-  const setupLink = data?.properties?.action_link ?? null;
+  const setupLink = portalLink(data?.properties);
   if (error || !setupLink) {
     console.error("[existing access]", error?.code ?? error?.name);
     return fail("Could not create the set-password link. Please try again.");
@@ -186,4 +198,24 @@ export function staffEmailMessage(e: ExistingAccount): string {
   if (e.kind === "unlinked_student_account") return "This email already has a student portal account. Use a different email for the mentor account.";
   if (e.kind === "staff") return `This email already belongs to ${e.label}.`;
   return "";
+}
+
+/**
+ * Emails a password reset link. With the portal's own SMTP the link is the portal's own
+ * (portalLink), so it works whatever the Supabase URL settings are; otherwise Supabase sends its
+ * reset email. Returns Supabase's error, if any, so callers can report rate limits. Callers decide
+ * who may trigger it (the person themselves, or an admin).
+ */
+export async function sendResetEmail(email: string): Promise<{ error: { status?: number; code?: string; name: string; message: string } | null }> {
+  if (isMailerConfigured() && hasServiceRoleKey()) {
+    const { data, error } = await createAdminClient().auth.admin.generateLink({ type: "recovery", email, options: { redirectTo: setPasswordRedirect() } });
+    const link = portalLink(data?.properties);
+    // Unknown email: nothing to send, and no error (the caller must not reveal whether the account exists).
+    if (error || !link) return { error: error && error.status !== 404 && !/not.?found/i.test(error.message) ? error : null };
+    const text = `Namaste,\n\nAapke Briwon Academy portal account ka password badalne ke liye yeh link kholiye (sirf ek baar chalega):\n${link}\n\nAgar aapne yeh request nahi ki, to is email ko ignore kar dijiye. Aapka purana password chalta rahega.\n\nBriwon Academy`;
+    const sent = await sendMail(email, "Briwon Academy portal: password reset", text);
+    return { error: sent ? null : { name: "MailError", message: "Could not send the email" } };
+  }
+  const { error } = await createEmailLinkClient().auth.resetPasswordForEmail(email, { redirectTo: setPasswordRedirect() });
+  return { error };
 }

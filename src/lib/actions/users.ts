@@ -3,11 +3,12 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
-import { createEmailLinkClient } from "@/lib/supabase/email-links";
-import { accessForExistingAccount, findExistingAccount, overLinkLimit, sendInvite, setPasswordRedirect, staffEmailMessage } from "@/lib/invites";
+import { accessForExistingAccount, findExistingAccount, overLinkLimit, portalLink, sendInvite, sendResetEmail, setPasswordRedirect, staffEmailMessage } from "@/lib/invites";
 import { accountTargetSchema, inviteUserSchema, mentorSchema } from "@/lib/validation";
 import { admitStudent } from "./admin";
 import { todayInAcademy } from "@/lib/utils";
+import { BULK_MAX, parseStudentList } from "@/lib/bulk-students";
+import { generatePassword } from "@/lib/generated-password";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
 
 type Prev = ActionResult | null;
@@ -100,7 +101,7 @@ export async function sendPasswordReset(_: Prev, formData: FormData): Promise<Ac
   if (limited) return limited;
 
   // Implicit flow: a PKCE link would only work in the admin's own browser (see email-links.ts).
-  const { error } = await createEmailLinkClient().auth.resetPasswordForEmail(r.email, { redirectTo: setPasswordRedirect() });
+  const { error } = await sendResetEmail(r.email);
   const supabase = await createClient();
   if (error) {
     if (/rate limit/i.test(error.message)) return fail("Supabase's email limit was reached. Try again in an hour, or set up custom SMTP in Supabase.");
@@ -134,14 +135,15 @@ export async function createSetupLink(_: Prev, formData: FormData): Promise<Acti
   const { data, error } = await createAdminClient().auth.admin.generateLink({
     type: "invite", email: r.email, options: { data: { full_name: r.full_name }, redirectTo: setPasswordRedirect() },
   });
-  if (error || !data.properties?.action_link) {
+  const link = portalLink(data?.properties);
+  if (error || !link) {
     console.error("[setup-link]", error);
     return fail("Could not create the setup link.");
   }
   const supabase = await createClient();
   if (parsed.data.kind === "student") await supabase.from("students").update({ invited_at: new Date().toISOString() }).eq("id", r.id);
   await supabase.rpc("log_action", { p_action: "setup_link", p_entity: "auth_user", p_entity_id: r.email, p_details: { kind: parsed.data.kind, code: r.code } });
-  return ok("Setup link created. It works once and expires; share it only with this person.", { link: data.properties.action_link });
+  return ok("Setup link created. It works once and expires; share it only with this person.", { link });
 }
 
 /** Switches portal access on or off. Records are not affected. */
@@ -244,4 +246,69 @@ export async function inviteUser(_: Prev, formData: FormData): Promise<ActionRes
   const supabase = await createClient();
   await supabase.rpc("log_action", { p_action: "admin_invited", p_entity: "auth_user", p_entity_id: profile.id, p_details: { email: v.email } });
   return ok(`Admin invitation: ${inv.message}`, inv.data);
+}
+
+export type BulkResult = {
+  line: number; full_name: string; email: string; phone: string;
+  status: "created" | "linked" | "invited" | "error";
+  code?: string; username?: string | null; password?: string; message?: string;
+};
+
+/**
+ * Bulk add students to one batch from a pasted list or CSV (one "Name, email, phone" per line, max 50).
+ * Each row goes through the normal admission (Student ID, no duplicates). Then, by choice:
+ * - "credentials": the portal creates the login at once and returns username + a temporary password
+ *   for the admin to hand over (WhatsApp). The student must set their own password at first sign-in.
+ * - "invite": the usual invitation email / activation link.
+ * An email that already has a portal account is linked, never given a second account or a new password.
+ */
+export async function bulkAddStudents(_: Prev, formData: FormData): Promise<ActionResult> {
+  await requireRole("admin");
+  const parsed = parseForm(z.object({ batch_id: z.guid("Choose a batch"), rows: z.string().min(3, "Paste at least one student"), mode: z.enum(["credentials", "invite"]) }), formData);
+  if (parsed.error) return parsed.error;
+  if (!hasServiceRoleKey()) return fail("This needs SUPABASE_SERVICE_ROLE_KEY on the server.");
+  const { rows, errors } = parseStudentList(parsed.data.rows);
+  if (!rows.length) return fail(errors.length ? `No student could be read. Line ${errors[0]!.line}: ${errors[0]!.message}.` : "Paste at least one student.", { rows: ["Nothing to add"] });
+  if (rows.length > BULK_MAX) return fail(`At most ${BULK_MAX} students at a time. Split the list and add the rest next.`, { rows: [`${rows.length} rows`] });
+
+  const supabase = await createClient();
+  const { data: batch } = await supabase.from("batches").select("course_id").eq("id", parsed.data.batch_id).maybeSingle();
+  if (!batch) return fail("Batch not found.", { batch_id: ["Choose a batch"] });
+  const admin = createAdminClient();
+  const results: BulkResult[] = errors.map((e) => ({ line: e.line, full_name: e.text, email: "", phone: "", status: "error", message: e.message }));
+
+  for (const r of rows) {
+    const fd = new FormData();
+    const fields: Record<string, string> = {
+      full_name: r.full_name, email: r.email, phone: r.phone, course_id: batch.course_id, batch_id: parsed.data.batch_id,
+      admission_date: todayInAcademy(), emergency_contact_name: "Not given yet", emergency_contact_phone: r.phone,
+      fee_amount: "0", status: "active", login_mode: parsed.data.mode === "invite" ? "invite" : "later", student_id: crypto.randomUUID(),
+    };
+    for (const [k, val] of Object.entries(fields)) fd.set(k, val);
+    const res = await admitStudent(null, fd);
+    const base = { line: r.line, full_name: r.full_name, email: r.email, phone: r.phone };
+    if (!res.ok) { results.push({ ...base, status: "error", message: res.message }); continue; }
+    const studentId = (res.data as { studentId?: string } | undefined)?.studentId;
+    const { data: st } = await admin.from("students").select("student_code, profile_id").eq("id", studentId ?? "").maybeSingle();
+    const code = st?.student_code ?? undefined;
+    if (st?.profile_id) { results.push({ ...base, status: "linked", code, message: "Already had a portal account; linked. Their password is unchanged." }); continue; }
+    if (parsed.data.mode === "invite") { results.push({ ...base, status: "invited", code, message: (res.message ?? "").replace(/^Admitted [^.]*\.\s*/, "") }); continue; }
+
+    const password = generatePassword();
+    const { data: created, error } = await admin.auth.admin.createUser({ email: r.email, password, email_confirm: true, user_metadata: { full_name: r.full_name } });
+    if (error || !created.user) {
+      console.error("[bulk create]", error?.code ?? error?.name);
+      results.push({ ...base, status: "error", code, message: "Student admitted, but the login could not be created. Use Share access on their row." });
+      continue;
+    }
+    // Temporary password: they choose their own at first sign-in.
+    await admin.from("profiles").update({ must_change_password: true }).eq("id", created.user.id);
+    const { data: profile } = await admin.from("profiles").select("username").eq("id", created.user.id).maybeSingle();
+    results.push({ ...base, status: "created", code, username: profile?.username ?? null, password });
+  }
+
+  const done = results.filter((x) => x.status !== "error").length;
+  await supabase.rpc("log_action", { p_action: "students_bulk_added", p_entity: "batch", p_entity_id: parsed.data.batch_id, p_details: { added: done, failed: results.length - done, mode: parsed.data.mode } });
+  results.sort((a, b) => a.line - b.line);
+  return ok(`${done} of ${results.length} student(s) added.`, { results });
 }
