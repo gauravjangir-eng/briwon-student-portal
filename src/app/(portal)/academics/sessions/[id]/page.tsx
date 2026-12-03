@@ -50,7 +50,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       </div>
 
       <Card>
-        <CardHeader title="Attendance register" description="Students who checked in with GPS appear automatically. Unmarked students can be marked here." />
+        <CardHeader title="Attendance register" description="Students who checked in themselves (academy WiFi / GPS) appear automatically. Unmarked students can be marked here." />
         {!students.length ? <EmptyState title="No active students in this batch" /> : (
           <ActionForm action={markAttendance} onSuccessClose={false}>
             <input type="hidden" name="session_id" value={s.id} />
@@ -62,7 +62,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
                   <li key={st.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">{st.full_name}</p>
-                      <p className="text-xs text-muted">{st.student_code}{a?.source === "check_in" && <> · GPS check-in {formatTime(a.check_in_at)} · {Math.round(a.distance_m ?? 0)} m away (±{Math.round(a.accuracy_m ?? 0)} m)</>}{a && a.source !== "check_in" && <> · marked by {a.source === "correction" ? "correction" : "staff"}</>}</p>
+                      <p className="text-xs text-muted">{st.student_code}{a?.source === "check_in" && <> · Self check-in {formatTime(a.check_in_at)}{a.distance_m != null ? <> · {Math.round(a.distance_m)} m away (±{Math.round(a.accuracy_m ?? 0)} m)</> : " · on academy WiFi"}</>}{a && a.source !== "check_in" && <> · marked by {a.source === "correction" ? "correction" : "staff"}</>}</p>
                       {pendingBy.has(st.id) && <p className="text-xs text-amber-700">Correction to “{humanize(pendingBy.get(st.id))}” awaiting admin approval</p>}
                     </div>
                     {locked ? (

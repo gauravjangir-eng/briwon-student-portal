@@ -14,7 +14,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
   const user = await getCurrentUser();
   const features = [
     { icon: Users, title: "Admissions to alumni", text: "Student IDs, enrollments, batches and transfers with full history." },
-    { icon: MapPin, title: "GPS check-in", text: "Location-verified attendance only at check-in. No continuous tracking." },
+    { icon: MapPin, title: "One-tap check-in", text: "Attendance counts only on the academy WiFi. No continuous tracking." },
     { icon: ClipboardList, title: "Assignments & projects", text: "Deadlines, submissions, reviews, marks and revision history." },
     { icon: CalendarCheck, title: "Live progress", text: "Attendance, assessment and fee status in one scorecard." },
     { icon: Award, title: "Verified certificates", text: "Automatic eligibility, admin approval, PDF and QR verification." },
