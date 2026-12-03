@@ -31,7 +31,7 @@ const LIMIT = 500;
 export default async function UsersPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireRole("admin");
   const sp = await searchParams;
-  const tab = sp.tab === "mentors" ? "mentors" : sp.tab === "devices" ? "devices" : sp.tab === "invites" ? "invites" : "students";
+  const tab = sp.tab === "mentors" ? "mentors" : sp.tab === "devices" ? "devices" : sp.tab === "invites" ? "invites" : sp.tab === "admins" ? "admins" : "students";
   const supabase = await createClient();
   const t = searchTerm(sp.q);
 
@@ -52,7 +52,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
 
   let rows: Row[] = [];
   let truncated = false;
-  if (tab === "devices" || tab === "invites") {
+  if (tab === "devices" || tab === "invites" || tab === "admins") {
     // handled below
   } else if (tab === "students") {
     let q = supabase.from("students")
@@ -109,10 +109,11 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   // Invites tab: every portal account (all three roles), newest first, with its activation state.
   type InviteRow = { id: string; name: string; email: string; role: string; username: string | null; status: AccountStatus; invitedAt: string | null; activatedAt: string | null; noRecord: boolean };
   let invites: InviteRow[] = [];
-  if (tab === "invites") {
+  if (tab === "invites" || tab === "admins") {
     let q = supabase.from("profiles")
       .select("id, full_name, email, role, username, is_active, created_at, students!students_profile_id_fkey(id), trainers!trainers_profile_id_fkey(id)")
       .order("created_at", { ascending: false }).limit(LIMIT);
+    if (tab === "admins") q = q.eq("role", "admin");
     if (t) q = q.or(`full_name.ilike.%${t}%,email.ilike.%${t}%,username.ilike.%${t}%`);
     const { data } = await q;
     const has = (v: unknown) => (Array.isArray(v) ? v.length > 0 : Boolean(v));
@@ -128,16 +129,18 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     });
     if (sp.account && sp.account in STATUS_LABEL) invites = invites.filter((r) => r.status === sp.account);
   }
+  const inviteRole = tab === "admins" ? "admin" : tab === "mentors" ? "mentor" : "student";
+  const inviteLabel = tab === "admins" ? "Invite admin" : tab === "mentors" ? "Invite mentor" : tab === "students" ? "Invite student" : "Invite user";
   const inviteButton = canInvite
-    ? <Dialog wide title="Invite user" description="Enter their email and role. They activate the account from the email and get their username and password there." trigger={<Button><MailPlus /> Invite user</Button>}><InviteForm batches={batches} defaultRole={tab === "mentors" ? "mentor" : "student"} /></Dialog>
+    ? <Dialog key={inviteRole} wide title={inviteLabel} description="Enter their email. They get an email, tap Activate, and the portal gives them a username and password. You never see the password." trigger={<Button><MailPlus /> {inviteLabel}</Button>}><InviteForm batches={batches} defaultRole={inviteRole} /></Dialog>
     : null;
 
   return (
     <>
-      <PageHeader title="User management" description="Portal accounts for students and mentors. People get an invitation (email + WhatsApp) and set their own password. Each account works on one device at a time."
+      <PageHeader title="User management" description="Admins, mentors and students, each in its own section. Invite someone by email: they activate the account and get their username and password automatically. Students and mentors work on one device at a time."
         actions={<div className="flex flex-wrap gap-2">
           {inviteButton}
-          {tab === "mentors"
+          {tab === "admins" || tab === "invites" || tab === "devices" ? null : tab === "mentors"
             ? <Dialog wide title="New mentor" description="A Mentor ID like BRI-M-2026-0001 is created automatically." trigger={<Button variant="outline"><UserPlus /> New mentor</Button>}><MentorForm batches={batches} canInvite={canInvite} /></Dialog>
             : <Button asChild variant="outline"><Link href="/admin/students/new"><UserPlus /> Full admission form</Link></Button>}
         </div>} />
@@ -147,22 +150,22 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       )}
       {!canInvite && <div className="mb-4"><InfoNote tone="amber">Invitations, reset emails and setup links need <code>SUPABASE_SERVICE_ROLE_KEY</code> on the server.</InfoNote></div>}
 
-      <div className="mb-4 flex gap-1 rounded-xl border border-line bg-white p-1 w-fit" role="tablist">
-        {(["invites", "students", "mentors", "devices"] as const).map((k) => (
+      <div className="mb-4 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border border-line bg-white p-1" role="tablist">
+        {(["admins", "mentors", "students", "invites", "devices"] as const).map((k) => (
           <Link key={k} href={`/admin/users?tab=${k}`} role="tab" aria-selected={tab === k}
-            className={cn("flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-sm font-semibold", tab === k ? "bg-brand-700 text-white" : "text-muted hover:bg-brand-50")}>
-            {k === "invites" ? "Invites & activation" : k === "students" ? "Students" : k === "mentors" ? "Mentors" : "Device requests"}
+            className={cn("flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-4 py-1.5 text-sm font-semibold", tab === k ? "bg-brand-700 text-white" : "text-muted hover:bg-brand-50")}>
+            {k === "admins" ? "Admins" : k === "invites" ? "Invites & activation" : k === "students" ? "Students" : k === "mentors" ? "Mentors" : "Device requests"}
             {k === "devices" && pending.length > 0 && <span className={cn("rounded-full px-1.5 text-xs", tab === k ? "bg-white text-brand-700" : "bg-amber-500 text-white")}>{pending.length}</span>}
           </Link>
         ))}
       </div>
 
-      {tab === "invites" ? (
+      {tab === "invites" || tab === "admins" ? (
         <Card>
-          <FilterBar q={sp.q} values={sp} placeholder="Name, username or email" extra={<input type="hidden" name="tab" value="invites" />}
+          <FilterBar q={sp.q} values={sp} placeholder="Name, username or email" extra={<input type="hidden" name="tab" value={tab} />}
             filters={[{ name: "account", label: "Account", options: Object.entries(STATUS_LABEL).filter(([k]) => k !== "not_invited").map(([value, [label]]) => ({ value, label })) }]} />
           {!invites.length ? (
-            <EmptyState icon={MailPlus} title="No accounts yet" description="Use Invite user to send someone an invitation." />
+            <EmptyState icon={MailPlus} title={tab === "admins" ? "No admins found" : "No accounts yet"} description={sp.q || sp.account ? "Try clearing the filters." : `Use ${inviteLabel} to send someone an invitation.`} />
           ) : (
             <Table>
               <THead><TR><TH>Name</TH><TH>Role</TH><TH>Username</TH><TH>Status</TH><TH>Invited</TH><TH>Activated</TH></TR></THead>
@@ -182,7 +185,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
               </TBody>
             </Table>
           )}
-          <p className="border-t border-line p-4 text-xs text-muted">Resend an invitation, send a reset link or switch access off from the Students or Mentors tab.</p>
+          <p className="border-t border-line p-4 text-xs text-muted">{tab === "admins" ? "Admins have full access to the portal. Invite only trusted staff. An admin cannot switch off their own account." : "Resend an invitation, send a reset link or switch access off from the Students or Mentors tab."}</p>
         </Card>
       ) : tab === "devices" ? (
         <Card>
