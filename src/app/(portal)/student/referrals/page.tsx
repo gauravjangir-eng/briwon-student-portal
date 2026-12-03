@@ -15,10 +15,14 @@ export const metadata = { title: "Refer a friend" };
 export default async function MyReferrals() {
   const user = await requireStudentPage();
   const supabase = await createClient();
-  const [{ data: code, error }, { data: rows }] = await Promise.all([
-    supabase.rpc("my_referral_code"),
-    supabase.rpc("my_referrals"),
-  ]);
+  // Admin preview: read that student's code and referrals (admins may read them) instead of creating one.
+  const [{ data: code, error }, { data: rows }] = user.preview
+    ? await Promise.all([
+      supabase.from("referral_codes").select("code").eq("student_id", user.studentId).maybeSingle().then((r) => ({ data: r.data?.code ?? null, error: r.error })),
+      supabase.from("referrals").select("id, full_name, status, created_at, courses(name)").eq("referrer_student_id", user.studentId).order("created_at", { ascending: false }).limit(200)
+        .then((r) => ({ data: (r.data ?? []).map((x) => ({ id: x.id, full_name: x.full_name, course_name: x.courses?.name ?? null, status: x.status, created_at: x.created_at })) })),
+    ])
+    : await Promise.all([supabase.rpc("my_referral_code"), supabase.rpc("my_referrals")]);
   const list = rows ?? [];
   const joined = list.filter((r) => r.status === "joined").length;
 
@@ -29,7 +33,7 @@ export default async function MyReferrals() {
         <Card className="lg:col-span-2">
           <CardHeader title="Your referral link" description="Anyone who opens this link sees a short form. Their details reach the academy with your name attached." />
           <CardBody>
-            {code && !error ? <ShareLink link={referralLink(env.siteUrl, code)} name={user.fullName} /> : <ErrorNote message="Your referral link could not be loaded. Please refresh the page." />}
+            {user.preview && !code ? <p className="text-sm text-muted">This student has not opened their referral page yet, so they have no link.</p> : code && !error ? <ShareLink link={referralLink(env.siteUrl, code)} name={user.fullName} /> : <ErrorNote message="Your referral link could not be loaded. Please refresh the page." />}
           </CardBody>
         </Card>
         <div className="grid gap-4">

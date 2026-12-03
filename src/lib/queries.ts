@@ -90,3 +90,10 @@ export async function pointsFor(supabase: Supa, studentId: string, limit = 200) 
     rows: rows ?? [],
   };
 }
+
+/** The student's placements: their own via my_placements(), or (admin preview) read for that student. */
+export function placementsOf(supabase: Supa, studentId: string, preview: boolean) {
+  if (!preview) return supabase.rpc("my_placements");
+  return supabase.from("placements").select("id, company, job_role, status, offer_status, applied_on, offer_details, outcome, updated_at")
+    .eq("student_id", studentId).order("updated_at", { ascending: false });
+}
