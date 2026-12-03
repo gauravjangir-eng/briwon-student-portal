@@ -212,7 +212,7 @@ export async function loadAlerts(supabase: DB): Promise<Alert[]> {
   [corrections, leave, subs, projects, certs, overdue, points].forEach((r) => check(r, "Approvals"));
   const all: Alert[] = [
     // New phone / laptop sign-in requests: Allow or Reject on the Device requests tab.
-    { key: "devices", count: devices.error ? 0 : (devices.count ?? 0), label: "login request(s) from a new device: Allow or Reject", href: "/admin/users?tab=devices", tone: "red" },
+    { key: "devices", count: devices.error ? 0 : (devices.count ?? 0), label: "login request(s) from a new device: Allow or Reject", href: "/admin/users/devices", tone: "red" },
     { key: "checkin", count: checkinBlocked ? 1 : 0, label: "setup step left: students cannot mark attendance until the academy WiFi (or campus GPS) is set", href: mode === "off" ? "/admin/settings" : "/admin/settings/wifi", tone: "red" },
     { key: "nobatch", count: noBatch, label: "course(s) without an open batch: create a batch before admitting students", href: "/admin/batches?new=1", tone: "amber" },
     { key: "overdue", count: overdue.count ?? 0, label: "overdue fee account(s)", href: "/admin/fees?status=overdue", tone: "red" },

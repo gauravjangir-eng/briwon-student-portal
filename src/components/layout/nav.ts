@@ -1,6 +1,6 @@
 import {
   Award, BarChart3, Coins, BookOpen, Briefcase, CalendarDays, CalendarCheck, ClipboardCheck, ClipboardList, FileText, FolderKanban,
-  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Trophy, SlidersHorizontal, Wallet, Layers, Plane, IdCard, Building2, Gift,
+  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Trophy, SlidersHorizontal, Wallet, Layers, Plane, IdCard, Building2, Gift, MailCheck, Smartphone, UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/auth";
@@ -19,11 +19,18 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/academics/points", label: "Student Points", icon: Coins },
       { href: "/admin/points/rules", label: "Points Rules", icon: SlidersHorizontal },
     ] },
-    { title: "People", items: [
-      { href: "/admin/users", label: "User Management", icon: UserCog },
-      { href: "/students", label: "Students", icon: Users },
-      { href: "/admin/students/new", label: "Add Student", icon: UserPlus },
-      { href: "/admin/trainers", label: "Trainers & Mentors", icon: UserSquare2 },
+    { title: "Users & Access", items: [
+      { href: "/admin/users/admins", label: "Admins", icon: ShieldCheck },
+      { href: "/admin/users/mentors", label: "Mentors", icon: UserSquare2 },
+      { href: "/admin/users/students", label: "Students", icon: Users },
+      { href: "/admin/users/bulk", label: "Bulk Add Students", icon: UsersRound },
+      { href: "/admin/users/invites", label: "Invites & Activation", icon: MailCheck },
+      { href: "/admin/users/devices", label: "Device Requests", icon: Smartphone },
+    ] },
+    { title: "Records", items: [
+      { href: "/students", label: "Student Records", icon: UserCog },
+      { href: "/admin/students/new", label: "Admission Form", icon: UserPlus },
+      { href: "/admin/trainers", label: "Mentor Records", icon: IdCard },
       { href: "/admin/referrals", label: "Referrals", icon: Gift },
     ] },
     { title: "Academics", items: [

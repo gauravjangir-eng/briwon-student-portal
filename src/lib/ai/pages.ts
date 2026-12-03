@@ -3,7 +3,7 @@
 /** Pages the assistant may link to. Links to anything else are shown as plain text. */
 export const ASSISTANT_PAGES: { href: string; label: string }[] = [
   { href: "/admin", label: "Dashboard" },
-  { href: "/admin/users", label: "User Management" },
+  { href: "/admin/users/students", label: "User Management" },
   { href: "/students", label: "Students" },
   { href: "/admin/students/new", label: "Add Student" },
   { href: "/admin/trainers", label: "Trainers & Mentors" },
