@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Smartphone, UserCog, UserPlus } from "lucide-react";
+import { MailPlus, Smartphone, UserCog, UserPlus } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { hasServiceRoleKey } from "@/lib/supabase/admin";
@@ -16,6 +16,7 @@ import { Dialog } from "@/components/ui/client";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import { DeviceRequestButtons, ShareAccess, ToggleActive, type UserRow } from "./user-actions";
 import { MentorForm } from "./mentor-form";
+import { InviteForm } from "./invite-form";
 
 export const metadata = { title: "User management" };
 
@@ -30,7 +31,7 @@ const LIMIT = 500;
 export default async function UsersPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireRole("admin");
   const sp = await searchParams;
-  const tab = sp.tab === "mentors" ? "mentors" : sp.tab === "devices" ? "devices" : "students";
+  const tab = sp.tab === "mentors" ? "mentors" : sp.tab === "devices" ? "devices" : sp.tab === "invites" ? "invites" : "students";
   const supabase = await createClient();
   const t = searchTerm(sp.q);
 
@@ -51,7 +52,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
 
   let rows: Row[] = [];
   let truncated = false;
-  if (tab === "devices") {
+  if (tab === "devices" || tab === "invites") {
     // handled below
   } else if (tab === "students") {
     let q = supabase.from("students")
@@ -105,12 +106,41 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   }
   const canInvite = hasServiceRoleKey();
 
+  // Invites tab: every portal account (all three roles), newest first, with its activation state.
+  type InviteRow = { id: string; name: string; email: string; role: string; username: string | null; status: AccountStatus; invitedAt: string | null; activatedAt: string | null; noRecord: boolean };
+  let invites: InviteRow[] = [];
+  if (tab === "invites") {
+    let q = supabase.from("profiles")
+      .select("id, full_name, email, role, username, is_active, created_at, students!students_profile_id_fkey(id), trainers!trainers_profile_id_fkey(id)")
+      .order("created_at", { ascending: false }).limit(LIMIT);
+    if (t) q = q.or(`full_name.ilike.%${t}%,email.ilike.%${t}%,username.ilike.%${t}%`);
+    const { data } = await q;
+    const has = (v: unknown) => (Array.isArray(v) ? v.length > 0 : Boolean(v));
+    invites = (data ?? []).map((p) => {
+      const auth = authInfo.get(p.id);
+      return {
+        id: p.id, name: p.full_name || p.email, email: p.email, username: p.username ?? null,
+        role: p.role === "trainer" ? "Mentor" : p.role === "admin" ? "Admin" : "Student",
+        status: accountStatus(p, auth), invitedAt: auth?.invited_at ?? null,
+        activatedAt: auth?.email_confirmed_at || auth?.last_sign_in_at ? (auth.last_sign_in_at ?? auth.email_confirmed_at) : null,
+        noRecord: (p.role === "student" && !has(p.students)) || (p.role === "trainer" && !has(p.trainers)),
+      };
+    });
+    if (sp.account && sp.account in STATUS_LABEL) invites = invites.filter((r) => r.status === sp.account);
+  }
+  const inviteButton = canInvite
+    ? <Dialog wide title="Invite user" description="Enter their email and role. They activate the account from the email and get their username and password there." trigger={<Button><MailPlus /> Invite user</Button>}><InviteForm batches={batches} defaultRole={tab === "mentors" ? "mentor" : "student"} /></Dialog>
+    : null;
+
   return (
     <>
       <PageHeader title="User management" description="Portal accounts for students and mentors. People get an invitation (email + WhatsApp) and set their own password. Each account works on one device at a time."
-        actions={tab === "students"
-          ? <Button asChild><Link href="/admin/students/new"><UserPlus /> New student</Link></Button>
-          : <Dialog wide title="New mentor" description="A Mentor ID like BRI-M-2026-0001 is created automatically." trigger={<Button><UserPlus /> New mentor</Button>}><MentorForm batches={batches} canInvite={canInvite} /></Dialog>} />
+        actions={<div className="flex flex-wrap gap-2">
+          {inviteButton}
+          {tab === "mentors"
+            ? <Dialog wide title="New mentor" description="A Mentor ID like BRI-M-2026-0001 is created automatically." trigger={<Button variant="outline"><UserPlus /> New mentor</Button>}><MentorForm batches={batches} canInvite={canInvite} /></Dialog>
+            : <Button asChild variant="outline"><Link href="/admin/students/new"><UserPlus /> Full admission form</Link></Button>}
+        </div>} />
 
       {statusError && (
         <div className="mb-4"><InfoNote tone="amber">Invitation status is unavailable until the latest database migration (<code>20261130000100_user_management.sql</code>) is applied. Accounts that exist are shown as &quot;Invited&quot; until then.</InfoNote></div>
@@ -118,16 +148,43 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       {!canInvite && <div className="mb-4"><InfoNote tone="amber">Invitations, reset emails and setup links need <code>SUPABASE_SERVICE_ROLE_KEY</code> on the server.</InfoNote></div>}
 
       <div className="mb-4 flex gap-1 rounded-xl border border-line bg-white p-1 w-fit" role="tablist">
-        {(["students", "mentors", "devices"] as const).map((k) => (
+        {(["invites", "students", "mentors", "devices"] as const).map((k) => (
           <Link key={k} href={`/admin/users?tab=${k}`} role="tab" aria-selected={tab === k}
             className={cn("flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-sm font-semibold", tab === k ? "bg-brand-700 text-white" : "text-muted hover:bg-brand-50")}>
-            {k === "students" ? "Students" : k === "mentors" ? "Mentors" : "Device requests"}
+            {k === "invites" ? "Invites & activation" : k === "students" ? "Students" : k === "mentors" ? "Mentors" : "Device requests"}
             {k === "devices" && pending.length > 0 && <span className={cn("rounded-full px-1.5 text-xs", tab === k ? "bg-white text-brand-700" : "bg-amber-500 text-white")}>{pending.length}</span>}
           </Link>
         ))}
       </div>
 
-      {tab === "devices" ? (
+      {tab === "invites" ? (
+        <Card>
+          <FilterBar q={sp.q} values={sp} placeholder="Name, username or email" extra={<input type="hidden" name="tab" value="invites" />}
+            filters={[{ name: "account", label: "Account", options: Object.entries(STATUS_LABEL).filter(([k]) => k !== "not_invited").map(([value, [label]]) => ({ value, label })) }]} />
+          {!invites.length ? (
+            <EmptyState icon={MailPlus} title="No accounts yet" description="Use Invite user to send someone an invitation." />
+          ) : (
+            <Table>
+              <THead><TR><TH>Name</TH><TH>Role</TH><TH>Username</TH><TH>Status</TH><TH>Invited</TH><TH>Activated</TH></TR></THead>
+              <TBody>
+                {invites.map((r) => (
+                  <TR key={r.id}>
+                    <TD><p className="font-semibold">{r.name}</p><p className="text-xs text-muted">{r.email}</p>
+                      {r.noRecord && <p className="mt-1 text-xs font-medium text-amber-700">No {r.role === "Mentor" ? "mentor" : "student"} record linked. Use Invite user with this email and role {r.role} to fix it.</p>}
+                    </TD>
+                    <TD>{r.role}</TD>
+                    <TD className="font-mono text-xs">{r.username ?? "—"}</TD>
+                    <TD><Badge tone={r.status === "active" ? "green" : STATUS_LABEL[r.status][1]}>{r.status === "active" ? "Activated" : r.status === "invited" ? "Waiting to activate" : STATUS_LABEL[r.status][0]}</Badge></TD>
+                    <TD className="text-xs">{r.invitedAt ? formatDate(r.invitedAt) : "—"}</TD>
+                    <TD className="text-xs">{r.activatedAt ? formatDateTime(r.activatedAt) : "—"}</TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          )}
+          <p className="border-t border-line p-4 text-xs text-muted">Resend an invitation, send a reset link or switch access off from the Students or Mentors tab.</p>
+        </Card>
+      ) : tab === "devices" ? (
         <Card>
           {!pending.length ? (
             <EmptyState icon={Smartphone} title="No device requests" description="When a student or mentor tries to sign in on a second phone or computer, the request appears here. Approving moves their account to the new device and signs the old one out." />

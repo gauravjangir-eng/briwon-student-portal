@@ -18,9 +18,13 @@ export default async function SetPasswordPage() {
   if (!user) redirect("/login?error=session");
   const { data: profile } = await supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
   const firstName = profile?.full_name?.trim().split(/\s+/)[0];
+  // First visit from an invitation: offer one-tap activation (username + generated password).
+  const firstTime = !user.user_metadata?.activated_at && Boolean(user.invited_at);
   return (
-    <AuthShell title={firstName ? `Hi ${firstName}, set your password` : "Set your password"} subtitle={`For ${user.email}. Choose a password only you know. The academy can never see it.`}>
-      <SetPasswordForm />
+    <AuthShell
+      title={firstTime ? (firstName ? `Hi ${firstName}, activate your account` : "Activate your account") : (firstName ? `Hi ${firstName}, set your password` : "Set your password")}
+      subtitle={firstTime ? `For ${user.email}. Tap Activate and we create your username and password.` : `For ${user.email}. Choose a password only you know, or let us make one. The academy can never see it.`}>
+      <SetPasswordForm activate={firstTime} />
     </AuthShell>
   );
 }

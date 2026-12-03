@@ -11,6 +11,7 @@ import { safeNextPath } from "@/lib/redirects";
 import { classifyLogin } from "@/lib/login-id";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { currentDevice } from "@/lib/device-server";
+import { generatePassword } from "@/lib/generated-password";
 
 const NOT_CONFIGURED = "The portal is not connected to Supabase yet. Please contact the academy office.";
 
@@ -126,7 +127,7 @@ export async function setPassword(_: ActionResult | null, formData: FormData): P
   if (!user) return fail("Your link has expired or was already used. Please request a new reset link.");
   const parsed = parseForm(passwordSchema, formData);
   if (parsed.error) return parsed.error;
-  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password, data: { activated_at: user.user_metadata?.activated_at ?? new Date().toISOString() } });
   if (error) {
     if (error.code === "same_password") return fail("Choose a password different from your current one.");
     if (error.code === "weak_password") return fail("That password is too weak. Use at least 8 characters with a letter and a number.");
@@ -138,4 +139,42 @@ export async function setPassword(_: ActionResult | null, formData: FormData): P
   await supabase.from("profiles").update({ must_change_password: false }).eq("id", user.id).eq("must_change_password", true);
   const portalUser = await getCurrentUser();
   return ok("Password saved.", { redirect: portalUser ? homeFor(portalUser.role) : "/login" });
+}
+
+/**
+ * "Activate my account" on the invitation page: the portal picks a strong password for the person and
+ * shows it to them once, together with their username. Needs only the sign-in session from the
+ * invitation link. The password is never stored, logged or shown to anyone else; they can change it
+ * any time from Account.
+ */
+export async function activateAccount(): Promise<ActionResult> {
+  if (!isSupabaseConfigured) return fail(NOT_CONFIGURED);
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return fail("Your link has expired or was already used. Ask the academy to send a new invitation.");
+  const password = generatePassword();
+  const { error } = await supabase.auth.updateUser({ password, data: { activated_at: user.user_metadata?.activated_at ?? new Date().toISOString() } });
+  if (error) {
+    if (error.code === "reauthentication_needed" || error.code === "insufficient_aal") return fail("Please sign in again, then change your password from Account.");
+    console.error("[activate]", error.code ?? error.name, error.status);
+    return fail("Could not activate your account. Please try again.");
+  }
+  await supabase.from("profiles").update({ must_change_password: false }).eq("id", user.id).eq("must_change_password", true);
+  const { data: profile } = await supabase.from("profiles").select("username").eq("id", user.id).maybeSingle();
+  const portalUser = await getCurrentUser();
+  return ok("Account activated.", { username: profile?.username ?? null, email: user.email ?? "", password, redirect: portalUser ? homeFor(portalUser.role) : "/login" });
+}
+
+/** "Forgot your current password?" on Account: emails a reset link to the signed-in person's own address. */
+export async function sendMyResetLink(): Promise<ActionResult> {
+  if (!isSupabaseConfigured) return fail(NOT_CONFIGURED);
+  const user = await getCurrentUser();
+  if (!user) return fail("Please sign in again.");
+  const { error } = await createEmailLinkClient().auth.resetPasswordForEmail(user.email, { redirectTo: `${env.siteUrl}/auth/confirm?next=/set-password` });
+  if (error?.status === 429) return fail("Too many reset requests. Please wait a few minutes and try again.");
+  if (error) {
+    console.error("[my reset]", error.code ?? error.name, error.status);
+    return fail("Could not send the email right now. Ask the academy office to send you a reset link.");
+  }
+  return ok(`Reset link sent to ${user.email}. Open it to choose a new password.`);
 }

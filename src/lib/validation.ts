@@ -72,6 +72,18 @@ export const mentorSchema = z.object({
   send_invite: z.string().optional(),
 });
 
+/** Admin → Invite user: one form for admins, mentors and students. Students also need a batch and a phone number. */
+export const inviteUserSchema = z.object({
+  role: z.enum(["admin", "mentor", "student"], "Choose a role"),
+  full_name: z.string().min(2, "Enter the full name").max(120),
+  email: z.email("Enter a valid email").transform((v) => v.toLowerCase()),
+  phone: z.preprocess((v) => (v === "" ? undefined : v), optPhone),
+  batch_id: z.preprocess((v) => (v === "" ? undefined : v), uuid.optional()),
+}).superRefine((v, ctx) => {
+  if (v.role === "student" && !v.batch_id) ctx.addIssue({ code: "custom", path: ["batch_id"], message: "Choose the student's batch" });
+  if (v.role === "student" && !v.phone) ctx.addIssue({ code: "custom", path: ["phone"], message: "Enter the student's phone number" });
+});
+
 /** Target of an account action on the User management page. */
 export const accountTargetSchema = z.object({ kind: z.enum(["student", "mentor"]), id: uuid });
 
