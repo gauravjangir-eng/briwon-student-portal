@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
 import { createContext, useContext, useEffect, useState } from "react";
 import { ChevronDown, ChevronsLeft, ChevronsRight, Menu, X } from "lucide-react";
 import { NAV, SIDEBAR_COOKIE, findNavItem, type NavBadges } from "./nav";
@@ -53,6 +54,10 @@ function NavLinks({ role, collapsed = false, onNavigate }: { role: Role; collaps
   const active = findNavItem(role, path)?.href;
   const { closed, toggle } = useGroupState();
   const { badges } = useContext(ShellContext);
+  const router = useRouter();
+  // Load the whole page while the pointer rests on a menu entry, so the click opens it at once
+  // (kept for 30 s, see staleTimes in next.config) instead of waiting for the server round trip.
+  const warm = (href: string) => { if (href !== path) router.prefetch(href, { kind: PrefetchKind.FULL }); };
   return (
     <nav className={cn(collapsed ? "space-y-3" : "space-y-4")} aria-label="Main">
       {NAV[role].map((section, i) => {
@@ -87,6 +92,9 @@ function NavLinks({ role, collapsed = false, onNavigate }: { role: Role; collaps
                     <li key={item.href} className="relative">
                       <Link
                         href={item.href}
+                        onMouseEnter={() => warm(item.href)}
+                        onTouchStart={() => warm(item.href)}
+                        onFocus={() => warm(item.href)}
                         onClick={onNavigate}
                         aria-current={isActive ? "page" : undefined}
                         aria-label={collapsed ? (badge ? `${item.label} (${badge} pending)` : item.label) : undefined}
