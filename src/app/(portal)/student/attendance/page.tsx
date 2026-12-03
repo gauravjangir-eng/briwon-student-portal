@@ -11,6 +11,8 @@ import { ActionForm, Dialog, FormField, SubmitButton } from "@/components/ui/cli
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { requestCorrection, requestLeave } from "@/lib/actions/student";
 import { formatDate, formatTime, pct } from "@/lib/utils";
+import { loadTodayAttendance } from "@/lib/today-attendance";
+import { TodayAttendanceCard } from "../today-attendance";
 
 export const metadata = { title: "My attendance" };
 
@@ -19,7 +21,8 @@ export default async function MyAttendance() {
   const supabase = await createClient();
   const en = await currentEnrollment(supabase, user.studentId);
   if (!en) return <><PageHeader title="Attendance" /><Card><EmptyState title="No active enrollment" /></Card></>;
-  const [sum, st, { data: sessions }, { data: mine }, { data: corrections }, { data: leaves }] = await Promise.all([
+  const [today, sum, st, { data: sessions }, { data: mine }, { data: corrections }, { data: leaves }] = await Promise.all([
+    loadTodayAttendance(supabase, user.studentId, en.batch_id),
     attendanceSummary(supabase, user.studentId, en.batch_id), settings(supabase),
     supabase.from("class_sessions").select("id, title, starts_at, status").eq("batch_id", en.batch_id).lte("starts_at", new Date().toISOString()).neq("status", "cancelled").order("starts_at", { ascending: false }).limit(60),
     supabase.from("attendance").select("session_id, status, check_in_at, source").eq("student_id", user.studentId),
@@ -45,6 +48,7 @@ export default async function MyAttendance() {
             </ActionForm>
           </Dialog>
         } />
+      <TodayAttendanceCard {...today} />
       <Card className="mb-6">
         <CardBody className="grid items-center gap-6 sm:grid-cols-[auto_1fr]">
           <div><p className="text-xs uppercase tracking-wide text-muted">Attendance</p><p className={`font-display text-4xl font-bold ${p >= Number(st.min_attendance_pct) ? "text-emerald-600" : "text-amber-600"}`}>{pct(p, 1)}</p></div>

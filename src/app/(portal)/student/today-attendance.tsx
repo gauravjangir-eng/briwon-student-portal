@@ -30,11 +30,12 @@ const STATUS_STYLE: Record<string, string> = {
  */
 export type RecentMark = { status: string; check_in_at: string | null; title: string; starts_at: string | null };
 
-export function TodayAttendanceCard({ dateLabel, sessions, next, totals, needsLocation, wifiRequired, recent = [] }: {
+export function TodayAttendanceCard({ dateLabel, sessions, next, totals, needsLocation, wifiRequired, recent = [], className }: {
   dateLabel: string; sessions: TodaySession[]; next: { title: string; starts_at: string } | null;
   totals: AttendanceTotals | null; needsLocation: boolean; wifiRequired: boolean;
   /** Last few attendance records (newest first) */
   recent?: RecentMark[];
+  className?: string;
 }) {
   // Status saved in this visit, shown at once while the page refreshes.
   const [saved, setSaved] = useState<Record<string, { status: string; at: string }>>({});
@@ -44,7 +45,7 @@ export function TodayAttendanceCard({ dateLabel, sessions, next, totals, needsLo
   const label = mark ? humanize(mark.status) : "Not Marked";
 
   return (
-    <section aria-labelledby="today-attendance" className="mb-6 overflow-hidden rounded-2xl border-2 border-brand-200 bg-white shadow-sm">
+    <section aria-labelledby="today-attendance" className={cn("mb-6 overflow-hidden rounded-2xl border-2 border-brand-200 bg-white shadow-sm", className)}>
       <div className="grid lg:grid-cols-[1fr_18rem]">
         <div className="p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">

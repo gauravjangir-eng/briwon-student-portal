@@ -11,10 +11,16 @@ describe("resolveSiteUrl", () => {
     expect(resolveSiteUrl({})).toBe("http://localhost:3000");
   });
 
-  it("ignores a localhost value on Vercel and uses the branch address for previews", () => {
+  it("ignores a localhost value on Vercel and sends preview links to the production address", () => {
     expect(resolveSiteUrl({
-      VERCEL: "1", VERCEL_ENV: "preview", NEXT_PUBLIC_SITE_URL: "http://127.0.0.1:3000",
+      VERCEL: "1", VERCEL_ENV: "preview", NEXT_PUBLIC_SITE_URL: "http://127.0.0.1:3000", VERCEL_PROJECT_PRODUCTION_URL: "portal.example.com",
       VERCEL_BRANCH_URL: "app-git-feature-team.vercel.app", VERCEL_URL: "app-abc123-team.vercel.app",
+    })).toBe("https://portal.example.com");
+  });
+
+  it("falls back to the branch address when Vercel gives no production address", () => {
+    expect(resolveSiteUrl({
+      VERCEL: "1", VERCEL_ENV: "preview", VERCEL_BRANCH_URL: "app-git-feature-team.vercel.app", VERCEL_URL: "app-abc123-team.vercel.app",
     })).toBe("https://app-git-feature-team.vercel.app");
   });
 
