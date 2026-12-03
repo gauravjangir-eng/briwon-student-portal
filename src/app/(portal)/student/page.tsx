@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarCheck, ClipboardList, FolderKanban, GraduationCap, IdCard, Wallet } from "lucide-react";
 import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { currentEnrollment, eligibilityFor, pointsFor } from "@/lib/queries";
+import { currentEnrollment, eligibilityFor, pointsFor, placementsOf } from "@/lib/queries";
 import { PointsCard } from "@/components/points";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState, InfoNote, PageHeader, Progress, StatCard } from "@/components/ui/misc";
@@ -38,7 +38,7 @@ export default async function StudentDashboard() {
     supabase.from("submissions").select("id, marks, feedback, reviewed_at, status, assignments(id, title, max_marks)").eq("student_id", user.studentId).not("reviewed_at", "is", null).order("reviewed_at", { ascending: false }).limit(3),
     supabase.from("fees").select("total_amount, amount_paid, waived_amount, status, due_date").eq("enrollment_id", en.id).maybeSingle(),
     supabase.from("internships").select("title, organization, progress_pct, status").eq("student_id", user.studentId).order("start_date", { ascending: false }).limit(1).maybeSingle(),
-    supabase.rpc("my_placements"),
+    placementsOf(supabase, user.studentId, user.preview),
     supabase.from("announcements").select("id, title, body, published_at").order("is_pinned", { ascending: false }).order("published_at", { ascending: false }).limit(2),
   ]);
   const today = await todayP;

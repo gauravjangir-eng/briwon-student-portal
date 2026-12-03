@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Building2 } from "lucide-react";
 import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { placementsOf } from "@/lib/queries";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState, InfoNote, PageHeader } from "@/components/ui/misc";
 import { StatusBadge } from "@/components/ui/badge";
@@ -15,8 +16,8 @@ export default async function MyPlacement() {
   const user = await requireStudentPage();
   const supabase = await createClient();
   const [{ data: list }, { data: rounds }, { data: me }, { data: mocks }] = await Promise.all([
-    supabase.rpc("my_placements"),
-    supabase.from("placement_interviews").select("*").order("round_number"),
+    placementsOf(supabase, user.studentId, user.preview),
+    supabase.from("placement_interviews").select("*, placements!inner(student_id)").eq("placements.student_id", user.studentId).order("round_number"),
     supabase.from("students").select("skills, portfolio_url, resume_path, resume_url").eq("id", user.studentId).single(),
     supabase.from("mock_interviews").select("*").eq("student_id", user.studentId).order("held_on", { ascending: false }),
   ]);
