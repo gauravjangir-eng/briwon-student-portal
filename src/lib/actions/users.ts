@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { createEmailLinkClient } from "@/lib/supabase/email-links";
-import { findExistingAccount, overLinkLimit, sendInvite, setPasswordRedirect, staffEmailMessage } from "@/lib/invites";
+import { accessForExistingAccount, findExistingAccount, overLinkLimit, sendInvite, setPasswordRedirect, staffEmailMessage } from "@/lib/invites";
 import { accountTargetSchema, inviteUserSchema, mentorSchema } from "@/lib/validation";
 import { admitStudent } from "./admin";
 import { todayInAcademy } from "@/lib/utils";
@@ -218,12 +218,19 @@ export async function inviteUser(_: Prev, formData: FormData): Promise<ActionRes
     return admitStudent(null, fd);
   }
 
-  // Admin
+  // Admin. An existing account with no student record (e.g. one created in the Supabase dashboard)
+  // is turned into the admin account instead of being refused; a real student is never changed.
   const existing = await findExistingAccount(v.email);
-  if (existing.kind !== "none") return fail(existing.kind === "staff" ? staffEmailMessage(existing) : "This email already belongs to a student.", { email: ["Already in use"] });
-  const inv = await sendInvite(v.email, v.full_name, { kind: "admin", phone: v.phone });
-  if (!inv.ok) return inv;
+  if (existing.kind === "student_record") return fail(`This email belongs to student ${existing.code}. Use a different email for the admin account.`, { email: ["Already in use"] });
+  if (existing.kind === "staff") return fail(staffEmailMessage(existing), { email: ["Already in use"] });
   const admin = createAdminClient();
+  if (existing.kind === "unlinked_student_account") {
+    await admin.from("profiles").update({ full_name: v.full_name }).eq("id", existing.profileId).eq("full_name", "");
+  }
+  const inv = existing.kind === "unlinked_student_account"
+    ? await accessForExistingAccount(existing.profileId, v.email, v.full_name, { kind: "admin", phone: v.phone })
+    : await sendInvite(v.email, v.full_name, { kind: "admin", phone: v.phone });
+  if (!inv.ok) return inv;
   const { data: profile } = await admin.from("profiles").select("id, role").eq("email", v.email).maybeSingle();
   if (!profile) return fail("The invitation was created but the account could not be found. Please try again.");
   const [{ error: metaErr }, { error: roleErr }] = await Promise.all([
