@@ -113,6 +113,39 @@ export async function sendInvite(email: string, fullName: string, who: Who = {})
   return ok(emailed ? `Access email sent to ${email}.${note}` : `Access link created for ${email}.${note}`, { access });
 }
 
+/**
+ * Access for an account that already exists (e.g. created in the Supabase dashboard, or a student
+ * account that is being turned into an admin or mentor). Not accepted yet: a fresh invitation.
+ * Already set up: a one-time set-password (recovery) link, emailed when possible, plus the WhatsApp
+ * message. The password itself is never seen by the admin.
+ */
+export async function accessForExistingAccount(profileId: string, email: string, fullName: string, who: Who = {}): Promise<ActionResult> {
+  const admin = createAdminClient();
+  const { data: u } = await admin.auth.admin.getUserById(profileId);
+  const accepted = Boolean(u.user?.email_confirmed_at || u.user?.last_sign_in_at);
+  if (!accepted) return sendInvite(email, fullName, who);
+  const limited = await overLinkLimit();
+  if (limited) return limited;
+  const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email, options: { redirectTo: setPasswordRedirect() } });
+  const setupLink = data?.properties?.action_link ?? null;
+  if (error || !setupLink) {
+    console.error("[existing access]", error?.code ?? error?.name);
+    return fail("Could not create the set-password link. Please try again.");
+  }
+  const kind = who.kind ?? "mentor";
+  const loginUrl = `${env.siteUrl}/login`;
+  const info = { name: fullName, kind, loginUrl, setupLink, code: who.code };
+  const emailed = isMailerConfigured() ? await sendMail(email, ACCESS_SUBJECT, accessMessage(info), accessEmailHtml(info)) : false;
+  const text = accessMessage(info);
+  const access: AccessShare = {
+    text, setupLink, emailed, email, name: fullName, phone: who.phone ?? null,
+    whatsappUrl: whatsappUrl(who.phone, text), mailtoUrl: mailtoUrl(email, ACCESS_SUBJECT, text),
+  };
+  const supabase = await createClient();
+  await supabase.rpc("log_action", { p_action: "setup_link", p_entity: "auth_user", p_entity_id: email, p_details: { kind, existing: true } });
+  return ok(emailed ? `Access email sent to ${email}.` : `Set-password link created for ${email}. Send it on WhatsApp or by email below.`, { access });
+}
+
 export type ExistingAccount =
   | { kind: "none" }
   /** A student record already uses this email. */
