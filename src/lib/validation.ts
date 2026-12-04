@@ -89,6 +89,16 @@ export const inviteUserSchema = z.object({
   if (v.role === "student" && !v.phone) ctx.addIssue({ code: "custom", path: ["phone"], message: "Enter the student's phone number" });
 });
 
+/** "Set username & password" in Login & access: chosen by the admin. */
+export const manualLoginSchema = z.object({
+  kind: z.enum(["student", "mentor"]),
+  id: uuid,
+  username: z.string().trim().toLowerCase()
+    .regex(/^[a-z0-9][a-z0-9._]{2,31}$/, "3 to 32 characters: small letters, numbers, dot or underscore; start with a letter or number"),
+  password: z.string().min(8, "Use at least 8 characters").max(72, "At most 72 characters").regex(/[A-Za-z]/, "Include a letter").regex(/\d/, "Include a number"),
+  must_change: z.string().optional(),
+});
+
 /** Target of an account action on the User management page. */
 export const accountTargetSchema = z.object({ kind: z.enum(["student", "mentor"]), id: uuid });
 

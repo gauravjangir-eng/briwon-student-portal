@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { accessForExistingAccount, createLoginNow, findExistingAccount, overLinkLimit, portalLink, sendInvite, sendResetEmail, setPasswordRedirect, staffEmailMessage } from "@/lib/invites";
-import { accountTargetSchema, inviteUserSchema, mentorSchema } from "@/lib/validation";
+import { accountTargetSchema, inviteUserSchema, manualLoginSchema, mentorSchema } from "@/lib/validation";
 import { admitStudent } from "./admin";
 import { todayInAcademy } from "@/lib/utils";
 import { BULK_MAX, parseStudentList } from "@/lib/bulk-students";
@@ -167,6 +167,32 @@ export async function generateLogin(_: Prev, formData: FormData): Promise<Action
     if (prof && !prof.is_active) return fail("This account is deactivated. Activate it first.");
   }
   return createLoginNow(r.email, r.full_name, { kind: parsed.data.kind, code: r.code, phone: r.phone });
+}
+
+/**
+ * "Set username & password" in Login & access: the admin chooses both. Works for a new login, an
+ * invitation that was never opened, or an existing account (then it replaces their password). Students
+ * and mentors only; never admins. Optionally the person must choose a new password at first sign-in.
+ */
+export async function setLoginManually(_: Prev, formData: FormData): Promise<ActionResult> {
+  await requireRole("admin");
+  const parsed = parseForm(manualLoginSchema, formData);
+  if (parsed.error) return parsed.error;
+  if (!hasServiceRoleKey()) return fail("This needs SUPABASE_SERVICE_ROLE_KEY on the server.");
+  const v = parsed.data;
+  const r = await loadRecord({ kind: v.kind, id: v.id });
+  if (!r) return fail("User not found.");
+  const admin = createAdminClient();
+  if (r.profile_id) {
+    const { data: prof } = await admin.from("profiles").select("is_active, role").eq("id", r.profile_id).maybeSingle();
+    if (prof && !prof.is_active) return fail("This account is deactivated. Activate it first.");
+    if (prof?.role === "admin") return fail("Admin passwords cannot be set here.");
+  }
+  // Username must be free (the database's unique index checks again).
+  const { data: taken } = await admin.from("profiles").select("id").eq("username", v.username).maybeSingle();
+  if (taken && taken.id !== r.profile_id) return fail(`The username "${v.username}" is already taken. Choose another.`, { username: ["Already taken"] });
+  return createLoginNow(r.email, r.full_name, { kind: v.kind, code: r.code, phone: r.phone },
+    { password: v.password, username: v.username, mustChange: v.must_change === "on" });
 }
 
 /** Switches portal access on or off. Records are not affected. */
