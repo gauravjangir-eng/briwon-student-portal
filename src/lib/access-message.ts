@@ -16,6 +16,8 @@ export type AccessInfo = {
   /** Login made right away by the portal: username and temporary password */
   username?: string | null;
   password?: string | null;
+  /** False when the admin chose a password the person keeps */
+  mustChange?: boolean;
 };
 
 export const ACCESS_SUBJECT = "Aapko Briwon Academy portal ka access diya gaya hai";
@@ -32,7 +34,7 @@ export function accessMessage(a: AccessInfo): string {
   if (a.password) {
     lines.push(`Login: ${a.loginUrl}`, `Username: ${a.username ?? ""}`, `Password: ${a.password}`);
     if (a.code) lines.push(`${roleLabel(a.kind)} ID: ${a.code}`);
-    lines.push("", "Pehli baar login karne par apna naya password set karein.", "", "Koi problem ho to academy office se contact karein.", "Briwon Academy");
+    lines.push("", a.mustChange === false ? "Password kisi ke saath share na karein. Account page se kabhi bhi badal sakte hain." : "Pehli baar login karne par apna naya password set karein.", "", "Koi problem ho to academy office se contact karein.", "Briwon Academy");
     return lines.join("\n");
   }
   if (a.setupLink) {

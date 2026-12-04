@@ -1,12 +1,13 @@
 "use client";
 import * as React from "react";
 import { useActionState, useEffect, useState } from "react";
-import { Check, Copy, KeyRound, Link2, Mail, Smartphone, UserCheck } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, KeyRound, Link2, Mail, PencilLine, Smartphone, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { ConfirmAction, Dialog, SubmitButton } from "@/components/ui/client";
-import { createSetupLink, decideDeviceRequest, generateLogin, resendInvitation, resetDevice, sendPasswordReset, setUserActive } from "@/lib/actions/users";
+import { ActionForm, ConfirmAction, Dialog, FormField, SubmitButton } from "@/components/ui/client";
+import { Input } from "@/components/ui/input";
+import { createSetupLink, decideDeviceRequest, generateLogin, setLoginManually, resendInvitation, resetDevice, sendPasswordReset, setUserActive } from "@/lib/actions/users";
 import type { AccountStatus } from "@/lib/accounts";
 import { AccessPanel, InviteButton, accessFrom, type AccessShareData } from "@/components/access-panel";
 
@@ -139,11 +140,51 @@ function GenerateLoginButton({ row, onDone }: { row: UserRow; onDone: (a: Access
   );
 }
 
+/** "Set username & password yourself": the admin chooses both; shown again in the AccessPanel to send on WhatsApp. */
+function ManualLoginForm({ row, onDone }: { row: UserRow; onDone: (a: AccessShareData) => void }) {
+  const [open, setOpen] = useState(false);
+  const [show, setShow] = useState(true);
+  const router = useRouter();
+  if (!open) {
+    return (
+      <Button type="button" variant="outline" size="sm" className="w-full justify-start" onClick={() => setOpen(true)}>
+        <PencilLine /> Set username &amp; password yourself
+      </Button>
+    );
+  }
+  return (
+    <div className="rounded-xl border border-line p-3">
+      <ActionForm action={setLoginManually} onSuccessClose={false} onSuccess={(s) => { const a = accessFrom(s); if (a) { onDone(a); router.refresh(); } }}>
+        <input type="hidden" name="kind" value={row.kind} />
+        <input type="hidden" name="id" value={row.id} />
+        <FormField label="Username" name="username" required hint="Small letters, numbers, dot or underscore. Must be unique.">
+          <Input id={`username-${row.id}`} name="username" defaultValue={row.username ?? ""} autoComplete="off" autoCapitalize="none" spellCheck={false} className="font-mono" />
+        </FormField>
+        <FormField label="Password" name="password" required hint="At least 8 characters, with a letter and a number.">
+          <div className="flex gap-2">
+            <Input id={`password-${row.id}`} name="password" type={show ? "text" : "password"} autoComplete="new-password" className="font-mono" />
+            <Button type="button" variant="outline" size="icon" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide password" : "Show password"}>{show ? <EyeOff /> : <Eye />}</Button>
+          </div>
+        </FormField>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="must_change" className="size-4 accent-brand-700" />
+          Ask them to choose a new password at first sign-in
+        </label>
+        {row.status === "active" && <p className="text-xs text-amber-800">This person already uses their account: their current password stops working.</p>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
+          <SubmitButton size="sm" pendingText="Saving…">Save login</SubmitButton>
+        </div>
+      </ActionForm>
+    </div>
+  );
+}
+
 export function ShareAccess({ row, loginUrl }: { row: UserRow; loginUrl: string }) {
   const notAccepted = row.status === "not_invited" || row.status === "invited";
   const [made, setMade] = useState<AccessShareData | null>(null);
   return (
-    <Dialog wide title={`Login & access: ${row.name}`} description="Create a username & password they can use right away, or send an invitation / one-time setup link. They choose their own password at first sign-in."
+    <Dialog wide title={`Login & access: ${row.name}`} description="Create a login they can use right away (auto, or set the username & password yourself), or send an invitation / one-time setup link."
       trigger={<Button size="sm" variant="outline"><KeyRound /> Login & access</Button>}>
       <div className="space-y-4">
         <CopyRow label="Portal login URL" value={loginUrl} />
@@ -168,6 +209,7 @@ export function ShareAccess({ row, loginUrl }: { row: UserRow; loginUrl: string 
               ) : (
                 <RunAction action={sendPasswordReset} row={row} pendingText="Sending…"><Mail /> Email a password reset link</RunAction>
               )}
+              <ManualLoginForm row={row} onDone={setMade} />
             </div>
             {row.profileId && (
               <div className="space-y-2 border-t border-line pt-4">
