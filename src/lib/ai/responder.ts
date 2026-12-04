@@ -5,7 +5,7 @@ import { metricsSummary } from "@/lib/dashboard";
 import { attendanceSummary, currentEnrollment, eligibilityFor, pointsFor } from "@/lib/queries";
 import { academyLocalToIso, formatCurrency, formatDate, formatDateTime, formatTime, humanize, pct, todayInAcademy } from "@/lib/utils";
 import { ACADEMY_CONTACT, BUILTIN_KB, type KbAudience, type KbEntry } from "./academy-kb";
-import { asksDailyReport, attendanceDate, detectAction, draftTrainerQuestion, parseAdmission, parseAnnouncement, parseLeaveRequest, parseLeaveReview, parsePayment, parsePointsCommand, planAttendance } from "./commands";
+import { asksDailyReport, guessCommand, attendanceDate, detectAction, draftTrainerQuestion, parseAdmission, parseAnnouncement, parseLeaveRequest, parseLeaveReview, parsePayment, parsePointsCommand, planAttendance } from "./commands";
 import { findPage } from "./navigate";
 import { dailyReportText, loadDailyReport, shiftDay } from "@/lib/daily-report";
 import { settings } from "@/lib/queries";
@@ -40,7 +40,7 @@ export async function loadKnowledge(supabase: Supabase): Promise<KbEntry[]> {
  * Answers one message without any external AI: greetings, the person's own records (students),
  * admin actions (as confirmation cards), dashboard numbers (admins) and the knowledge base.
  */
-export async function respond(args: { text: string; user: CurrentUser; supabase: Supabase }): Promise<Reply> {
+export async function respond(args: { text: string; user: CurrentUser; supabase: Supabase; guessed?: boolean }): Promise<Reply> {
   const { user, supabase } = args;
   const text = args.text.trim();
   const role = user.role as Role;
@@ -103,7 +103,14 @@ export async function respond(args: { text: string; user: CurrentUser; supabase:
     if (personal) return personal;
   }
 
-  return knowledgeAnswer(await loadKnowledge(supabase), text, role);
+  const answer = knowledgeAnswer(await loadKnowledge(supabase), text, role);
+  // A voice command that was cut short ("aaj ki"): run what it most likely was, or offer the choices.
+  if (answer.text.startsWith(NOT_AVAILABLE.slice(0, 40)) && !args.guessed) {
+    const g = guessCommand(text, role);
+    if (g && "exact" in g) return respond({ ...args, text: g.exact, guessed: true });
+    if (g) return { text: `I heard "${text}". Did you mean:\n\n${g.options.map((o) => `- **${o}**`).join("\n")}\n\nSay or type the full command.` };
+  }
+  return answer;
 }
 
 function greeting(role: Role, first: string) {

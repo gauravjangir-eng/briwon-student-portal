@@ -344,3 +344,31 @@ export function asksDailyReport(text: string) {
     && !/\b(how|kaise|kese|export|csv|download)\b/i.test(text);
 }
 
+
+// ---------------------------------------------------------------- half-heard voice commands
+
+/** Commands people say most, by role. Used to guess what a cut-off voice command meant. */
+export const COMMAND_HINTS: Record<"admin" | "trainer" | "student", string[]> = {
+  admin: ["Aaj ki report", "Kal ki report", "Aaj ki class me attendance lagao", "Sab pending leave approve karo", "Fees page kholo", "Daily report kholo", "Give 2 bonus points to Rahul for helping", "Post an announcement for all students: …", "Rahul ki 5000 fees jama karo UPI se", "What should I do next?"],
+  trainer: ["Aaj ki report", "Aaj ki class me attendance lagao", "Sab pending leave approve karo", "Sessions page kholo", "Give 2 bonus points to Rahul for helping"],
+  student: ["Punch in", "Aaj ki class", "What is my attendance?", "Kal ki chhutti chahiye kyunki …", "My fees", "My progress", "Assignments page kholo"],
+};
+
+const clean = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim();
+
+/**
+ * A voice command that was cut short ("aaj ki", "report", "attendance laga") → the command it most
+ * likely was, or a short list to pick from. Only for 1–3 word messages that nothing else understood.
+ */
+export function guessCommand(text: string, role: "admin" | "trainer" | "student"): { exact: string } | { options: string[] } | null {
+  const t = clean(text);
+  const words = t.split(" ").filter(Boolean);
+  if (!words.length || words.length > 3) return null;
+  if (role !== "student" && /^(aaj|aaj ki|aaj ka|aaj ke|today|todays|today s|daily|report|reports|aaj ki repo|aaj ki rep|din ki|din ka)$/.test(t)) return { exact: "Aaj ki report" };
+  if (role !== "student" && /^(kal ki|kal ka|yesterday|yesterdays)$/.test(t)) return { exact: "Kal ki report" };
+  if (role === "student" && /^(aaj|aaj ki|aaj ka|today|todays|aaj ki class)$/.test(t)) return { exact: "Aaj ki class" };
+  if (role === "student" && /^(punch|punch karo|punch kar|punch in karo)$/.test(t)) return { exact: "Punch in" };
+  const hints = COMMAND_HINTS[role];
+  const options = hints.filter((h) => { const c = clean(h); return c.startsWith(t) || words.every((w) => w.length >= 3 && c.includes(w)); });
+  return options.length ? { options: options.slice(0, 4) } : null;
+}

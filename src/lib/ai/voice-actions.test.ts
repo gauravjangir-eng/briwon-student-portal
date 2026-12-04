@@ -87,3 +87,18 @@ describe("batch announcements without a verb", () => {
     expect(detectAction("What is an announcement?")).toBeNull();
   });
 });
+
+import { guessCommand } from "./commands";
+describe("guessCommand (cut-off voice commands)", () => {
+  it("'aaj ki' means today's report for staff and today's class for students", () => {
+    expect(guessCommand("Aaj Ki", "admin")).toEqual({ exact: "Aaj ki report" });
+    expect(guessCommand("report", "trainer")).toEqual({ exact: "Aaj ki report" });
+    expect(guessCommand("aaj ki", "student")).toEqual({ exact: "Aaj ki class" });
+    expect(guessCommand("kal ki", "admin")).toEqual({ exact: "Kal ki report" });
+  });
+  it("offers choices for other half commands", () => {
+    expect(guessCommand("sab pending", "admin")).toEqual({ options: ["Sab pending leave approve karo"] });
+    expect(guessCommand("What is SEO and how does it work", "admin")).toBeNull();
+    expect(guessCommand("xyz", "admin")).toBeNull();
+  });
+});
