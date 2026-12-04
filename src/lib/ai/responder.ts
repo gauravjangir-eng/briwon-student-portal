@@ -5,14 +5,18 @@ import { metricsSummary } from "@/lib/dashboard";
 import { attendanceSummary, currentEnrollment, eligibilityFor, pointsFor } from "@/lib/queries";
 import { academyLocalToIso, formatCurrency, formatDate, formatDateTime, formatTime, humanize, pct, todayInAcademy } from "@/lib/utils";
 import { ACADEMY_CONTACT, BUILTIN_KB, type KbAudience, type KbEntry } from "./academy-kb";
-import { attendanceDate, detectAction, draftTrainerQuestion, parseAdmission, parseAnnouncement, parsePointsCommand, planAttendance } from "./commands";
+import { asksDailyReport, attendanceDate, detectAction, draftTrainerQuestion, parseAdmission, parseAnnouncement, parseLeaveRequest, parseLeaveReview, parsePayment, parsePointsCommand, planAttendance } from "./commands";
+import { findPage } from "./navigate";
+import { dailyReportText, loadDailyReport, shiftDay } from "@/lib/daily-report";
+import { settings } from "@/lib/queries";
 import { PORTAL_KNOWLEDGE } from "./knowledge";
 import { asksForNumbers, bestMatch, guideEntries, isGreeting, isHowTo, isPersonal, isThanks, mergeEntries, rankEntries, visibleTo, type Role } from "./matcher";
 import type { Proposal } from "./proposals";
 import { buildProposal, cleanTerm } from "./tools";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
-export type Reply = { text: string; proposal?: Proposal };
+/** `navigate`: a portal page the chat panel opens by itself ("fees page kholo"). */
+export type Reply = { text: string; proposal?: Proposal; navigate?: string };
 
 const CONTACT = `Phone: ${ACADEMY_CONTACT.phones.join(" / ")} · Email: ${ACADEMY_CONTACT.email}`;
 
@@ -49,16 +53,32 @@ export async function respond(args: { text: string; user: CurrentUser; supabase:
   }
 
   const action = detectAction(text);
+
+  // "Fees page kholo", "open batches": short commands that name a page open it straight away.
+  if (!action && text.length <= 80 && !text.includes(":")) {
+    const page = findPage(text, role);
+    if (page) return { text: `Opening **${page.label}**…`, navigate: page.href };
+  }
+
+  if (role !== "student" && asksDailyReport(text)) return dailyReport(supabase, role, text);
+
   if (action) {
     if (role === "admin") {
       const r = await adminAction(supabase, action, text);
       if (r) return r;
     } else if (role === "trainer") {
-      return { text: "Only an admin can save changes through Briwon AI. To take attendance, open [Sessions & Attendance](/academics/sessions), choose the session and press **Save attendance**." };
-    } else if (action === "mark_attendance") {
-      return studentToday(supabase, user, true);
+      if (action === "award_points" || action === "mark_attendance" || action === "announcement" || action === "review_leave") {
+        const r = await adminAction(supabase, action, text);
+        if (r) return r;
+      } else {
+        return { text: "Only the Academy Admin can do that. I can mark attendance for your batches, give bonus points, post an announcement for your batch, approve or reject leave, and show today's report." };
+      }
+    } else if (action === "mark_attendance" || action === "punch_in") {
+      return studentPunch(supabase, user);
+    } else if (action === "request_leave") {
+      return studentLeave(supabase, text);
     } else {
-      return { text: "Only the Academy Admin can do that. Ask me how the portal works, or about your own attendance, marks, fees or certificate." };
+      return { text: "Only the Academy Admin can do that. Ask me how the portal works, or about your own attendance, marks, fees or certificate. I can also PUNCH IN for you, apply for leave, or open any page." };
     }
   }
 
@@ -83,9 +103,9 @@ export async function respond(args: { text: string; user: CurrentUser; supabase:
 
 function greeting(role: Role, first: string) {
   const hi = `Hi${first ? ` ${first}` : ""}! I'm the **Briwon Academy Assistant**.`;
-  if (role === "student") return `${hi} Ask me about Briwon Academy's courses, how the portal works, or your own attendance, marks, fees and certificate.`;
-  if (role === "trainer") return `${hi} Ask me how the portal works (sessions, attendance, reviews) or about the academy's courses.`;
-  return `${hi} Ask how something works, or tell me what to do: mark attendance, award bonus points, post an announcement or admit a student. I always show a card first.`;
+  if (role === "student") return `${hi} Say **punch in**, **kal ki chhutti chahiye…**, **fees page kholo**, or ask about your attendance, marks, fees and certificate.`;
+  if (role === "trainer") return `${hi} Tell me what to do: mark attendance for your batch, give bonus points, approve leave, post a batch announcement, **aaj ki report**, or open any page.`;
+  return `${hi} Tell me what to do: mark attendance, award points, record a fee payment, approve leave, post an announcement, admit a student, **aaj ki report**, or open any page. I always show a card first.`;
 }
 
 // ---------------------------------------------------------------- knowledge base
@@ -288,9 +308,104 @@ async function adminAction(supabase: Supabase, kind: NonNullable<ReturnType<type
   switch (kind) {
     case "award_points": return awardPoints(supabase, text);
     case "mark_attendance": return attendance(supabase, text);
+    case "punch_in": return { text: "PUNCH IN is only for students. To mark a class, say for example **Aaj sab present, Amit absent**." };
     case "announcement": return announcement(supabase, text);
     case "admit_student": return admission(supabase, text);
+    case "record_payment": return payment(supabase, text);
+    case "review_leave": return leaveReview(supabase, text);
+    case "request_leave": return { text: "Leave requests come from students. To approve or reject them, say **Sab pending leave approve karo** or open [Corrections & Leave](/admin/attendance)." };
   }
+}
+
+// ---------------------------------------------------------------- daily report
+
+async function dailyReport(supabase: Supabase, role: Role, text: string): Promise<Reply> {
+  const today = todayInAcademy();
+  const day = /\b(kal|yesterday)\b/i.test(text) ? shiftDay(today, -1) : today;
+  try {
+    const r = await loadDailyReport(supabase, day, { money: role === "admin" });
+    const label = day === today ? `today, ${formatDate(day)}` : formatDate(day);
+    const link = role === "admin" ? `\n\nFull report: [Daily report](/admin/reports/daily${day === today ? "" : `?day=${day}`})` : "";
+    return { text: `${dailyReportText(r, label)}${link}` };
+  } catch {
+    return { text: "I couldn't load the daily report just now. Please try again in a minute." };
+  }
+}
+
+// ---------------------------------------------------------------- fee payment (admin)
+
+async function payment(supabase: Supabase, text: string): Promise<Reply> {
+  const p = parsePayment(text);
+  const example = "For example: **Rahul Sharma ki 5000 fees jama karo UPI se** or **Record 5000 cash for BRI-2026-0001**.";
+  if (!p.amount) return { text: `How much was paid, and by whom? ${example}` };
+  if (!p.studentCode && !p.nameQuery) return { text: `Which student paid ${formatCurrency(p.amount)}? ${example}` };
+  const found = await findStudents(supabase, p.studentCode, p.nameQuery);
+  if (!found.length) return { text: `I couldn't find a student matching "${p.studentCode ?? p.nameQuery}". Check the spelling or use their Student ID.` };
+  if (found.length > 1) return { text: `More than one student matches "${p.nameQuery}". Please say the Student ID:\n\n${found.map((s) => `- ${s.full_name} — ${s.student_code}`).join("\n")}` };
+  const s = found[0]!;
+  const { data: fees } = await supabase.from("fees").select("id, total_amount, amount_paid, waived_amount, created_at").eq("student_id", s.id).order("created_at", { ascending: false });
+  const open = (fees ?? []).filter((f) => Number(f.total_amount) - Number(f.amount_paid) - Number(f.waived_amount) > 0.001);
+  if (!open.length) return { text: `**${s.full_name}** has no fee balance left to collect. See [Fees](/admin/fees).` };
+  const fee = open[0]!;
+  const day = p.yesterday ? shiftDay(todayInAcademy(), -1) : todayInAcademy();
+  return card(supabase, "record_payment", {
+    fee_id: fee.id, amount: p.amount, paid_on: day, method: p.method, ...(p.reference ? { reference_number: p.reference } : {}), notes: "Recorded with Briwon AI",
+  }, `Payment for **${s.full_name}**. Check the amount and method, then press **Confirm & save**. A receipt number is created on save.`);
+}
+
+// ---------------------------------------------------------------- leave review (admin / mentor)
+
+async function leaveReview(supabase: Supabase, text: string): Promise<Reply> {
+  const cmd = parseLeaveReview(text);
+  const { data } = await supabase.from("leave_requests").select("id, start_date, end_date, students(full_name, student_code)").eq("status", "pending").order("created_at").limit(100);
+  let list = data ?? [];
+  if (!list.length) return { text: "There are no pending leave requests right now. 🎉" };
+  if (cmd.nameQuery && !cmd.all) {
+    const q = cmd.nameQuery.toLowerCase();
+    const words = q.split(/\s+/).filter((w) => w.length >= 3);
+    list = list.filter((l) => {
+      const n = `${l.students?.full_name ?? ""} ${l.students?.student_code ?? ""}`.toLowerCase();
+      return n.includes(q) || (words.length > 0 && words.every((w) => n.includes(w)));
+    });
+    if (!list.length) return { text: `No pending leave request matches "${cmd.nameQuery}". Pending now:\n\n${(data ?? []).slice(0, 10).map((l) => `- ${l.students?.full_name ?? "Student"} — ${formatDate(l.start_date)}`).join("\n")}` };
+  } else if (!cmd.all && list.length > 1) {
+    return { text: `There are ${list.length} pending leave requests. Say **sab approve karo**, or name the student:\n\n${list.slice(0, 10).map((l) => `- ${l.students?.full_name ?? "Student"} — ${formatDate(l.start_date)}${l.end_date !== l.start_date ? ` to ${formatDate(l.end_date)}` : ""}`).join("\n")}` };
+  }
+  return card(supabase, "review_leave", { ids: list.map((l) => l.id), status: cmd.status },
+    `${list.length} leave request(s) to **${cmd.status === "approved" ? "approve" : "reject"}**. Check the names and press **Confirm & save**.`);
+}
+
+// ---------------------------------------------------------------- student: punch in, leave
+
+async function studentPunch(supabase: Supabase, user: CurrentUser): Promise<Reply> {
+  const en = user.studentId ? await currentEnrollment(supabase, user.studentId) : null;
+  if (!en) return { text: "You are not enrolled in an active batch, so there is no class to punch in to. Please contact the academy office." };
+  const day = todayInAcademy();
+  const [st, { data: sessions }, { data: mine }] = await Promise.all([
+    settings(supabase),
+    supabase.from("class_sessions").select("id, title, starts_at, ends_at, status").eq("batch_id", en.batch_id)
+      .gte("starts_at", academyLocalToIso(day, "00:00")).lte("starts_at", academyLocalToIso(day, "23:59")).eq("status", "scheduled").order("starts_at"),
+    supabase.from("attendance").select("session_id, status").eq("student_id", user.studentId!),
+  ]);
+  const marked = new Set((mine ?? []).map((a) => a.session_id));
+  const now = Date.now();
+  const openBefore = st.checkin_opens_before_min * 60000;
+  const open = (sessions ?? []).find((s) => !marked.has(s.id) && now >= new Date(s.starts_at).getTime() - openBefore && now <= new Date(s.ends_at).getTime());
+  if (!open) return studentToday(supabase, user, true);
+  const needsLocation = st.checkin_network_mode !== "wifi";
+  const wifi = (st.checkin_network_mode ?? "off") !== "off";
+  return card(supabase, "punch_in", { session_id: open.id, needs_location: needsLocation },
+    `Check-in is open for **${open.title}**.${wifi ? " Make sure you are on the **Briwon WiFi**." : ""} Press **PUNCH IN** (or say "haan").`);
+}
+
+async function studentLeave(supabase: Supabase, text: string): Promise<Reply> {
+  const today = todayInAcademy();
+  const l = parseLeaveRequest(text, today);
+  const example = "For example: **Kal ki chhutti chahiye kyunki ghar pe function hai** or **Leave from 10/12 to 12/12 because I have fever**.";
+  if (!l.start) return { text: `Which day(s) do you need leave for? ${example}` };
+  if (!l.reason) return { text: `Please tell me the reason too. ${example}` };
+  return card(supabase, "request_leave", { start_date: l.start, end_date: l.end ?? l.start, reason: l.reason },
+    "Here is your leave request. Check the dates and press **Send request** (or say \"haan\"). Your trainer or the admin will review it.");
 }
 
 const card = async (supabase: Supabase, kind: Proposal["kind"], input: Record<string, unknown>, lead: string): Promise<Reply> => {

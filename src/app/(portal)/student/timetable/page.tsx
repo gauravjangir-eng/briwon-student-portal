@@ -63,6 +63,7 @@ export default async function TimetablePage() {
                       <div className="flex items-center gap-2">
                         {s.status === "cancelled" ? <StatusBadge status="cancelled" />
                           : a ? <><StatusBadge status={a.status} />{a.check_in_at && <span className="text-xs text-muted">at {formatTime(a.check_in_at)}</span>}</>
+                          : isOpen(s) && user.preview ? <span className="text-xs text-muted">Check-in open (student only)</span>
                           : isOpen(s) ? <CheckInButton sessionId={s.id} needsLocation={st.checkin_network_mode !== "wifi"} />
                           : new Date(s.ends_at).getTime() < now ? <span className="text-xs text-muted">Not marked</span>
                           : <span className="text-xs text-muted">Check-in opens {formatTime(new Date(new Date(s.starts_at).getTime() - openBefore))}</span>}

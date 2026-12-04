@@ -2,21 +2,26 @@
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { isProposalKind, parseProposal } from "@/lib/ai/proposals";
+import { PROPOSAL_ROLES, isProposalKind, parseProposal } from "@/lib/ai/proposals";
 import { admitStudent } from "./admin";
-import { markAttendance } from "./academics";
+import { markAttendance, reviewLeave } from "./academics";
+import { recordPayment } from "./finance";
+import { requestLeave } from "./student";
 import { createAnnouncement } from "./common";
 import { awardBonus } from "./points";
 import { fail, type ActionResult } from "./result";
 
 /**
- * Runs a change that Briwon AI prepared, after the admin pressed "Confirm & save" on its card.
- * Admins only. The input is validated again here and then handed to the same server action the
- * portal's own forms use, so every existing check (role, database rules, audit log) still applies.
+ * Runs a change that Briwon AI prepared, after the person pressed "Confirm & save" on its card
+ * (or said "haan / confirm" by voice). Each kind is allowed only for its roles (PROPOSAL_ROLES).
+ * The input is validated again here and then handed to the same server action the portal's own
+ * forms use, so every existing check (role, database rules, Row Level Security, audit log) still applies.
  */
 export async function runAssistantAction(kind: string, input: unknown, key: string): Promise<ActionResult> {
-  await requireRole("admin");
+  const user = await requireRole();
   if (!isProposalKind(kind)) return fail("Unknown action.");
+  if (!PROPOSAL_ROLES[kind].includes(user.role)) return fail("Your account can't do this through Briwon AI.");
+  if (kind === "punch_in") return fail("Press PUNCH IN on the card to check in.");
   if (!z.guid().safeParse(key).success) return fail("This card has expired. Ask Briwon AI again.");
   const parsed = parseProposal(kind, input);
   if (!parsed.ok) return fail(`Some details are not valid: ${parsed.error}`);
@@ -38,6 +43,29 @@ export async function runAssistantAction(kind: string, input: unknown, key: stri
       set("title", v.title); set("body", v.body); set("audience", v.audience); set("batch_id", v.batch_id);
       if (v.is_pinned) fd.set("is_pinned", "on");
       return createAnnouncement(null, fd);
+
+    case "record_payment":
+      for (const k of ["fee_id", "amount", "paid_on", "method", "reference_number", "notes"]) set(k, v[k]);
+      return recordPayment(null, fd);
+
+    case "review_leave": {
+      // One by one through the same action as the Leave page; stops at the first failure.
+      const ids = v.ids as string[];
+      let done = 0;
+      for (const id of ids) {
+        const one = new FormData();
+        one.set("id", id); one.set("status", String(v.status));
+        if (v.note) one.set("note", String(v.note));
+        const r = await reviewLeave(null, one);
+        if (!r.ok) return fail(`${done ? `${done} of ${ids.length} saved, then: ` : ""}${r.message ?? "Could not save."}`);
+        done++;
+      }
+      return { ok: true, message: `${done} leave request(s) ${v.status}.` };
+    }
+
+    case "request_leave":
+      set("start_date", v.start_date); set("end_date", v.end_date); set("reason", v.reason);
+      return requestLeave(null, fd);
 
     case "admit_student": {
       let fee = v.fee_amount as number | undefined;

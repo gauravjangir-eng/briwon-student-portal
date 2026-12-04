@@ -50,6 +50,7 @@ export default async function AdminDashboard() {
             <QuickAction href="/admin/batches?new=1" icon={Layers}>Create Batch</QuickAction>
             <QuickAction href="/academics/assignments?new=1" icon={ClipboardList}>Assign Task</QuickAction>
             <QuickAction href="/academics/sessions" icon={CalendarCheck}>Manage Attendance</QuickAction>
+            <QuickAction href="/admin/reports/daily" icon={CalendarClock}>Daily Report</QuickAction>
           </div>
         </div>
       </section>

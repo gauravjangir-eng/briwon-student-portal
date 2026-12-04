@@ -51,6 +51,7 @@ export const NAV: Record<Role, NavSection[]> = {
     ] },
     { title: "Academy", items: [
       { href: "/announcements", label: "Announcements", icon: Megaphone },
+      { href: "/admin/reports/daily", label: "Daily Report", icon: CalendarDays },
       { href: "/admin/reports", label: "Reports", icon: BarChart3 },
       { href: "/admin/audit", label: "Audit Log", icon: History },
       { href: "/admin/settings", label: "Settings", icon: Settings },
