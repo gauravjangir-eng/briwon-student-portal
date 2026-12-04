@@ -11,7 +11,6 @@ import { GradeBadge } from "@/components/eligibility";
 import { Button } from "@/components/ui/button";
 import { formatCurrency, formatDateTime, formatTime, humanize, pct } from "@/lib/utils";
 import { TodayAttendanceCard } from "./today-attendance";
-import { AttendancePopup } from "./attendance-popup";
 import { loadTodayAttendance } from "@/lib/today-attendance";
 
 export const metadata = { title: "My dashboard" };
@@ -52,7 +51,6 @@ export default async function StudentDashboard() {
   return (
     <>
       <TodayAttendanceCard {...today} />
-      <AttendancePopup data={today} />
 
       <div className="brand-gradient relative mb-6 overflow-hidden rounded-2xl p-6 text-white sm:p-8">
         <div className="grid-pattern absolute inset-0" aria-hidden />

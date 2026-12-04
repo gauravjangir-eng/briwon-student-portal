@@ -1,5 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { PUNCH_PROMPT_COOKIE } from "@/lib/punch";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -83,6 +85,11 @@ export async function signIn(_: ActionResult | null, formData: FormData): Promis
       return fail("This account is already signed in on another device. We have sent a request to the academy office: you can sign in here as soon as an admin approves this device.");
     }
   }
+  // Students see the attendance punch popup first after signing in (admins and mentors never do).
+  // It only asks: attendance is saved when the student presses PUNCH IN, never by signing in.
+  const jar = await cookies();
+  if (profile.role === "student") jar.set(PUNCH_PROMPT_COOKIE, "1", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 12 * 3600 });
+  else jar.delete(PUNCH_PROMPT_COOKIE);
   const target = safeNextPath(parsed.data.next, homeFor(profile.role as Role));
   // Accounts with two-step sign-in go to the code page first
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -95,6 +102,7 @@ export async function signOut() {
     const supabase = await createClient();
     await supabase.auth.signOut();
   }
+  (await cookies()).delete(PUNCH_PROMPT_COOKIE);
   redirect("/login");
 }
 
