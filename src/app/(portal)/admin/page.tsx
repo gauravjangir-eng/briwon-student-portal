@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, cache } from "react";
 import {
   ArrowRight, ArrowUpRight, Award, BookOpen, Briefcase, CalendarCheck, CalendarClock, CheckCircle2, ClipboardCheck, ClipboardList,
   GraduationCap, History, Layers, MapPin, Plane, ShieldAlert, UserCheck, UserPlus, Users, UserSquare2, Video, Wallet, type LucideIcon,
@@ -7,7 +7,7 @@ import {
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import {
-  loadAdmissions, loadAlerts, loadAssignmentCompletion, loadAttendance, loadFees, loadKpis, loadProgress, loadRecentActivity, loadUpcomingSessions,
+  loadAdmissions, loadAlerts as loadAlertsUncached, loadAssignmentCompletion, loadAttendance, loadFees, loadKpis as loadKpisUncached, loadProgress, loadRecentActivity, loadUpcomingSessions,
 } from "@/lib/dashboard";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState, Progress } from "@/components/ui/misc";
@@ -19,6 +19,11 @@ import { SectionError } from "./dashboard-ui";
 export const metadata = { title: "Admin dashboard" };
 
 type DB = Awaited<ReturnType<typeof createClient>>;
+
+// The welcome line, the number cards and the "waiting for you" panel use the same numbers: load them
+// once per page view instead of two times each (18 fewer database calls on every dashboard load).
+const loadKpis = cache((supabase: DB) => loadKpisUncached(supabase));
+const loadAlerts = cache((supabase: DB) => loadAlertsUncached(supabase));
 
 function greeting() {
   const hour = Number(new Intl.DateTimeFormat("en-IN", { hour: "numeric", hourCycle: "h23", timeZone: ACADEMY_TZ }).format(new Date()));
