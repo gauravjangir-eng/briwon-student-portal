@@ -1,7 +1,8 @@
 "use server";
 import { z } from "zod";
 import { requireStudent } from "@/lib/auth";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { PUNCH_PROMPT_COOKIE } from "@/lib/punch";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { clientIpFromHeaders } from "@/lib/network";
@@ -32,9 +33,32 @@ export async function checkIn(sessionId: string, coords: { lat: number; lng: num
   if (error?.code === "PGRST202" && hasServiceRoleKey() && c) {
     ({ data, error } = await (await createClient()).rpc("student_check_in", { p_session: sessionId, p_lat: c.lat, p_lng: c.lng, p_accuracy: c.accuracy }));
   }
+  // Two taps racing past the "already checked in" check: the unique (session, student) key stops the second.
+  if (error?.code === "23505") return await existingPunch(user.studentId, sessionId, "You have already checked in for this session.");
   if (error) return dbError(error);
   const r = data as { ok: boolean; message: string; status?: string; code?: string };
-  return r.ok ? ok(r.message, { status: r.status }) : fail(r.message);
+  if (r.code === "duplicate") return await existingPunch(user.studentId, sessionId, r.message);
+  if (!r.ok) return { ok: false, message: r.message, data: { code: r.code ?? null } };
+  const saved = await savedPunch(user.studentId, sessionId);
+  return ok(r.message, { status: saved?.status ?? r.status, check_in_at: saved?.check_in_at ?? null });
+}
+
+/** The saved attendance row (read with the student's own session, so RLS applies). */
+async function savedPunch(studentId: string, sessionId: string) {
+  const { data } = await (await createClient()).from("attendance").select("status, check_in_at")
+    .eq("session_id", sessionId).eq("student_id", studentId).maybeSingle();
+  return data;
+}
+
+/** A second punch is refused; the reply carries the first one so the popup can show "Attendance Already Marked". */
+async function existingPunch(studentId: string, sessionId: string, message: string): Promise<ActionResult> {
+  const saved = await savedPunch(studentId, sessionId);
+  return { ok: false, message, data: { code: "duplicate", status: saved?.status ?? null, check_in_at: saved?.check_in_at ?? null } };
+}
+
+/** "Continue to Dashboard" in the punch popup: stop showing it until the next sign-in. */
+export async function dismissPunchPrompt(): Promise<void> {
+  (await cookies()).delete(PUNCH_PROMPT_COOKIE);
 }
 
 export async function submitAssignment(_: Prev, formData: FormData): Promise<ActionResult> {
