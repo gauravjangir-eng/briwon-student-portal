@@ -67,6 +67,11 @@ export async function respond(args: { text: string; user: CurrentUser; supabase:
       const r = await adminAction(supabase, action, text);
       if (r) return r;
     } else if (role === "trainer") {
+      // Mentors post to their own batches only (the save would refuse anything else): say so before the card.
+      const ann = action === "announcement" ? parseAnnouncement(text) : null;
+      if (ann && ann.audience !== "batch") {
+        return { text: "Mentors can post announcements to their own batch only. Say the batch code, for example: **FSWD-2026-A batch ke liye announcement: Kal class 11 baje hai**." };
+      }
       if (action === "award_points" || action === "mark_attendance" || action === "announcement" || action === "review_leave") {
         const r = await adminAction(supabase, action, text);
         if (r) return r;

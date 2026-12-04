@@ -159,6 +159,16 @@ export async function createLoginNow(email: string, fullName: string, who: Who =
     const { data: profile } = await admin.from("profiles").select("id, role").eq("email", e).maybeSingle();
     if (!profile) return fail("An account exists for this email but could not be found. Please contact support.");
     if (profile.role === "admin") return fail("This email belongs to an admin account. Admin passwords cannot be set here.");
+    // The account must be the same kind of person (a mentor record must not take over a student's login).
+    const expected = who.kind === "mentor" ? "trainer" : who.kind === "student" ? "student" : null;
+    if (expected && profile.role !== expected) {
+      return fail(`This email already has a ${profile.role === "trainer" ? "mentor" : profile.role} account. Use a different email for this ${who.kind}.`);
+    }
+    // Automatic logins never replace the password of an account someone already uses (they get a reset link).
+    if (!opts.password) {
+      const { data: existing } = await admin.auth.admin.getUserById(profile.id);
+      if (existing?.user?.last_sign_in_at) return fail("This person already uses their account. Send a password reset link instead.");
+    }
     const { error: upErr } = await admin.auth.admin.updateUserById(profile.id, { password, email_confirm: true });
     if (upErr) {
       console.error("[login now] update", upErr.code ?? upErr.name);
