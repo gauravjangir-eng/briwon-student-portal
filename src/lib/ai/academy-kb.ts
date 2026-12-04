@@ -45,7 +45,7 @@ export const BUILTIN_KB: KbEntry[] = [
   {
     slug: "about",
     title: "What is Briwon Academy?",
-    keywords: ["briwon academy", "about briwon", "about academy", "what is briwon", "institute", "academy kya hai", "briwon kya hai", "tell me about", "vision", "approach"],
+    keywords: ["about briwon", "about academy", "what is briwon", "institute", "academy kya hai", "briwon kya hai", "tell me about", "vision", "approach"],
     audience: "all",
     related: ["courses", "methodology", "contact"],
     answer: `**Briwon Academy** is a practical, career-focused AI and Digital Marketing training institute in **Vaishali Nagar, Jaipur, Rajasthan**.
@@ -71,7 +71,7 @@ Focus: **Practical Skills + AI Tools + Live Projects + Mentorship + Portfolio + 
   {
     slug: "location",
     title: "Where is Briwon Academy located?",
-    keywords: ["location", "address", "where", "kahan", "kaha", "located", "jaipur", "vaishali nagar", "office", "campus", "visit", "pata"],
+    keywords: ["location", "address", "where is briwon", "where is the academy", "briwon kahan hai", "academy kahan hai", "where", "kahan", "kaha", "located", "jaipur", "vaishali nagar", "office", "campus", "visit", "pata"],
     audience: "all",
     related: ["contact", "hours"],
     answer: `Briwon Academy is in Vaishali Nagar, Jaipur:
@@ -505,6 +505,183 @@ The academy also gives preparation and guidance for **Google and Meta certificat
 Eligibility, assessment and completion requirements depend on your program and academy policy. In the portal, the **Certificate** page shows your checklist.`,
   },
 
+  // ---------------------------------------------------------------- More about the academy (from briwonacademy.com)
+  {
+    slug: "mode",
+    title: "Is the training online or offline?",
+    keywords: ["online", "offline", "classroom", "mode", "online class", "offline class", "ghar se", "remote", "distance", "live class", "recorded", "center", "centre"],
+    audience: "all",
+    related: ["demo", "batch-timings", "location"],
+    answer: `Briwon Academy offers **Classroom (offline) and Online training**, both with an internship. Classroom training is at the Vaishali Nagar, Jaipur centre and is mentor-led, in small batches.
+
+You can choose your preferred mode when you request a callback. For which batches are running in each mode, please talk to the counsellor.
+
+${CONTACT_LINE}`,
+  },
+  {
+    slug: "demo",
+    title: "Can I attend a free demo class?",
+    keywords: ["demo", "free demo", "demo class", "trial", "trial class", "free class", "sample class", "pehle dekh", "counselling session", "career counselling", "visit karna"],
+    audience: "all",
+    related: ["contact", "courses", "mode"],
+    answer: `Yes. Briwon Academy offers a **free demo** and free career counselling. Book it from the website (**Book Free Demo**), or call or WhatsApp the academy.
+
+- Phone / WhatsApp: ${ACADEMY_CONTACT.phones[0]}
+- Email: ${ACADEMY_CONTACT.email}
+
+The counsellor helps you pick the right program for your goals.`,
+  },
+  {
+    slug: "founder",
+    title: "Who is the founder of Briwon Academy?",
+    keywords: ["founder", "owner", "director", "aman gupta", "aman sir", "chief mentor", "malik", "kisne banaya", "head"],
+    audience: "all",
+    related: ["trainers", "about"],
+    answer: `Briwon Academy's **Founder & Chief Mentor** is **Aman Gupta**, a digital marketing specialist with **10+ years** of industry experience.`,
+  },
+  {
+    slug: "tools",
+    title: "Which tools will I learn?",
+    keywords: ["tools", "software", "platforms", "ai tools list", "which tools", "kaunse tools", "konse tools", "chatgpt", "semrush", "canva", "figma", "wordpress", "zapier", "n8n", "hubspot", "looker studio", "gtm", "40 tools"],
+    audience: "all",
+    related: ["curriculum", "ai-tools"],
+    answer: `The flagship program covers **40+ live tools and AI platforms**, including:
+
+- **Ads & analytics:** Google Ads, Meta Ads, LinkedIn Ads, Amazon Ads, GA4, Google Tag Manager, Search Console, Looker Studio, Microsoft Clarity, Google Trends
+- **SEO & content:** Semrush, WordPress, Elementor, Grammarly, Notion
+- **AI:** ChatGPT, Claude, Gemini, Perplexity, ElevenLabs, Lovable, Codex, Antigravity
+- **Design & websites:** Canva, Figma, Framer, Webflow, Shopify
+- **Automation & email:** Zapier, Make, n8n, Brevo, Mailchimp, HubSpot, WhatsApp Business
+- **Social:** YouTube, Instagram, Buffer, Hootsuite, plus Google Sheets and Slack`,
+  },
+  {
+    slug: "curriculum",
+    title: "What is in the syllabus?",
+    keywords: ["syllabus", "curriculum", "modules", "topics", "kya kya sikhaya", "kya sikhenge", "what will i learn", "course content", "module list", "45 modules", "31 modules"],
+    audience: "all",
+    related: ["tools", "courses", "certification"],
+    answer: `The flagship **Advanced AI & Digital Marketing Program** has **31 modules** (45+ modules across all programs). Key modules:
+
+1. AI Tools & ChatGPT (prompt engineering)
+2. Website Development (no-code)
+3. SEO, Local SEO & Google Business Profile
+4. Generative Engine Optimization (GEO) and AEO
+5. Facebook & Instagram Ads
+6. Google Ads
+7. Content Marketing & Social Media
+8. Analytics, Reporting & Automation
+9. Email marketing & automation, and freelancing essentials
+
+The Master and Diploma programs add Graphic Designing and Video Editing; the Professional and Diploma programs add Personality Development. Ask the counsellor for the full module-wise curriculum.`,
+  },
+  {
+    slug: "hiring-partners",
+    title: "Which companies hire Briwon students?",
+    keywords: ["companies", "company", "hiring partners", "recruiters", "kaunsi company", "placement partners", "internship companies", "where placed", "alumni", "placed students"],
+    audience: "all",
+    related: ["placement", "internship"],
+    answer: `Hiring and internship partners listed by Briwon Academy include **CarDekho, Dotsquares, W3era, Devtechnosys, Kalam IAS Academy, Strad Solutions, Golden Globe, UnivWork, Friscon Solutions, Arvian Business Solutions, Arena Infosolution and Inausco**.
+
+Placement is **assistance** (resume, LinkedIn, mock interviews, referrals through the hiring network), not a job guarantee.`,
+  },
+  {
+    slug: "no-background",
+    title: "Do I need a marketing background to join?",
+    keywords: ["background", "marketing background", "no experience", "beginner", "basic", "zero", "non technical", "non-it", "arts student", "commerce", "10th", "12th", "graduate", "naya hu", "kuch nahi aata"],
+    audience: "all",
+    related: ["audience", "courses"],
+    answer: `No. The flagship program goes from **beginner to job-ready**: you start with the basics and build up through practical projects. Students, freshers, career switchers and business owners can all join. Basic computer use and interest in digital marketing are enough to start.
+
+For any specific admission requirement, ${ASK_COUNSELLOR.charAt(0).toLowerCase()}${ASK_COUNSELLOR.slice(1)}`,
+  },
+  {
+    slug: "business-owners",
+    title: "Is the course useful for business owners?",
+    keywords: ["business owner", "own business", "apna business", "dukaan", "shop", "startup", "entrepreneur", "grow business", "business grow", "self employed"],
+    audience: "all",
+    related: ["audience", "local-seo", "performance-marketing"],
+    answer: `Yes. Business owners learn to grow their own business online: Google Business Profile and Local SEO, Google and Meta ads, social media, WhatsApp Business and email automation, a no-code website, and reading analytics to see what works. Many tools taught are free or low-cost.`,
+  },
+  {
+    slug: "real-projects",
+    title: "Will I work on real projects?",
+    keywords: ["real project", "real projects", "live project", "practical work", "hands on", "projects count", "15 projects", "client", "portfolio"],
+    audience: "all",
+    related: ["internship", "methodology"],
+    answer: `Yes. The flagship program includes **15+ practical projects** during training, then a **3-month internship on live client work**. You build a **portfolio** of campaigns, websites, creatives and reports that you can show in interviews or to freelance clients.`,
+  },
+  {
+    slug: "guidance",
+    title: "Will I get guidance during the course?",
+    keywords: ["guidance", "support", "doubt", "doubts", "doubt clearing", "help during course", "mentor support", "personal attention", "batch size", "small batch"],
+    audience: "all",
+    related: ["trainers", "draft-question"],
+    answer: `Yes. Training is **mentor-led in small batches**. Mentors review your assignments and projects, clear doubts and guide your portfolio and career preparation. In the portal you can also ask Briwon AI to draft a question for your trainer.`,
+  },
+  {
+    slug: "briwon-certificate",
+    title: "What is the Briwon Certified Digital Marketer certificate?",
+    keywords: ["briwon certified", "certified digital marketer", "arena trainings", "valid", "validity", "recognised", "recognized", "14 certifications", "google certificate", "meta certificate"],
+    audience: "all",
+    related: ["certification", "certificate-rules"],
+    answer: `On completion you can earn the **Briwon Certified Digital Marketer** certificate (powered by Arena Trainings) plus **module-wise certificates** (Performance Marketing, SEO, Website Development, Social Media, AI Tools & Prompt Engineering, Google Ads, Meta Ads, Content Marketing, Analytics, Email & Automation, Freelancing). The academy lists **14+ certifications**.
+
+You are also prepared and guided for **Google Certified Digital Marketer** and **Meta Certified Social Media Marketer** exams; those are issued by Google and Meta, not by Briwon. Anyone can verify a Briwon certificate at [Certificate verification](/verify).`,
+  },
+  {
+    slug: "why-briwon",
+    title: "Why should I choose Briwon Academy?",
+    keywords: ["why briwon", "why choose", "why should i choose", "choose briwon", "why should i join", "best institute", "difference", "better than", "compare", "kyun join", "kyu join", "reviews", "review", "rating", "achha hai", "good institute", "worth"],
+    audience: "all",
+    related: ["awards", "hiring-partners", "demo"],
+    answer: `What Briwon Academy offers:
+
+- **AI-integrated** digital marketing, with 40+ live tools
+- **15+ practical projects** and a **3-month live-client internship**
+- **Mentor-led small batches**, Founder & Chief Mentor with 10+ years of experience
+- **Placement assistance** (resume, LinkedIn, mock interviews, hiring-network referrals; not a guarantee)
+- **14+ certifications** and Google / Meta certification preparation
+- Awards: Most Trusted Digital Marketing Institute (Indian School Awards, Jaipur) and more
+- Google reviews from students are on the website
+
+Best way to decide: book a **free demo**. ${CONTACT_LINE}`,
+  },
+  {
+    slug: "whatsapp",
+    title: "What is the Briwon WhatsApp number?",
+    keywords: ["whatsapp", "whatsapp number", "wa number", "message karna", "chat number"],
+    audience: "all",
+    related: ["contact"],
+    answer: `Briwon Academy's WhatsApp number is **${ACADEMY_CONTACT.phones[0]}**. You can also call ${ACADEMY_CONTACT.phones.join(" or ")} or email ${ACADEMY_CONTACT.email}.`,
+  },
+  {
+    slug: "laptop",
+    title: "Do I need a laptop?",
+    keywords: ["laptop", "computer", "pc", "system", "mobile se", "phone se", "apna laptop", "device needed"],
+    audience: "all",
+    needsInfo: true,
+    related: ["contact"],
+    answer: `Whether you need your own laptop is not in the Briwon Assistant yet. ${ASK_COUNSELLOR}`,
+  },
+  {
+    slug: "teaching-language",
+    title: "In which language are classes taught?",
+    keywords: ["language", "hindi medium", "english medium", "bhasha", "kis language", "english nahi aati", "hinglish"],
+    audience: "all",
+    needsInfo: true,
+    related: ["contact"],
+    answer: `The teaching language is not in the Briwon Assistant yet. ${ASK_COUNSELLOR}`,
+  },
+  {
+    slug: "refund",
+    title: "What is the refund policy?",
+    keywords: ["refund", "refund policy", "money back", "paise wapas", "cancel admission", "cancellation"],
+    audience: "all",
+    needsInfo: true,
+    related: ["fees", "contact"],
+    answer: `The refund policy is in the Terms & Conditions on briwonacademy.com. It is not in the Briwon Assistant yet. ${ASK_COUNSELLOR}`,
+  },
+
   // ---------------------------------------------------------------- Not given yet (admin fills these in)
   {
     slug: "fees",
@@ -542,11 +719,19 @@ After admission, the academy creates your Student Portal account and gives you y
   {
     slug: "trainers",
     title: "Who are the trainers?",
-    keywords: ["trainer", "trainers", "mentor", "mentors", "teacher", "faculty", "sir", "madam", "who teaches"],
+    keywords: ["trainer", "trainers", "mentor", "mentors", "teacher", "faculty", "sir", "madam", "who teaches", "kaun padhata", "team"],
     audience: "all",
-    needsInfo: true,
-    related: ["contact"],
-    answer: `Trainer and mentor details are not available in the Briwon Assistant yet. ${ASK_COUNSELLOR}
+    related: ["founder", "guidance"],
+    answer: `Mentors listed on the Briwon Academy website:
+
+- **Aman Gupta** — Founder & Chief Mentor (10+ years)
+- **Garvit Gupta** — Lead Mentor, Performance Marketing
+- **Ekagra Agnihotri** — Digital Marketing Specialist
+- **Dheeraj Ahuja** — Digital Marketing Trainer & Consultant
+- **Piyush Meena** — SEO & Content Strategy
+- **Payal** — Social Media
+- **Arun Singh** — WhatsApp Automation
+- **Parth Sharma** — Video & Graphics Designer
 
 Students: your assigned trainer reviews your assignments, and their feedback appears on each assignment in the portal.`,
   },
