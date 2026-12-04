@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asksDailyReport, datesIn, detectAction, parseLeaveRequest, parseLeaveReview, parsePayment } from "./commands";
+import { asksDailyReport, datesIn, detectAction, parseAnnouncement, parseLeaveRequest, parseLeaveReview, parsePayment } from "./commands";
 import { findPage } from "./navigate";
 import { voiceDecision } from "./voice";
 
@@ -77,5 +77,13 @@ describe("voiceDecision", () => {
     expect(voiceDecision("nahi")).toBe("cancel");
     expect(voiceDecision("cancel karo")).toBe("cancel");
     expect(voiceDecision("Give 10 bonus points to Rahul for helping classmates today")).toBeNull();
+  });
+});
+
+describe("batch announcements without a verb", () => {
+  it("'<batch> batch ke liye announcement: …' is an announcement for that batch", () => {
+    expect(detectAction("FSWD-2026-A batch ke liye announcement: kal class 11 baje")).toBe("announcement");
+    expect(parseAnnouncement("FSWD-2026-A batch ke liye announcement: kal class 11 baje")).toMatchObject({ audience: "batch", batchHint: "FSWD-2026-A" });
+    expect(detectAction("What is an announcement?")).toBeNull();
   });
 });

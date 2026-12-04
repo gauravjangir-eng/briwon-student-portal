@@ -435,6 +435,10 @@ async function awardPoints(supabase: Supabase, text: string): Promise<Reply> {
   const example = "For example: **Give 2 bonus points to Rahul Sharma for helping classmates**.";
   if (!cmd.points || cmd.points < 1 || cmd.points > 100) return { text: `How many points (1–100), and to whom? ${example}` };
   if (!cmd.studentCode && !cmd.nameQuery) return { text: `Which student should get ${cmd.points} points? ${example}` };
+  // Same limit the database applies on save (Points rules → behaviour bonus), so the card never fails later.
+  const { data: rule } = await supabase.from("points_rules").select("points, enabled").eq("key", "behaviour_bonus").maybeSingle();
+  if (rule && !rule.enabled) return { text: "Bonus points are switched off in [Points rules](/admin/points/rules)." };
+  if (rule && cmd.points > rule.points) return { text: `A bonus can be **1 to ${rule.points} points** (set in Points rules). Please ask again with ${rule.points} or fewer, for example: **Give ${rule.points} bonus points to Rahul Sharma for helping classmates**.` };
   const found = await findStudents(supabase, cmd.studentCode, cmd.nameQuery);
   if (!found.length) return { text: `I couldn't find a student matching "${cmd.studentCode ?? cmd.nameQuery}". Check the spelling or use their Student ID (like BRI-2026-0001).` };
   if (found.length > 1) {

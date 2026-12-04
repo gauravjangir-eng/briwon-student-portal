@@ -19,7 +19,7 @@ export function detectAction(text: string): ProposalKind | null {
   if (/\b(leave|chhutti|chutti|chuttee)\b|छुट्टी/.test(t) && /\b(chahiye|chaiye|apply|lena|leni|lunga|lungi|want|need|request|dedo|de do|grant|chahta|chahti|mangni)\b|चाहिए/.test(t)) return "request_leave";
   if (/\b(fee|fees|payment|paisa|paise|jama|deposit)\b|फीस/.test(t) && /\d{3,}/.test(t.replace(/\bbri-\d{4}-\d{3,5}\b/g, " ")) && /\b(record|jama|add|receive|received|mila|mile|li|liya|le li|paid|pay|save|karo|kar do|kiya|ki|di|diya|de di|submit)\b|जमा/.test(t)) return "record_payment";
   if (/\b(bonus|points?|pts)\b|पॉइंट|बोनस/.test(t) && /\d/.test(t) && verb.test(t)) return "award_points";
-  if (/\b(announcement|announce|notice|ghoshna)\b|घोषणा|अनाउंसमेंट/.test(t) && verb.test(t)) return "announcement";
+  if (/\b(announcement|announce|notice|ghoshna)\b|घोषणा|अनाउंसमेंट/.test(t) && (verb.test(t) || /\b(announcement|notice)\b[^:]{0,40}:\s*\S/.test(t))) return "announcement";
   if (/\b(admit|admission|enroll|enrol|new student|naya student|add (a )?student|register)\b/.test(t) && (/@/.test(t) || /\d{10}/.test(t.replace(/[\s-]/g, "")) || /\b(admit|enroll|enrol)\s+[a-z]/.test(t))) return "admit_student";
   if (/\b(attendance|attendence|hajri|haziri|hazri)\b|अटेंडेंस|हाजिरी/.test(t) && verb.test(t)) return "mark_attendance";
   if (/\b(present|absent|late)\b|प्रेजेंट|एब्सेंट/.test(t) && /\b(mark|everyone|everybody|all|sab|sabhi|baaki|baki|rest|aaj|today)\b/.test(t)) return "mark_attendance";
@@ -188,7 +188,8 @@ export function parseAnnouncement(text: string): AnnouncementCommand {
   if (content.length < 3) return null;
 
   const head = (colon >= 0 ? lower.slice(0, colon) : lower);
-  const batchHint = head.match(/\bbatch\s+([a-z0-9][a-z0-9-]{1,30})\b/i)?.[1]?.toUpperCase() ?? null;
+  // "for batch FSWD-2026-A" or "FSWD-2026-A batch ke liye".
+  const batchHint = (head.match(/\b([a-z0-9]+(?:-[a-z0-9]+)+)\s+batch\b/i)?.[1] ?? head.match(/\bbatch\s+([a-z0-9][a-z0-9-]{1,30})\b/i)?.[1])?.toUpperCase() ?? null;
   const audience = batchHint ? "batch"
     : /\b(trainers?|mentors?|staff|teachers?)\b/.test(head) && !/\bstudents?\b/.test(head) ? "trainers"
       : /\b(students?|bachon|bacchon|chhatron|learners?)\b/.test(head) && !/\b(everyone|all users|sabko|sab log)\b/.test(head) ? "students"
