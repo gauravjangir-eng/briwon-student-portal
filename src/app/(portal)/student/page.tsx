@@ -50,7 +50,8 @@ export default async function StudentDashboard() {
   const placement = placements?.[0];
   return (
     <>
-      <TodayAttendanceCard {...today} />
+      {/* The PUNCH IN card is for the student only, never for an admin previewing this panel. */}
+      {!user.preview && <TodayAttendanceCard {...today} />}
 
       <div className="brand-gradient relative mb-6 overflow-hidden rounded-2xl p-6 text-white sm:p-8">
         <div className="grid-pattern absolute inset-0" aria-hidden />

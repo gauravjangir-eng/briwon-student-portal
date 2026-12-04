@@ -48,7 +48,7 @@ export default async function MyAttendance() {
             </ActionForm>
           </Dialog>
         } />
-      <TodayAttendanceCard {...today} />
+      {!user.preview && <TodayAttendanceCard {...today} />}
       <Card className="mb-6">
         <CardBody className="grid items-center gap-6 sm:grid-cols-[auto_1fr]">
           <div><p className="text-xs uppercase tracking-wide text-muted">Attendance</p><p className={`font-display text-4xl font-bold ${p >= Number(st.min_attendance_pct) ? "text-emerald-600" : "text-amber-600"}`}>{pct(p, 1)}</p></div>

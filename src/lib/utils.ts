@@ -89,3 +89,6 @@ export function toCsv(rows: Record<string, unknown>[]) {
   };
   return [headers.join(","), ...rows.map((r) => headers.map((h) => esc(r[h])).join(","))].join("\n");
 }
+
+const PAYMENT_METHOD_LABELS: Record<string, string> = { cash: "Cash", upi: "UPI", bank_transfer: "Bank transfer", card_pos: "Card / POS", cheque: "Cheque", other: "Other" };
+export const paymentMethodLabel = (m: string) => PAYMENT_METHOD_LABELS[m] ?? humanize(m);

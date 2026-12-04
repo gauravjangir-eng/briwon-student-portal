@@ -1,4 +1,5 @@
-import { Download, FileSpreadsheet } from "lucide-react";
+import Link from "next/link";
+import { CalendarDays, Download, FileSpreadsheet } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { batchOptions } from "@/lib/queries";
@@ -29,7 +30,8 @@ export default async function ReportsPage() {
   const perBatch = Object.entries((enr ?? []).reduce<Record<string, number>>((m, e) => { const k = e.batches?.code ?? "?"; m[k] = (m[k] ?? 0) + 1; return m; }, {})).map(([label, value]) => ({ label, value }));
   return (
     <>
-      <PageHeader title="Reports & exports" description="Download CSV files that open in Excel or Google Sheets. Exports respect your access permissions." />
+      <PageHeader title="Reports & exports" description="Download CSV files that open in Excel or Google Sheets. Exports respect your access permissions."
+        actions={<Link href="/admin/reports/daily" className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"><CalendarDays className="size-4" /> Daily report</Link>} />
       <Card className="mb-6">
         <CardHeader title="Active students per batch" />
         <CardBody><SimpleBarChart data={perBatch} /></CardBody>

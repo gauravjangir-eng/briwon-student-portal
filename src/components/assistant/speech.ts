@@ -117,12 +117,14 @@ export function toSpeakable(markdown: string) {
     .slice(0, 1200);
 }
 
-export function speak(text: string, lang: SpeechLang) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+/** Reads the text aloud. `onEnd` runs when it finishes (or at once when nothing can be spoken), for hands-free mode. */
+export function speak(text: string, lang: SpeechLang, onEnd?: () => void) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) { onEnd?.(); return; }
   const t = toSpeakable(text);
-  if (!t) return;
+  if (!t) { onEnd?.(); return; }
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(t);
+  if (onEnd) { let done = false; const end = () => { if (!done) { done = true; onEnd(); } }; u.onend = end; u.onerror = end; }
   // Answers come back in the admin's language; Hindi voices also read Hinglish and English words well.
   u.lang = /[ऀ-ॿ]/.test(t) ? "hi-IN" : lang;
   window.speechSynthesis.speak(u);

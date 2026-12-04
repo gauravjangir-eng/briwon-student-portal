@@ -27,6 +27,7 @@ export const ASSISTANT_PAGES: { href: string; label: string }[] = [
   { href: "/admin/points/rules", label: "Points Rules" },
   { href: "/academics/points", label: "Student points" },
   { href: "/admin/reports", label: "Reports" },
+  { href: "/admin/reports/daily", label: "Daily report" },
   { href: "/admin/audit", label: "Audit Log" },
   { href: "/admin/settings", label: "Settings" },
   { href: "/notifications", label: "Notifications" },

@@ -57,7 +57,9 @@ export async function POST(request: NextRequest) {
   try {
     const reply = await respond({ text: last.content, user, supabase: await createClient() });
     // Same format the chat panel already reads: the answer text, then an optional action card.
-    const out = reply.proposal ? `${reply.text}\u0000ACTION${JSON.stringify(reply.proposal)}` : reply.text;
+    // A page to open comes after "\u0000NAV" (only portal paths; the panel checks it again).
+    const nav = reply.navigate && reply.navigate.startsWith("/") && !reply.navigate.startsWith("//") ? `\u0000NAV${reply.navigate}` : "";
+    const out = `${reply.text}${nav}${reply.proposal ? `\u0000ACTION${JSON.stringify(reply.proposal)}` : ""}`;
     return new Response(out, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
   } catch (e) {
     console.error("[assistant]", e instanceof Error ? e.name : typeof e);

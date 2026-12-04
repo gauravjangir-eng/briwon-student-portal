@@ -26,9 +26,12 @@ Accounts are created only by an admin through invitations; there is no public si
 
 ## Ask Briwon AI (this assistant)
 - Bottom-right button on every portal page. It is the free inbuilt Briwon Academy Assistant: it answers from the academy's own knowledge base and never uses a paid AI service. Type, or tap the mic and speak in Hindi or English (the हिं/EN button switches the voice language). Answers to spoken questions are read aloud; the speaker button in the chat header turns that off.
-- Admins can ask it to prepare four changes: mark attendance for a session ("sab present, Amit absent"), award bonus points ("give 10 points to Rahul Sharma for helping"), publish an announcement ("post an announcement for students: …") and admit a new student (name, email, phone, batch code, emergency contact in one message). Each one appears as a card; nothing is saved until the admin presses Confirm & save, and Cancel discards it.
-- Students can ask about courses, the portal and their own attendance, marks, fees and certificate. Trainers get portal help.
+- Admins can ask it to prepare changes, for example: mark attendance for a session ("sab present, Amit absent"), award bonus points ("give 10 points to Rahul Sharma for helping"), publish an announcement ("post an announcement for students: …") and admit a new student (name, email, phone, batch code, emergency contact in one message). Each one appears as a card; nothing is saved until the admin presses Confirm & save, and Cancel discards it.
+- Students can ask about courses, the portal and their own attendance, marks, fees and certificate.
 - Edit or add answers (fees, batch timings, offers and so on) under Settings → Briwon Assistant (/admin/settings/assistant).
+- Voice commands (Hindi or English, typed or spoken) that do the work: admins can mark attendance, award points, record a fee payment ("Rahul ki 5000 fees jama karo UPI se"), approve or reject leave ("sab pending leave approve karo"), post announcements, admit a student and ask "aaj ki report". Mentors can do the same for their own batches except fees and admissions. Students can say "punch in" or "kal ki chhutti chahiye kyunki …". Anyone can say "<page> kholo" to open a page.
+- Every change shows a card first; confirm with the button or by saying "haan" (or "nahi" to cancel). The headphones button turns on hands-free mode: answers are read aloud and the mic opens again by itself.
+- The Daily report (Admin → Academy → Daily Report, /admin/reports/daily) shows each day's classes and absentees, fees collected, admissions, submissions, leave, blocked check-ins and points, with previous days and Print / Save PDF.
 - The microphone needs Chrome, Edge or Safari and the browser's microphone permission for this site. For student names by voice, the English (EN) voice mode works best.
 
 ## Recommended setup order for a new academy

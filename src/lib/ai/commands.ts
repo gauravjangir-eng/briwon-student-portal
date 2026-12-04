@@ -14,6 +14,10 @@ export function detectAction(text: string): ProposalKind | null {
   const t = text.toLowerCase();
   if (isHowTo(t) && !/\b(lagao|lagado|laga do|kar do|karo|do)\b\s*$/.test(t)) return null;
   const verb = /\b(give|award|add|grant|de|do|dedo|de do|dena|dijiye|dijie|send|post|publish|bhejo|bhej|daalo|dalo|daal|create|make|mark|lagao|lagado|laga|save|karo|kar do|admit|enroll|enrol|register)\b|दो|लगाओ|भेजो|करो/;
+  if (/\b(punch|punch in|punchin|check ?in)\b|पंच/.test(t) && !/\b(rule|rules|kya hai|what is)\b/.test(t)) return "punch_in";
+  if (/\b(leave|leaves|chhutti|chutti|chuttee)\b|छुट्टी/.test(t) && /\b(approve|approved|reject|rejected|accept|manzoor|manjoor|decline|refuse|na manzoor)\b/.test(t)) return "review_leave";
+  if (/\b(leave|chhutti|chutti|chuttee)\b|छुट्टी/.test(t) && /\b(chahiye|chaiye|apply|lena|leni|lunga|lungi|want|need|request|dedo|de do|grant|chahta|chahti|mangni)\b|चाहिए/.test(t)) return "request_leave";
+  if (/\b(fee|fees|payment|paisa|paise|jama|deposit)\b|फीस/.test(t) && /\d{3,}/.test(t.replace(/\bbri-\d{4}-\d{3,5}\b/g, " ")) && /\b(record|jama|add|receive|received|mila|mile|li|liya|le li|paid|pay|save|karo|kar do|kiya|ki|di|diya|de di|submit)\b|जमा/.test(t)) return "record_payment";
   if (/\b(bonus|points?|pts)\b|पॉइंट|बोनस/.test(t) && /\d/.test(t) && verb.test(t)) return "award_points";
   if (/\b(announcement|announce|notice|ghoshna)\b|घोषणा|अनाउंसमेंट/.test(t) && verb.test(t)) return "announcement";
   if (/\b(admit|admission|enroll|enrol|new student|naya student|add (a )?student|register)\b/.test(t) && (/@/.test(t) || /\d{10}/.test(t.replace(/[\s-]/g, "")) || /\b(admit|enroll|enrol)\s+[a-z]/.test(t))) return "admit_student";
@@ -247,3 +251,95 @@ export function draftTrainerQuestion(text: string, who: { name: string; code?: s
   const id = [who.code, who.batch ? `batch ${who.batch}` : null].filter(Boolean).join(", ");
   return `Hello Sir/Ma'am,\n\nI am ${who.name}${id ? ` (${id})` : ""}. I have a doubt about **${topic}**. I tried [what you tried], but [what is not clear]. Could you please explain [your exact question]?\n\nThank you.`;
 }
+
+// ---------------------------------------------------------------- fee payments
+
+export type PaymentMethod = "cash" | "upi" | "bank_transfer" | "card_pos" | "cheque" | "other";
+export type PaymentCommand = { amount: number | null; method: PaymentMethod; studentCode: string | null; nameQuery: string; reference: string | null; yesterday: boolean };
+
+const PAY_FILLER = new Set([
+  "record", "jama", "add", "receive", "received", "mila", "mile", "li", "liya", "le", "paid", "pay", "save", "karo", "kar", "do", "kiya", "ki", "ka", "ke", "di", "diya", "de", "submit",
+  "fee", "fees", "payment", "paisa", "paise", "deposit", "rs", "rupees", "rupaye", "rupay", "inr", "from", "for", "of", "by", "via", "through", "se", "me", "mein", "ne", "ko", "aaj", "today", "kal", "yesterday",
+  "cash", "nakad", "upi", "gpay", "phonepe", "paytm", "bank", "transfer", "neft", "imps", "rtgs", "card", "pos", "cheque", "check", "online", "student", "a", "an", "the", "please", "pls", "hai", "ji", "the", "mode", "reference", "ref", "utr", "txn", "rupee",
+]);
+
+export function parsePayment(text: string): PaymentCommand {
+  const raw = text.replace(/\s+/g, " ").trim();
+  const code = raw.match(/\bBRI-\d{4}-\d{3,5}\b/i)?.[0]?.toUpperCase() ?? null;
+  const reference = raw.match(/\b(?:ref(?:erence)?|utr|txn|transaction(?: id)?)\s*(?:no\.?|number|id)?\s*[:#-]?\s*([A-Za-z0-9][A-Za-z0-9\-/]{3,40})/i)?.[1] ?? null;
+  const noCode = raw.replace(/\bBRI-\d{4}-\d{3,5}\b/gi, " ").replace(reference ?? "\u0000", " ");
+  const money = noCode.match(/(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)/i) ?? noCode.match(/([\d,]{3,}(?:\.\d{1,2})?)\s*(?:rs|rupees|rupaye|rupay|₹|\/-)?/i);
+  const amount = money ? Number(money[1]!.replace(/,/g, "")) : null;
+  const t = raw.toLowerCase();
+  const method: PaymentMethod = /\b(upi|gpay|google pay|phonepe|phone pe|paytm|bhim)\b/.test(t) ? "upi"
+    : /\b(bank|neft|imps|rtgs|transfer|account)\b/.test(t) ? "bank_transfer"
+      : /\b(card|pos|swipe)\b/.test(t) ? "card_pos"
+        : /\b(cheque|check)\b/.test(t) ? "cheque"
+          : /\b(cash|nakad|naqad)\b/.test(t) ? "cash" : "cash";
+  const nameQuery = noCode.replace(/[\d,.₹/-]+/g, " ").split(/[^A-Za-zऀ-ॿ]+/).filter((w) => w && !PAY_FILLER.has(w.toLowerCase())).join(" ").trim();
+  return { amount: amount && Number.isFinite(amount) ? amount : null, method, studentCode: code, nameQuery, reference, yesterday: /\b(yesterday|kal)\b/i.test(raw) };
+}
+
+// ---------------------------------------------------------------- leave
+
+const LEAVE_FILLER = new Set([
+  "leave", "leaves", "chhutti", "chutti", "chuttee", "request", "requests", "approve", "approved", "reject", "rejected", "accept", "manzoor", "manjoor", "decline", "refuse", "na",
+  "karo", "kar", "do", "de", "dedo", "ki", "ka", "ke", "ko", "the", "a", "an", "all", "sab", "sabhi", "saari", "sari", "saare", "every", "pending", "please", "pls", "of", "for", "hai", "ji", "student", "students", "wali", "wale",
+]);
+
+export function parseLeaveReview(text: string): { status: "approved" | "rejected"; all: boolean; nameQuery: string } {
+  const t = text.toLowerCase();
+  const status = /\b(reject|rejected|decline|refuse|na manzoor|namanzoor|mana)\b/.test(t) ? "rejected" : "approved";
+  const all = /\b(all|sab|sabhi|saari|sari|saare|every|pending wali|pending wale)\b|सब/.test(t);
+  const nameQuery = text.split(/[^A-Za-zऀ-ॿ]+/).filter((w) => w && !LEAVE_FILLER.has(w.toLowerCase())).join(" ").trim();
+  return { status, all, nameQuery };
+}
+
+const MONTHS: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+const addDays = (day: string, n: number) => { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+/** Every date written in the text, in order (YYYY-MM-DD, DD/MM[/YYYY], "5 dec", "dec 5"), plus aaj / kal / parso. */
+export function datesIn(text: string, today: string): string[] {
+  const out: { at: number; day: string }[] = [];
+  const year = Number(today.slice(0, 4));
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const push = (at: number, y: number, m: number, d: number) => {
+    if (m < 1 || m > 12 || d < 1 || d > 31) return;
+    let day = `${y}-${pad(m)}-${pad(d)}`;
+    // "5 jan" said in December means next January.
+    if (!Number.isNaN(Date.parse(day)) && day < addDays(today, -31) && y === year) day = `${y + 1}-${pad(m)}-${pad(d)}`;
+    out.push({ at, day });
+  };
+  for (const m of text.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) push(m.index!, Number(m[1]), Number(m[2]), Number(m[3]));
+  for (const m of text.matchAll(/\b(\d{1,2})[/.](\d{1,2})(?:[/.](\d{2,4}))?\b/g)) push(m.index!, m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : year, Number(m[2]), Number(m[1]));
+  for (const m of text.matchAll(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\b/gi)) push(m.index!, year, MONTHS[m[2]!.toLowerCase()]!, Number(m[1]));
+  for (const m of text.matchAll(/\b(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\s+(\d{1,2})\b/gi)) push(m.index!, year, MONTHS[m[1]!.toLowerCase()]!, Number(m[2]));
+  for (const m of text.matchAll(/\b(aaj|today|kal|tomorrow|parso|parson|day after tomorrow)\b|आज|कल|परसों/gi)) {
+    const w = m[0].toLowerCase();
+    out.push({ at: m.index!, day: /aaj|today|आज/.test(w) ? today : /parso|parson|day after|परसों/.test(w) ? addDays(today, 2) : addDays(today, 1) });
+  }
+  return out.sort((a, b) => a.at - b.at).map((x) => x.day);
+}
+
+/** "Kal ki chhutti chahiye, bimar hu" → tomorrow, reason "bimar hu". Missing parts come back null. */
+export function parseLeaveRequest(text: string, today: string): { start: string | null; end: string | null; reason: string | null } {
+  const days = datesIn(text, today);
+  const start = days[0] ?? null;
+  let end = days.length > 1 ? days[days.length - 1]! : start;
+  const count = text.match(/\b(\d{1,2})\s*(?:din|days?|दिन)\b/i);
+  if (start && count && days.length <= 1) end = addDays(start, Math.max(0, Math.min(30, Number(count[1])) - 1));
+  if (start && end && end < start) end = start;
+  const reasonM = text.match(/\b(?:because|kyunki|kyuki|kyoki|reason[:\s-]+|wajah|due to|as i am|as i have)\s+(.{3,})$/i)
+    ?? text.match(/[,.;-]\s*([^,.;]{5,})\s*$/)
+    ?? text.match(/\b(?:for|ke liye)\s+(.{5,})$/i);
+  let reason = reasonM?.[1]?.trim().replace(/[.!]+$/, "") ?? null;
+  if (reason && /^(leave|chhutti|chutti)\b/i.test(reason)) reason = null;
+  return { start, end, reason: reason && reason.length >= 5 ? reason.slice(0, 1000) : null };
+}
+
+/** "Aaj ki report", "daily report", "today's summary", "din bhar ka hisaab". */
+export function asksDailyReport(text: string) {
+  return /\b(daily|today'?s?|aaj|aaj ki|aaj ka|kal ki|yesterday'?s?|din)\b.*\b(report|summary|hisaab|hisab|update|status)\b|\b(report|summary)\b.*\b(today|aaj|daily|kal|yesterday)\b|रिपोर्ट/i.test(text)
+    && !/\b(how|kaise|kese|export|csv|download)\b/i.test(text);
+}
+
