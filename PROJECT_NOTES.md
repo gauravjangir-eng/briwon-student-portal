@@ -167,3 +167,12 @@ Regenerate types after a schema change with `npm run db:types`.
 - GPS check-in depends on the phone's location accuracy and the browser permission. Students who cannot check in can ask their trainer to mark them or file a correction.
 - The Playwright browser check used in development is not committed. Adding an end-to-end suite to CI is a good next step.
 - No CI workflow is set up yet. A GitHub Action running lint, typecheck, unit tests and the build would be cheap to add.
+
+## Join link, approvals and low points
+
+- **One link to share:** `<site>/join` (students), `/join?as=mentor`, `/join?as=admin`. Admin → Users & Access → **Join requests** shows the links with Copy / WhatsApp buttons. Links are built from `NEXT_PUBLIC_SITE_URL` (set it to the custom domain in Vercel), never a preview `vercel.app` address.
+- The public form saves to `access_requests` (service role only, honeypot, 5 per IP per hour, 60 per hour overall; one pending request per email). Admins get a notification, a red line on the dashboard and a badge in the menu.
+- **Approve:** the admin chooses Student (with batch), Mentor or Admin (needs a confirmation tick), an optional username and the password (generated, editable). The record and a working login are created at once; the WhatsApp/email message is shown once. Only for emails with no account or record yet. **Reject** creates nothing.
+- **Points bar:** the student dashboard shows course progress (classes held / scheduled) and points against `academy_settings.points_goal`, with a "points low, work more" hint below `low_points_threshold` (both in Settings → Points alerts).
+- **Low points alert:** `low_points_students()` (admin only) lists active students admitted 7+ days ago below the mark; the admin dashboard shows them, and `briwon-low-points-daily` (10:00 IST) notifies every admin once a day.
+- **Briwon AI punch:** "aaj ki punch kar do" punches in only when the request comes from an active academy network (Airtel/Jio, Settings → Attendance WiFi), whatever the check-in mode. In WiFi-only mode it punches at once; in GPS modes it shows the PUNCH IN card and the server checks the WiFi again.

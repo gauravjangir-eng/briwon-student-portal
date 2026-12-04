@@ -17,19 +17,21 @@ import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import { DeviceRequestButtons, ShareAccess, ToggleActive, type UserRow } from "./user-actions";
 import { MentorForm } from "./mentor-form";
 import { InviteForm } from "./invite-form";
+import { JoinRequests } from "./join-requests";
 
 export type SP = { tab?: string; q?: string; account?: string };
-export const USER_SECTIONS = ["admins", "mentors", "students", "invites", "devices"] as const;
+export const USER_SECTIONS = ["requests", "admins", "mentors", "students", "invites", "devices"] as const;
 export type UserSection = (typeof USER_SECTIONS)[number];
 export const sectionFrom = (v: string | undefined): UserSection => (USER_SECTIONS as readonly string[]).includes(v ?? "") ? (v as UserSection) : "students";
 const SECTION_HINT: Record<UserSection, string> = {
+  requests: "Share one link. People ask for access; you approve, choose Student, Mentor or Admin and set the password here.",
   admins: "People with full access to the portal. Invite admin turns an email into an admin account; they get a set-password link.",
   mentors: "Mentors get a Mentor ID and see only their batches. Invite them by email, or create the record first.",
   students: "Every student login. Invite one student, or add a whole class at once with Bulk add students.",
   invites: "Every portal account: who is invited, who has activated, and their username.",
   devices: "Students and mentors work on one device at a time. Allow or reject a new device here.",
 };
-export const SECTION_TITLE: Record<UserSection, string> = { admins: "Admins", mentors: "Mentors", students: "Students", invites: "Invites & activation", devices: "Device requests" };
+export const SECTION_TITLE: Record<UserSection, string> = { requests: "Join requests", admins: "Admins", mentors: "Mentors", students: "Students", invites: "Invites & activation", devices: "Device requests" };
 type Row = UserRow & { role: string; batches: string; invitation: ReturnType<typeof invitationStatus> };
 
 const STATUS_LABEL: Record<AccountStatus, [string, Tone]> = {
@@ -44,11 +46,12 @@ export async function UsersView({ sp, tab }: { sp: SP; tab: UserSection }) {
   const t = searchTerm(sp.q);
 
   // Device data is read even on the student / mentor tabs (for the device line and the request count).
-  const [{ data: statusRows, error: statusError }, batches, { data: deviceRows }, { data: requestRows }] = await Promise.all([
+  const [{ data: statusRows, error: statusError }, batches, { data: deviceRows }, { data: requestRows }, { count: joinCount }] = await Promise.all([
     supabase.rpc("admin_account_status"),
     batchOptions(supabase, user),
     supabase.from("account_devices").select("profile_id, label, bound_at, last_seen_at"),
     supabase.from("device_requests").select("id, profile_id, label, created_at").eq("status", "pending").order("created_at", { ascending: false }).limit(200),
+    supabase.from("access_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
   ]);
   const authInfo = new Map<string, AuthInfo>((statusRows ?? []).map((r) => [r.profile_id, r]));
   const devices = new Map((deviceRows ?? []).map((d) => [d.profile_id, d]));
@@ -60,7 +63,7 @@ export async function UsersView({ sp, tab }: { sp: SP; tab: UserSection }) {
 
   let rows: Row[] = [];
   let truncated = false;
-  if (tab === "devices" || tab === "invites" || tab === "admins") {
+  if (tab === "devices" || tab === "invites" || tab === "admins" || tab === "requests") {
     // handled below
   } else if (tab === "students") {
     let q = supabase.from("students")
@@ -151,7 +154,7 @@ export async function UsersView({ sp, tab }: { sp: SP; tab: UserSection }) {
           {canInvite && tab === "students" && (
             <Button asChild variant="outline"><Link href="/admin/users/bulk"><Users /> Bulk add students</Link></Button>
           )}
-          {tab === "admins" || tab === "invites" || tab === "devices" ? null : tab === "mentors"
+          {tab === "admins" || tab === "invites" || tab === "devices" || tab === "requests" ? null : tab === "mentors"
             ? <Dialog wide title="New mentor" description="A Mentor ID like BRI-M-2026-0001 is created automatically." trigger={<Button variant="outline"><UserPlus /> New mentor</Button>}><MentorForm batches={batches} canInvite={canInvite} /></Dialog>
             : <Button asChild variant="outline"><Link href="/admin/students/new"><UserPlus /> Full admission form</Link></Button>}
         </div>} />
@@ -167,11 +170,14 @@ export async function UsersView({ sp, tab }: { sp: SP; tab: UserSection }) {
             className={cn("flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-4 py-1.5 text-sm font-semibold", tab === k ? "bg-brand-700 text-white" : "text-muted hover:bg-brand-50")}>
             {SECTION_TITLE[k]}
             {k === "devices" && pending.length > 0 && <span className={cn("rounded-full px-1.5 text-xs", tab === k ? "bg-white text-brand-700" : "bg-amber-500 text-white")}>{pending.length}</span>}
+            {k === "requests" && (joinCount ?? 0) > 0 && <span className={cn("rounded-full px-1.5 text-xs", tab === k ? "bg-white text-brand-700" : "bg-amber-500 text-white")}>{joinCount}</span>}
           </Link>
         ))}
       </div>
 
-      {tab === "invites" || tab === "admins" ? (
+      {tab === "requests" ? (
+        <JoinRequests batches={batches} canInvite={canInvite} />
+      ) : tab === "invites" || tab === "admins" ? (
         <Card>
           <FilterBar q={sp.q} values={sp} placeholder="Name, username or email"
             filters={[{ name: "account", label: "Account", options: Object.entries(STATUS_LABEL).filter(([k]) => k !== "not_invited").map(([value, [label]]) => ({ value, label })) }]} />

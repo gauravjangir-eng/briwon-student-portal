@@ -8,6 +8,7 @@ import { Select, Textarea } from "@/components/ui/input";
 import { bulkAddStudents, type BulkResult } from "@/lib/actions/users";
 import { whatsappUrl } from "@/lib/access-message";
 import { cn } from "@/lib/utils";
+import { env } from "@/lib/env";
 
 type BatchOpt = { id: string; code: string; name: string; status: string; courses: { name: string } | null };
 type Mode = "credentials" | "invite";
@@ -22,7 +23,8 @@ export function BulkStudentsForm({ batches }: { batches: BatchOpt[] }) {
   const [text, setText] = useState("");
   const [results, setResults] = useState<BulkResult[] | null>(null);
   const [copied, setCopied] = useState<number | null>(null);
-  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  // The portal's public address (NEXT_PUBLIC_SITE_URL), not the address the admin happens to be on.
+  const origin = env.siteUrl;
 
   const readFile = async (f: File | undefined) => {
     if (!f) return;

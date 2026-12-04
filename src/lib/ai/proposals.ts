@@ -52,7 +52,7 @@ export const PAYMENT_METHODS = ["cash", "upi", "bank_transfer", "card_pos", "che
 
 export const recordPaymentInput = z.object({
   fee_id: guid,
-  amount: z.coerce.number().positive("Enter an amount above 0").max(10_000_000),
+  amount: z.coerce.number().positive("Enter an amount above 0").max(10_000_000, "The amount is too large"),
   paid_on: date,
   method: z.enum(PAYMENT_METHODS),
   reference_number: z.string().trim().max(80).regex(/^[A-Za-z0-9\-/ ]*$/, "Letters, numbers, dashes and slashes only").optional(),

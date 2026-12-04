@@ -50,6 +50,16 @@ export default async function SettingsPage() {
             <label className="flex items-start gap-2 text-sm sm:col-span-2"><input type="checkbox" name="single_device_login" defaultChecked={s.single_device_login ?? true} className="mt-0.5 size-4 accent-brand-700" /> <span>One device per account: students and mentors can use the portal on one phone or computer only. Signing in on another device needs an admin&apos;s approval (User management, Device requests). Admins are not limited.</span></label>
           </CardBody>
         </Card>
+        {/* Shown once the join-requests migration has added the columns. */}
+        {"low_points_threshold" in s && (
+          <Card>
+            <CardHeader title="Points alerts" description="Students below the low mark see a 'work more' message on their dashboard. Admins get one alert a day (10 AM) listing students admitted 7+ days ago who are below it." />
+            <CardBody className="grid gap-4 sm:grid-cols-2">
+              <N label="Low points mark" name="low_points_threshold" value={s.low_points_threshold} min={-1000} max={10000} hint="Below this, the student is flagged" />
+              <N label="Points goal" name="points_goal" value={s.points_goal} min={1} max={100000} hint="Full points bar on the student dashboard" />
+            </CardBody>
+          </Card>
+        )}
         <Card>
           <CardHeader title="GPS check-in" description="Students can check in only within this radius of the campus. Find coordinates by right-clicking the campus in Google Maps." />
           <CardBody className="grid gap-4 sm:grid-cols-4">

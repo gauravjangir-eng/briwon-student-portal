@@ -549,7 +549,7 @@ function inline(text: string, onNavigate: () => void): React.ReactNode[] {
 /** PUNCH IN from the chat: the same check-in as the dashboard card (location read once, only if the academy needs it). */
 async function punchIn(input: Record<string, unknown>) {
   const sessionId = String(input.session_id);
-  if (!input.needs_location) return checkIn(sessionId, null);
+  if (!input.needs_location) return checkIn(sessionId, null, "assistant");
   if (!("geolocation" in navigator)) throw new Error("Location is not supported in this browser. Use the PUNCH IN card on your Dashboard.");
   const coords = await new Promise<{ lat: number; lng: number; accuracy: number }>((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(
@@ -558,5 +558,5 @@ async function punchIn(input: Record<string, unknown>) {
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
     );
   });
-  return checkIn(sessionId, coords);
+  return checkIn(sessionId, coords, "assistant");
 }

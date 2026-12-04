@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { formatCurrency, formatDateTime, formatTime, humanize, pct } from "@/lib/utils";
 import { TodayAttendanceCard } from "./today-attendance";
 import { loadTodayAttendance } from "@/lib/today-attendance";
+import { courseProgress, pointsStatus } from "@/lib/points-status";
+import { ProgressBars } from "./progress-bars";
 
 export const metadata = { title: "My dashboard" };
 
@@ -31,7 +33,8 @@ export default async function StudentDashboard() {
   const todayP = loadTodayAttendance(supabase, user.studentId, en.batch_id);
   // Points load together with everything else (they used to wait until the rest had finished).
   const pointsP = pointsFor(supabase, user.studentId, 5);
-  const [elig, { data: next }, { data: assignments }, { data: subs }, { data: feedback }, { data: fee }, { data: internship }, { data: placements }, { data: ann }] = await Promise.all([
+  const head = { count: "exact" as const, head: true };
+  const [elig, { data: next }, { data: assignments }, { data: subs }, { data: feedback }, { data: fee }, { data: internship }, { data: placements }, { data: ann }, { count: sessionsTotal }, { count: sessionsDone }, st] = await Promise.all([
     eligibilityFor(supabase, en.id),
     supabase.from("class_sessions").select("id, title, starts_at, ends_at, location, meeting_url, status").eq("batch_id", en.batch_id).gte("ends_at", now).neq("status", "cancelled").order("starts_at").limit(3),
     supabase.from("assignments").select("id, title, deadline, is_required").eq("batch_id", en.batch_id).eq("status", "published").order("deadline"),
@@ -41,6 +44,10 @@ export default async function StudentDashboard() {
     supabase.from("internships").select("title, organization, progress_pct, status").eq("student_id", user.studentId).order("start_date", { ascending: false }).limit(1).maybeSingle(),
     placementsOf(supabase, user.studentId, user.preview),
     supabase.from("announcements").select("id, title, body, published_at").order("is_pinned", { ascending: false }).order("published_at", { ascending: false }).limit(2),
+    supabase.from("class_sessions").select("id", head).eq("batch_id", en.batch_id).neq("status", "cancelled"),
+    supabase.from("class_sessions").select("id", head).eq("batch_id", en.batch_id).neq("status", "cancelled").lt("ends_at", now),
+    // "*" keeps this working before the migration that adds the points settings.
+    supabase.from("academy_settings").select("*").eq("id", 1).maybeSingle(),
   ]);
   const [today, points] = await Promise.all([todayP, pointsP]);
   const submitted = new Set((subs ?? []).map((s) => s.assignment_id));
@@ -49,10 +56,16 @@ export default async function StudentDashboard() {
   const balance = fee ? Math.max(0, Number(fee.total_amount) - Number(fee.amount_paid) - Number(fee.waived_amount)) : 0;
   const att = elig?.metrics.attendance.pct ?? 0;
   const placement = placements?.[0];
+  const cfg = (st.data ?? {}) as { low_points_threshold?: number | null; points_goal?: number | null };
+  const goal = cfg.points_goal ?? 100;
+  const pStatus = pointsStatus(points.summary.balance, cfg.low_points_threshold ?? 10, goal);
   return (
     <>
       {/* The PUNCH IN card is for the student only, never for an admin previewing this panel. */}
       {!user.preview && <TodayAttendanceCard {...today} />}
+
+      <ProgressBars course={courseProgress(sessionsDone ?? 0, sessionsTotal ?? 0)} sessionsDone={sessionsDone ?? 0} sessionsTotal={sessionsTotal ?? 0}
+        balance={points.summary.balance} goal={goal} status={pStatus} />
 
       <div className="brand-gradient relative mb-6 overflow-hidden rounded-2xl p-6 text-white sm:p-8">
         <div className="grid-pattern absolute inset-0" aria-hidden />

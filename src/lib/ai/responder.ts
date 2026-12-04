@@ -13,6 +13,8 @@ import { PORTAL_KNOWLEDGE } from "./knowledge";
 import { asksForNumbers, bestMatch, guideEntries, isGreeting, isHowTo, isPersonal, isThanks, mergeEntries, rankEntries, visibleTo, type Role } from "./matcher";
 import type { Proposal } from "./proposals";
 import { buildProposal, cleanTerm } from "./tools";
+import { onAcademyWifi, WIFI_MESSAGES } from "@/lib/assistant-punch";
+import { checkIn } from "@/lib/actions/student";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 /** `navigate`: a portal page the chat panel opens by itself ("fees page kholo"). */
@@ -67,6 +69,11 @@ export async function respond(args: { text: string; user: CurrentUser; supabase:
       const r = await adminAction(supabase, action, text);
       if (r) return r;
     } else if (role === "trainer") {
+      // Mentors post to their own batches only (the save would refuse anything else): say so before the card.
+      const ann = action === "announcement" ? parseAnnouncement(text) : null;
+      if (ann && ann.audience !== "batch") {
+        return { text: "Mentors can post announcements to their own batch only. Say the batch code, for example: **FSWD-2026-A batch ke liye announcement: Kal class 11 baje hai**." };
+      }
       if (action === "award_points" || action === "mark_attendance" || action === "announcement" || action === "review_leave") {
         const r = await adminAction(supabase, action, text);
         if (r) return r;
@@ -399,10 +406,20 @@ async function studentPunch(supabase: Supabase, user: CurrentUser): Promise<Repl
   const openBefore = st.checkin_opens_before_min * 60000;
   const open = (sessions ?? []).find((s) => !marked.has(s.id) && now >= new Date(s.starts_at).getTime() - openBefore && now <= new Date(s.ends_at).getTime());
   if (!open) return studentToday(supabase, user, true);
-  const needsLocation = st.checkin_network_mode !== "wifi";
-  const wifi = (st.checkin_network_mode ?? "off") !== "off";
-  return card(supabase, "punch_in", { session_id: open.id, needs_location: needsLocation },
-    `Check-in is open for **${open.title}**.${wifi ? " Make sure you are on the **Briwon WiFi**." : ""} Press **PUNCH IN** (or say "haan").`);
+  // Briwon AI punches in only from the Briwon WiFi (Airtel / Jio), whatever the check-in mode.
+  const wifi = await onAcademyWifi();
+  if (wifi !== "yes") return { text: WIFI_MESSAGES[wifi] };
+  const needsLocation = st.checkin_network_mode === "off" || st.checkin_network_mode === "wifi_and_gps";
+  if (!needsLocation) {
+    // Nothing to read from the phone: punch in right away.
+    const r = await checkIn(open.id, null, "assistant");
+    const saved = r.data as { status?: string | null; check_in_at?: string | null; code?: string | null } | undefined;
+    if (r.ok) return { text: `Done! You are punched in for **${open.title}**: **${humanize(saved?.status ?? "present")}**${saved?.check_in_at ? ` at ${formatTime(saved.check_in_at)}` : ""}. Have a good class!` };
+    if (saved?.code === "duplicate") return { text: `You are already punched in for **${open.title}**${saved.check_in_at ? ` (at ${formatTime(saved.check_in_at)})` : ""}.` };
+    return { text: `I couldn't punch you in: ${r.message ?? "please try again."}` };
+  }
+  return card(supabase, "punch_in", { session_id: open.id, needs_location: true },
+    `You are on the **Briwon WiFi** and check-in is open for **${open.title}**. Press **PUNCH IN** (or say "haan"); your location is read once.`);
 }
 
 async function studentLeave(supabase: Supabase, text: string): Promise<Reply> {

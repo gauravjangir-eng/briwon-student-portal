@@ -17,8 +17,9 @@ jobs:
     steps:
       - name: Ping the portal
         env:
-          SITE: https://briwon-student-portal.vercel.app
+          # Set a repository variable SITE_URL (e.g. https://portal.example.com) after moving to a custom domain.
+          SITE: ${{ vars.SITE_URL || 'https://briwon-student-portal.vercel.app' }}
         run: |
           for path in /api/health /login; do
-            curl -s -o /dev/null --max-time 20 -w "$path %{http_code} %{time_total}s\n" "$SITE$path" || true
+            curl -sL -o /dev/null --max-time 20 -w "$path %{http_code} %{time_total}s\n" "$SITE$path" || true
           done
