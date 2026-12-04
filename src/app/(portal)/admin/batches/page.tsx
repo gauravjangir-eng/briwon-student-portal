@@ -23,7 +23,7 @@ export default async function BatchesPage({ searchParams }: { searchParams: Prom
     courseOptions(supabase, false),
     supabase.from("trainers").select("id, full_name").eq("status", "active").order("full_name"),
   ]);
-  let q = supabase.from("batches").select("*, courses(name), batch_trainers(trainers(full_name)), enrollments(status)").order("start_date", { ascending: false });
+  let q = supabase.from("batches").select("*, courses(name), batch_trainers(trainers(full_name)), enrollments(status, students(archived_at))").order("start_date", { ascending: false });
   if (sp.status) q = q.eq("status", sp.status);
   if (sp.course) q = q.eq("course_id", sp.course);
   if (sp.q) q = q.or(`code.ilike.%${sp.q.replace(/[%,()]/g, "")}%,name.ilike.%${sp.q.replace(/[%,()]/g, "")}%`);
@@ -42,7 +42,7 @@ export default async function BatchesPage({ searchParams }: { searchParams: Prom
             <THead><TR><TH>Batch</TH><TH>Course</TH><TH>Schedule</TH><TH>Dates</TH><TH>Trainer</TH><TH>Seats</TH><TH>Status</TH></TR></THead>
             <TBody>
               {batches.map((b) => {
-                const enrolled = (b.enrollments ?? []).filter((e) => e.status === "active").length;
+                const enrolled = (b.enrollments ?? []).filter((e) => e.status === "active" && !e.students?.archived_at).length;
                 return (
                   <TR key={b.id}>
                     <TD><Link href={`/admin/batches/${b.id}`} className="font-semibold hover:text-brand-600">{b.code}</Link><p className="text-xs text-muted">{b.name}</p></TD>
