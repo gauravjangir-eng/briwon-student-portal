@@ -10,6 +10,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export type SpeechLang = "hi-IN" | "en-IN";
 
+/** Send the question after this much silence once something was said. */
+export const SEND_AFTER_PAUSE_MS = 2200;
+/** Give up when nothing at all is said for this long. */
+const NOTHING_SAID_MS = 15000;
+/** Hard limit for one question. */
+const MAX_SESSION_MS = 60000;
+
 // Minimal types: SpeechRecognition is not in TypeScript's DOM library yet.
 type RecognitionResult = { isFinal: boolean; 0: { transcript: string } };
 type RecognitionEvent = { resultIndex: number; results: ArrayLike<RecognitionResult> };
@@ -64,44 +71,99 @@ export function useSpeech(lang: SpeechLang, handlers: { onInterim: (text: string
   latest.current = handlers;
 
   useEffect(() => { setSupported(recognitionCtor() !== null); }, []);
-  useEffect(() => () => rec.current?.abort(), []);
+  useEffect(() => () => { if (session.current?.timer) clearTimeout(session.current.timer); session.current = null; rec.current?.abort(); }, []);
 
-  const start = useCallback(() => {
+  // One listening session can span several recognition runs: browsers end a run after a short
+  // pause (or ~8 s of silence), so it is restarted until the person has said something and then
+  // paused for SEND_AFTER_PAUSE_MS, presses stop, or MAX_SESSION_MS passes.
+  const session = useRef<{ text: string; interim: string; stopped: boolean; timer: ReturnType<typeof setTimeout> | null; startedAt: number; lastHeard: number } | null>(null);
+
+  const finish = useCallback(() => {
+    const s = session.current;
+    if (!s) return;
+    session.current = null;
+    if (s.timer) clearTimeout(s.timer);
+    const r = rec.current;
+    rec.current = null;
+    try { r?.stop(); } catch {}
+    setListening(false);
+    const text = `${s.text} ${s.interim}`.replace(/\s+/g, " ").trim();
+    if (text) latest.current.onFinal(text);
+  }, []);
+
+  const run = useCallback(() => {
     const Ctor = recognitionCtor();
-    if (!Ctor || rec.current) return;
+    const s = session.current;
+    if (!Ctor || !s) return;
     const r = new Ctor();
     r.lang = lang;
-    r.continuous = false; // stops by itself after a pause, then the text is sent
+    r.continuous = true;
     r.interimResults = true;
     r.maxAlternatives = 1;
-    let finalText = "";
+    let committed = "";
     r.onresult = (e) => {
+      const cur = session.current;
+      if (!cur) return;
       let interim = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const res = e.results[i]!;
-        if (res.isFinal) finalText += res[0].transcript;
+        if (res.isFinal) committed += ` ${res[0].transcript}`;
         else interim += res[0].transcript;
       }
-      latest.current.onInterim(`${finalText}${interim}`.trim());
+      cur.interim = `${committed} ${interim}`.trim();
+      cur.lastHeard = Date.now();
+      latest.current.onInterim(`${cur.text} ${cur.interim}`.replace(/\s+/g, " ").trim());
+      // Send once the person pauses; any new word restarts the wait.
+      if (cur.timer) clearTimeout(cur.timer);
+      cur.timer = setTimeout(finish, SEND_AFTER_PAUSE_MS);
     };
-    r.onerror = (e) => setError(speechErrorMessage(e.error));
+    r.onerror = (e) => {
+      // "no-speech" and "aborted" just end this run; onend restarts it.
+      if (e.error === "no-speech" || e.error === "aborted") return;
+      const cur = session.current;
+      if (cur) cur.stopped = true;
+      setError(speechErrorMessage(e.error));
+    };
     r.onend = () => {
+      const cur = session.current;
+      if (!cur || rec.current !== r) return;
+      cur.text = `${cur.text} ${cur.interim}`.trim();
+      cur.interim = "";
       rec.current = null;
-      setListening(false);
-      const text = finalText.trim();
-      if (text) latest.current.onFinal(text);
+      const tooLong = Date.now() - cur.startedAt > MAX_SESSION_MS;
+      const quietTooLong = !cur.text && Date.now() - cur.startedAt > NOTHING_SAID_MS;
+      if (cur.stopped || tooLong || quietTooLong) {
+        if (quietTooLong && !cur.stopped) setError(speechErrorMessage("no-speech"));
+        finish();
+      } else if (cur.text && Date.now() - cur.lastHeard >= SEND_AFTER_PAUSE_MS) finish();
+      else run(); // the browser stopped early: keep listening
     };
-    setError(null);
     try {
       r.start();
       rec.current = r;
-      setListening(true);
     } catch {
       setError("Voice input couldn't start. Please try again.");
+      session.current = null;
+      setListening(false);
     }
-  }, [lang]);
+  }, [lang, finish]);
 
-  const stop = useCallback(() => { rec.current?.stop(); }, []);
+  const start = useCallback(() => {
+    if (!recognitionCtor() || session.current) return;
+    setError(null);
+    const now = Date.now();
+    session.current = { text: "", interim: "", stopped: false, timer: null, startedAt: now, lastHeard: now };
+    setListening(true);
+    run();
+  }, [run]);
+
+  /** Stop button: send what was heard so far. */
+  const stop = useCallback(() => {
+    const s = session.current;
+    if (!s) return;
+    s.stopped = true;
+    finish();
+  }, [finish]);
 
   return { supported, listening, error, start, stop };
 }
