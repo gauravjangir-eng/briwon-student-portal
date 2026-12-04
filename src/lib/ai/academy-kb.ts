@@ -608,8 +608,8 @@ Ask the Academy Admin if you changed your phone.`,
     related: ["attendance-rules", "attendance-correction", "my-attendance"],
     answer: `To mark today's attendance:
 
-1. Log in and open your [Dashboard](/student). The **Mark Today's Attendance** card is at the top.
-2. When check-in is open (from a few minutes before class), tap **Mark attendance**.
+1. Log in. A **PUNCH IN** popup opens right away when a class is on (you can also use the **Mark Today's Attendance** card at the top of your [Dashboard](/student)).
+2. When check-in is open (from a few minutes before class), tap **PUNCH IN**.
 3. Allow location when the browser asks (it is read **once**, only when you tap; you are never tracked). If the academy uses WiFi attendance, connect to the **Briwon WiFi** first.
 4. The card then shows your status (Present or Late) and check-in time.
 

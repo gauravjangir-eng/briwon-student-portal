@@ -7,7 +7,7 @@ import { academyLocalToIso, formatCurrency, formatDate, formatDateTime, formatTi
 import { ACADEMY_CONTACT, BUILTIN_KB, type KbAudience, type KbEntry } from "./academy-kb";
 import { attendanceDate, detectAction, draftTrainerQuestion, parseAdmission, parseAnnouncement, parsePointsCommand, planAttendance } from "./commands";
 import { PORTAL_KNOWLEDGE } from "./knowledge";
-import { bestMatch, guideEntries, isGreeting, isHowTo, isPersonal, isThanks, mergeEntries, rankEntries, visibleTo, type Role } from "./matcher";
+import { asksForNumbers, bestMatch, guideEntries, isGreeting, isHowTo, isPersonal, isThanks, mergeEntries, rankEntries, visibleTo, type Role } from "./matcher";
 import type { Proposal } from "./proposals";
 import { buildProposal, cleanTerm } from "./tools";
 
@@ -62,7 +62,7 @@ export async function respond(args: { text: string; user: CurrentUser; supabase:
     }
   }
 
-  if (role === "admin" && /\b(dashboard|metrics|numbers|stats|statistics|summary|overview|what should i do next|aaj kya karna|kya pending|pending kya)\b/i.test(text) && !isHowTo(text.replace(/explain/i, ""))) {
+  if (role === "admin" && ((/\b(dashboard|metrics|numbers|stats|statistics|summary|overview|what should i do next|aaj kya karna|kya pending|pending kya)\b/i.test(text) && !isHowTo(text.replace(/explain/i, ""))) || asksForNumbers(text))) {
     return adminMetrics(supabase);
   }
 

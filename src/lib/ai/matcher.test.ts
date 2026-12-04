@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BUILTIN_KB } from "./academy-kb";
 import { PORTAL_KNOWLEDGE } from "./knowledge";
-import { bestMatch, guideEntries, isGreeting, isHowTo, isPersonal, mergeEntries, normalize } from "./matcher";
+import { asksForNumbers, bestMatch, guideEntries, isGreeting, isHowTo, isPersonal, mergeEntries, normalize } from "./matcher";
 
 const ALL = [...BUILTIN_KB, ...guideEntries(PORTAL_KNOWLEDGE)];
 const slugFor = (q: string, role: "admin" | "trainer" | "student" = "student") => bestMatch(q, ALL, role).best?.entry.slug ?? null;
@@ -73,5 +73,14 @@ describe("Briwon Academy knowledge base", () => {
     expect(isPersonal("How do I submit an assignment?")).toBe(false);
     expect(isGreeting("Hello")).toBe(true);
     expect(isGreeting("hello what is seo")).toBe(false);
+  });
+});
+
+describe("asksForNumbers", () => {
+  it("treats count and pending-fee questions as live numbers", () => {
+    for (const q of ["How many students are there?", "kitne students hai", "Show me pending fees", "outstanding fees", "fees kitni baaki hai", "total batches"]) expect(asksForNumbers(q), q).toBe(true);
+  });
+  it("leaves how-to and course questions to the knowledge base", () => {
+    for (const q of ["How do I record a fee payment?", "What is the course fee?", "How many months is the program?", "attendance kaise lagaye?"]) expect(asksForNumbers(q), q).toBe(false);
   });
 });

@@ -164,6 +164,14 @@ export function isHowTo(text: string) {
   return /\b(how|kaise|kese|kaisey|steps?|process|procedure|explain|samjhao|guide|tarika|kya hai|what is|what are|meaning|matlab)\b|कैसे|क्या है/i.test(text);
 }
 
+/** Admin asks for live numbers ("how many students", "pending fees kitni hai"), not how a page works. */
+export function asksForNumbers(text: string) {
+  const t = text.toLowerCase();
+  if (/\b(course|program|programme)\b/.test(t)) return false;
+  if (/\b(how many|kitne|kitni|kitna|total|count|number of)\b|कितने|कितनी/.test(t)) return true;
+  return /\b(pending|outstanding|overdue|due|baaki|baki|collected|collection)\b/.test(t) && /\b(fees?|payments?)\b|फीस/.test(t) && !/\b(how (do|to|can)|kaise)\b/.test(t);
+}
+
 /** True when the message is about the person's own records ("my attendance", "meri fees"). */
 export function isPersonal(text: string) {
   return /\b(my|mine|meri|mera|mere|mujhe|mujhko|i have|have i|am i|do i have|apni|apna|apne)\b|मेरी|मेरा|मेरे|मुझे/i.test(text);

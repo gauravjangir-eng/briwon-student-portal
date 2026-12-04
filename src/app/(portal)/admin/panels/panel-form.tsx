@@ -20,7 +20,8 @@ export function PanelForm({ kind, people }: { kind: "student" | "trainer"; peopl
     <form action={action} className="space-y-3">
       <input type="hidden" name="kind" value={kind} />
       <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={kind === "student" ? "Search name, Student ID or batch" : "Search name or Mentor ID"} aria-label={`Search ${label}s`} />
-      <Select name="id" defaultValue="" aria-label={`Choose a ${label}`} required>
+      {/* Only one match (e.g. one mentor, or a search that finds one person): pick it, so one tap opens the panel. */}
+      <Select key={list.length === 1 ? list[0]!.id : "many"} name="id" defaultValue={list.length === 1 ? list[0]!.id : ""} aria-label={`Choose a ${label}`} required>
         <option value="" disabled>{list.length ? `Choose a ${label} (${list.length})` : `No ${label} matches`}</option>
         {list.map((p) => <option key={p.id} value={p.id}>{p.name}{p.code ? ` · ${p.code}` : ""}{p.group ? ` · ${p.group}` : ""}</option>)}
       </Select>
