@@ -6,6 +6,7 @@ import { PUNCH_PROMPT_COOKIE } from "@/lib/punch";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { clientIpFromHeaders } from "@/lib/network";
+import { onAcademyWifi, WIFI_MESSAGES } from "@/lib/assistant-punch";
 import { studentSelfSchema } from "@/lib/validation";
 import { takeFile } from "@/lib/storage";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
@@ -13,8 +14,16 @@ import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
 type Prev = ActionResult | null;
 const nul = <T,>(v: T | undefined) => (v ?? null) as T;
 
-export async function checkIn(sessionId: string, coords: { lat: number; lng: number; accuracy: number } | null): Promise<ActionResult> {
+/**
+ * Student check-in. via "assistant": Briwon AI punching in for the student, which is allowed only from
+ * the Briwon academy WiFi (checked on the server from the request's IP), whatever the check-in mode.
+ */
+export async function checkIn(sessionId: string, coords: { lat: number; lng: number; accuracy: number } | null, via?: "assistant"): Promise<ActionResult> {
   const user = await requireStudent();
+  if (via === "assistant") {
+    const wifi = await onAcademyWifi();
+    if (wifi !== "yes") return { ok: false, message: WIFI_MESSAGES[wifi].replace(/\*\*/g, ""), data: { code: "not_on_network" } };
+  }
   const parsed = z.object({ sessionId: z.guid(), coords: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), accuracy: z.number().min(0).max(100000) }).nullable() })
     .safeParse({ sessionId, coords });
   if (!parsed.success) return fail("We could not read your location. Please try again.");

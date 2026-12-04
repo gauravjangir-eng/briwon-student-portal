@@ -1,12 +1,12 @@
 import {
   Award, BarChart3, Coins, BookOpen, Briefcase, CalendarDays, CalendarCheck, ClipboardCheck, ClipboardList, FileText, FolderKanban,
-  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Wallet, Layers, Plane, IdCard, Building2, Gift, MailCheck, Smartphone, UsersRound, Eye,
+  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Wallet, Layers, Plane, IdCard, Building2, Gift, MailCheck, Smartphone, UsersRound, Eye, Inbox,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/auth";
 
 /** Counts shown as a small badge next to a menu entry (e.g. pending points requests). */
-export type NavBadges = Partial<Record<"pointsRequests", number>>;
+export type NavBadges = Partial<Record<"pointsRequests" | "joinRequests", number>>;
 export type NavItem = { href: string; label: string; icon: LucideIcon; badgeKey?: keyof NavBadges };
 /** `highlight` gives the group an accent colour so it stands out in the menu. */
 export type NavSection = { title?: string; highlight?: boolean; items: NavItem[] };
@@ -15,6 +15,7 @@ export const NAV: Record<Role, NavSection[]> = {
   admin: [
     { items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }] },
     { title: "Users & Access", items: [
+      { href: "/admin/users/requests", label: "Join Requests", icon: Inbox, badgeKey: "joinRequests" },
       { href: "/admin/users/admins", label: "Admins", icon: ShieldCheck },
       { href: "/admin/users/mentors", label: "Mentors", icon: UserSquare2 },
       { href: "/admin/users/students", label: "Students", icon: Users },

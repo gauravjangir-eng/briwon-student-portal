@@ -75,6 +75,8 @@ export default async function AdminDashboard() {
         <Suspense fallback={<PanelSkeleton />}><AlertsPanel supabase={supabase} /></Suspense>
       </div>
 
+      <Suspense fallback={null}><LowPointsPanel supabase={supabase} /></Suspense>
+
       <div className="grid gap-6 xl:grid-cols-3">
         <Suspense fallback={<PanelSkeleton className="xl:col-span-2" />}><AttendancePanel supabase={supabase} /></Suspense>
         <Suspense fallback={<PanelSkeleton />}><FeesPanel supabase={supabase} /></Suspense>
@@ -251,6 +253,28 @@ async function AlertsPanel({ supabase }: { supabase: DB }) {
         </ul>
       )}
     </Panel>
+  );
+}
+
+/** Students below the low points mark (Settings → Points alerts), admitted 7+ days ago. Hidden when there are none. */
+async function LowPointsPanel({ supabase }: { supabase: DB }) {
+  const { data, error } = await supabase.rpc("low_points_students", { p_limit: 12 });
+  if (error || !data?.length) return null;
+  return (
+    <section id="low-points" className="scroll-mt-20">
+      <Panel title="Students with low points" description="They need attention: talk to them about attendance and submissions." action={<PanelLink href="/admin/points">Points</PanelLink>} bodyClassName="p-3">
+        <ul className="grid gap-1 sm:grid-cols-2 xl:grid-cols-3">
+          {data.map((s) => (
+            <li key={s.student_id}>
+              <Link href={`/students/${s.student_id}`} className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-canvas">
+                <span className={cn("grid h-8 min-w-10 place-items-center rounded-lg px-2 text-sm font-bold tabular-nums", s.balance < 0 ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800")}>{s.balance}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-ink">{s.full_name}</span><span className="block font-mono text-xs text-muted">{s.student_code}</span></span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Panel>
+    </section>
   );
 }
 

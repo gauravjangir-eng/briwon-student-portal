@@ -302,6 +302,9 @@ export const settingsSchema = z.object({
   grade_pass_pct: z.coerce.number().min(0).max(100),
   certificate_signatory_name: z.string().min(2).max(120),
   certificate_signatory_title: z.string().min(2).max(120),
+  // Points alerts (optional so the form still saves before the join-requests migration adds them)
+  low_points_threshold: z.coerce.number().int().min(-1000).max(10000).optional(),
+  points_goal: z.coerce.number().int().min(1).max(100000).optional(),
 }).refine((v) => v.late_until_min > v.present_until_min, { message: "Must be greater than the 'present' window", path: ["late_until_min"] })
   .refine((v) => v.weight_assignments + v.weight_projects + v.weight_final_assessment === 100, { message: "Weights must add up to 100", path: ["weight_final_assessment"] })
   .refine((v) => v.grade_distinction_pct > v.grade_merit_pct && v.grade_merit_pct > v.grade_pass_pct, { message: "Distinction > Merit > Pass", path: ["grade_pass_pct"] });
@@ -403,3 +406,38 @@ export const referralUpdateSchema = z.object({
   status: z.enum(REFERRAL_STATUSES),
   admin_note: z.string().max(1000).optional(),
 });
+
+// ---- Join requests (/join) ----
+export const JOIN_ROLES = ["student", "mentor", "admin"] as const;
+
+/** Public form behind the shareable /join link. */
+export const joinRequestSchema = z.object({
+  full_name: z.string("Enter your full name").min(2, "Enter your full name").max(120),
+  email: z.email("Enter a valid email").transform((v) => v.toLowerCase()),
+  phone,
+  requested_role: z.enum(JOIN_ROLES).default("student"),
+  course_id: z.guid().optional(),
+  message: z.string().max(1000).optional(),
+  // Honeypot: real people never see or fill this field.
+  website: z.string().max(0).optional(),
+});
+
+const loginUsername = z.string().trim().toLowerCase()
+  .regex(/^[a-z0-9][a-z0-9._]{2,31}$/, "3 to 32 characters: small letters, numbers, dot or underscore; start with a letter or number");
+const loginPassword = z.string().min(8, "Use at least 8 characters").max(72, "At most 72 characters").regex(/[A-Za-z]/, "Include a letter").regex(/\d/, "Include a number");
+
+/** Admin → Join requests → Approve: the admin picks the role, the batch (students) and the password. */
+export const approveJoinSchema = z.object({
+  id: z.guid(),
+  role: z.enum(JOIN_ROLES, "Choose the access to give"),
+  batch_id: z.preprocess((v) => (v === "" ? undefined : v), z.guid().optional()),
+  username: z.preprocess((v) => (v === "" ? undefined : v), loginUsername.optional()),
+  password: loginPassword,
+  must_change: z.string().optional(),
+  confirm_admin: z.string().optional(),
+}).superRefine((v, ctx) => {
+  if (v.role === "student" && !v.batch_id) ctx.addIssue({ code: "custom", path: ["batch_id"], message: "Choose the student's batch" });
+  if (v.role === "admin" && v.confirm_admin !== "on") ctx.addIssue({ code: "custom", path: ["confirm_admin"], message: "Tick the box to confirm full admin access" });
+});
+
+export const rejectJoinSchema = z.object({ id: z.guid(), reason: z.string().max(500).optional() });
