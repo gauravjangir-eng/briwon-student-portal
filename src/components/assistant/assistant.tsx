@@ -393,7 +393,7 @@ export function BriwonAssistant({ firstName, role = "admin" }: { firstName: stri
       >
         {speech.listening && (
           <p role="status" className="mb-2 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700">
-            <span className="size-2 animate-pulse rounded-full bg-red-500" aria-hidden /> Listening ({lang === "hi-IN" ? "Hindi" : "English"})… speak now, it sends when you stop.
+            <span className="size-2 animate-pulse rounded-full bg-red-500" aria-hidden /> Listening ({lang === "hi-IN" ? "Hindi" : "English"})… speak now, it sends when you pause.
           </p>
         )}
         {speech.error && !speech.listening && <p role="alert" className="mb-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-900">{speech.error}</p>}
