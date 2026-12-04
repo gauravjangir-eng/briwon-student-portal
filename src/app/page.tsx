@@ -5,6 +5,10 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser, homeFor } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { HashSession } from "./auth/callback/hash-session";
+import { Fraunces } from "next/font/google";
+import { CourseJourney } from "@/components/course-journey/course-journey";
+
+const serif = Fraunces({ subsets: ["latin"], variable: "--font-serif-display", weight: ["500", "600"], display: "swap" });
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   // A password-reset link lands here (with ?code=…) when its address is not on Supabase's
@@ -21,7 +25,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
     { icon: ShieldCheck, title: "Private by design", text: "Role-based access and row-level security on every record." },
   ];
   return (
-    <div className="min-h-dvh bg-white">
+    <div className={`min-h-dvh bg-white ${serif.variable}`}>
       {/* Email links fall back to the homepage when their address is not on Supabase's allow list. */}
       <HashSession next="/set-password" passive />
       <header className="brand-gradient relative overflow-hidden text-white">
@@ -58,6 +62,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
             </div>
           ))}
         </div>
+        <section id="courses" aria-labelledby="courses-heading" className="mt-20 scroll-mt-8">
+          <div className="mb-8 max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-600">Programmes</p>
+            <h2 id="courses-heading" className="mt-2 font-serif text-3xl font-semibold text-brand-950 sm:text-4xl">Six levels, one clear path</h2>
+            <p className="mt-3 text-muted">Pick a level to see what it covers, how long it takes and what it costs.</p>
+          </div>
+          <CourseJourney exploreHref={user ? homeFor(user.role) : "/login"} />
+        </section>
       </main>
       <footer className="border-t border-line py-8 text-center text-sm text-muted">© {new Date().getFullYear()} Briwon Academy. All rights reserved.</footer>
     </div>
