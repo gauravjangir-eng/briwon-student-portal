@@ -13,6 +13,9 @@ export type AccessInfo = {
   setupLink?: string | null;
   /** Mentor ID or Student ID */
   code?: string | null;
+  /** Login made right away by the portal: username and temporary password */
+  username?: string | null;
+  password?: string | null;
 };
 
 export const ACCESS_SUBJECT = "Aapko Briwon Academy portal ka access diya gaya hai";
@@ -26,6 +29,12 @@ export function accessMessage(a: AccessInfo): string {
     `Aapko Briwon Academy portal ka ${roleLabel(a.kind)} access diya gaya hai.`,
     "",
   ];
+  if (a.password) {
+    lines.push(`Login: ${a.loginUrl}`, `Username: ${a.username ?? ""}`, `Password: ${a.password}`);
+    if (a.code) lines.push(`${roleLabel(a.kind)} ID: ${a.code}`);
+    lines.push("", "Pehli baar login karne par apna naya password set karein.", "", "Koi problem ho to academy office se contact karein.", "Briwon Academy");
+    return lines.join("\n");
+  }
   if (a.setupLink) {
     lines.push("1. Account activate karne ke liye yeh link kholein aur \"Activate my account\" dabayein. Aapka username aur password wahin ban jayega (link sirf ek baar chalega):", a.setupLink, "", `2. Uske baad yahan login karein: ${a.loginUrl}`);
   } else {

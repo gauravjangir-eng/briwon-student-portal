@@ -17,6 +17,10 @@ export type AccessShareData = {
   phone: string | null;
   email: string;
   name: string;
+  /** Login created right away: username and temporary password (shown once) */
+  username?: string | null;
+  password?: string | null;
+  code?: string | null;
 };
 
 export const accessFrom = (s: ActionResult | null | undefined): AccessShareData | null =>
@@ -40,11 +44,23 @@ export function AccessPanel({ access }: { access: AccessShareData }) {
   };
   return (
     <div className="space-y-3 rounded-xl border border-green-200 bg-green-50 p-3">
-      <p className="text-sm font-semibold text-green-900">
-        {access.emailed ? `Access email sent to ${access.email}.` : `No email went out yet. Send ${name} the message below.`}
-      </p>
+      {access.password ? (
+        <>
+          <p className="text-sm font-semibold text-green-900">Login ready. {name} can sign in right now with:</p>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg border border-green-200 bg-white p-3 text-sm">
+            <dt className="text-muted">Username</dt><dd className="font-mono font-semibold">{access.username ?? access.email}</dd>
+            <dt className="text-muted">Password</dt><dd className="font-mono font-semibold">{access.password}</dd>
+            {access.code && <><dt className="text-muted">ID</dt><dd className="font-mono">{access.code}</dd></>}
+          </dl>
+          <p className="text-xs text-amber-900">This password is shown <b>only now</b>. Send it on WhatsApp before closing. They choose their own password at first sign-in.</p>
+        </>
+      ) : (
+        <p className="text-sm font-semibold text-green-900">
+          {access.emailed ? `Access email sent to ${access.email}.` : `No email went out yet. Send ${name} the message below.`}
+        </p>
+      )}
       <p className="text-xs text-green-900">
-        {access.phone ? "Send the same message on WhatsApp too: it opens WhatsApp with the message ready, you only press Send." : "No phone number saved, so WhatsApp will ask whom to send it to."}
+        {access.phone ? `${access.password ? "Send the login" : "Send the same message"} on WhatsApp: it opens WhatsApp with the message ready, you only press Send.` : "No phone number saved, so WhatsApp will ask whom to send it to."}
       </p>
       <textarea readOnly value={access.text} rows={7} aria-label="Access message" onFocus={(e) => e.currentTarget.select()}
         className="w-full rounded-lg border border-line bg-white p-2 text-xs" />

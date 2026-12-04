@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
-import { accessForExistingAccount, findExistingAccount, overLinkLimit, portalLink, sendInvite, sendResetEmail, setPasswordRedirect, staffEmailMessage } from "@/lib/invites";
+import { accessForExistingAccount, createLoginNow, findExistingAccount, overLinkLimit, portalLink, sendInvite, sendResetEmail, setPasswordRedirect, staffEmailMessage } from "@/lib/invites";
 import { accountTargetSchema, inviteUserSchema, mentorSchema } from "@/lib/validation";
 import { admitStudent } from "./admin";
 import { todayInAcademy } from "@/lib/utils";
@@ -146,6 +146,29 @@ export async function createSetupLink(_: Prev, formData: FormData): Promise<Acti
   return ok("Setup link created. It works once and expires; share it only with this person.", { link });
 }
 
+/**
+ * "Create username & password" in Login & access: a working login right now for someone who has not
+ * started using their account (no account yet, or an invitation that was never opened). The temporary
+ * password is shown to the admin once; the person sets their own at first sign-in. Never offered for
+ * accounts already in use, so an admin cannot take over an active account (those get a reset link).
+ */
+export async function generateLogin(_: Prev, formData: FormData): Promise<ActionResult> {
+  await requireRole("admin");
+  const parsed = parseForm(accountTargetSchema, formData);
+  if (parsed.error) return parsed.error;
+  if (!hasServiceRoleKey()) return fail("This needs SUPABASE_SERVICE_ROLE_KEY on the server.");
+  const r = await loadRecord(parsed.data);
+  if (!r) return fail("User not found.");
+  if (r.profile_id) {
+    const { data, error } = await createAdminClient().auth.admin.getUserById(r.profile_id);
+    if (error || !data.user) return fail("Could not read this account.");
+    if (data.user.last_sign_in_at) return fail("This person already uses their account. Send a password reset link instead.");
+    const { data: prof } = await createAdminClient().from("profiles").select("is_active").eq("id", r.profile_id).maybeSingle();
+    if (prof && !prof.is_active) return fail("This account is deactivated. Activate it first.");
+  }
+  return createLoginNow(r.email, r.full_name, { kind: parsed.data.kind, code: r.code, phone: r.phone });
+}
+
 /** Switches portal access on or off. Records are not affected. */
 export async function setUserActive(_: Prev, formData: FormData): Promise<ActionResult> {
   const me = await requireRole("admin");
@@ -202,8 +225,14 @@ export async function inviteUser(_: Prev, formData: FormData): Promise<ActionRes
 
   if (v.role === "mentor") {
     const fd = new FormData();
-    fd.set("full_name", v.full_name); fd.set("email", v.email); if (v.phone) fd.set("phone", v.phone); fd.set("send_invite", "on");
-    return createMentor(null, fd);
+    fd.set("full_name", v.full_name); fd.set("email", v.email); if (v.phone) fd.set("phone", v.phone);
+    fd.set("send_invite", v.login === "invite" ? "on" : "");
+    const res = await createMentor(null, fd);
+    if (!res.ok || v.login === "invite") return res;
+    const supabase = await createClient();
+    const { data: t } = await supabase.from("trainers").select("trainer_code").eq("email", v.email).maybeSingle();
+    const login = await createLoginNow(v.email, v.full_name, { kind: "mentor", code: t?.trainer_code, phone: v.phone });
+    return login.ok ? ok(`${res.message} ${login.message}`, login.data) : ok(`${res.message} Login not created: ${login.message}`);
   }
 
   if (v.role === "student") {
@@ -214,7 +243,7 @@ export async function inviteUser(_: Prev, formData: FormData): Promise<ActionRes
     const fields: Record<string, string> = {
       full_name: v.full_name, email: v.email, phone: v.phone!, course_id: batch.course_id, batch_id: v.batch_id!,
       admission_date: todayInAcademy(), emergency_contact_name: "Not given yet", emergency_contact_phone: v.phone!,
-      fee_amount: "0", status: "active", login_mode: "invite", student_id: crypto.randomUUID(),
+      fee_amount: "0", status: "active", login_mode: v.login, student_id: crypto.randomUUID(),
     };
     for (const [k, val] of Object.entries(fields)) fd.set(k, val);
     return admitStudent(null, fd);

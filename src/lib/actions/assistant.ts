@@ -79,7 +79,8 @@ export async function runAssistantAction(kind: string, input: unknown, key: stri
       for (const k of ["full_name", "email", "phone", "course_id", "batch_id", "admission_date", "emergency_contact_name", "emergency_contact_phone", "date_of_birth", "address"]) set(k, v[k]);
       set("fee_amount", fee);
       set("status", "active");
-      if (v.send_invite) fd.set("send_invite", "on");
+      // "Send invitation: yes" now means a working login right away (username + temporary password).
+      fd.set("login_mode", v.send_invite ? "credentials" : "later");
       // The admission form picks the new record's id up front (for document uploads); the key plays that role here.
       set("student_id", key);
       return admitStudent(null, fd);

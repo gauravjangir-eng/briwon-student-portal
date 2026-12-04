@@ -249,7 +249,10 @@ export function BriwonAssistant({ firstName, role = "admin" }: { firstName: stri
     updateCard(index, { state: "saving" });
     try {
       const res = p.kind === "punch_in" ? await punchIn(p.input) : await runAssistantAction(p.kind, p.input, p.key);
-      updateCard(index, res.ok ? { state: "saved", result: res.message } : { state: "failed", result: res.message ?? "Could not save." });
+      // A new student's login (username + temporary password) is shown on the card only, never spoken.
+      const login = res.ok ? (res.data?.access as { username?: string; password?: string } | undefined) : undefined;
+      const shown = login?.password ? `${res.message ?? ""} Password: ${login.password} (send it to the student; they set their own at first sign-in).` : res.message;
+      updateCard(index, res.ok ? { state: "saved", result: shown } : { state: "failed", result: res.message ?? "Could not save." });
       if (res.ok) router.refresh();
       afterAnswer(res.ok ? `Done. ${res.message ?? ""}` : `It did not save. ${res.message ?? ""}`, voice);
     } catch (e) {

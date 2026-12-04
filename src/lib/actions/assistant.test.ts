@@ -41,7 +41,7 @@ describe("runAssistantAction", () => {
   it("uses the course fee when no fee was given", async () => {
     await runAssistantAction("admit_student", { full_name: "Asha Verma", email: "asha@example.com", phone: "9876543210", course_id: id, batch_id: id,
       admission_date: "2026-12-02", emergency_contact_name: "Ravi Verma", emergency_contact_phone: "9876543211" }, key);
-    expect(calls[0]!.data).toMatchObject({ fee_amount: "25000", student_id: key, send_invite: "on", status: "active" });
+    expect(calls[0]!.data).toMatchObject({ fee_amount: "25000", student_id: key, login_mode: "credentials", status: "active" });
   });
 
   it("rejects unknown kinds, bad keys and invalid input without saving", async () => {

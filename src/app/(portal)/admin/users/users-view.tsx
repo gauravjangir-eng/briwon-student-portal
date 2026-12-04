@@ -140,7 +140,7 @@ export async function UsersView({ sp, tab }: { sp: SP; tab: UserSection }) {
   const inviteRole = tab === "admins" ? "admin" : tab === "mentors" ? "mentor" : "student";
   const inviteLabel = tab === "admins" ? "Invite admin" : tab === "mentors" ? "Invite mentor" : tab === "students" ? "Invite student" : "Invite user";
   const inviteButton = canInvite
-    ? <Dialog key={inviteRole} wide title={inviteLabel} description="Enter their email. They get an email, tap Activate, and the portal gives them a username and password. You never see the password." trigger={<Button><MailPlus /> {inviteLabel}</Button>}><InviteForm batches={batches} defaultRole={inviteRole} /></Dialog>
+    ? <Dialog key={inviteRole} wide title={inviteLabel} description="Students and mentors get a username and password that works at once (or an activation email, if you choose). Admins always get an activation email." trigger={<Button><MailPlus /> {inviteLabel}</Button>}><InviteForm batches={batches} defaultRole={inviteRole} /></Dialog>
     : null;
 
   return (

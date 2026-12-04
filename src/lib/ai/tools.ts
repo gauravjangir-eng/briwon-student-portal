@@ -102,7 +102,7 @@ export async function buildProposal(supabase: Supabase, kind: ProposalKind, raw:
     if (v.fee_amount != null) rows.push({ label: "Fee (₹)", value: String(v.fee_amount) });
     if (v.date_of_birth) rows.push({ label: "Date of birth", value: String(v.date_of_birth) });
     if (v.address) rows.push({ label: "Address", value: String(v.address) });
-    rows.push({ label: "Send invitation", value: v.send_invite ? "Yes" : "No" });
+    rows.push({ label: "Portal login", value: v.send_invite ? "Create username & password now" : "Later" });
   }
   return { proposal: { kind, title: PROPOSAL_TITLES[kind], input: v, rows, key: crypto.randomUUID() } };
 }

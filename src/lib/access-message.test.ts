@@ -16,6 +16,14 @@ describe("access message", () => {
     expect(accessMessage({ ...base, kind: "student" })).toContain("email par bheja gaya hai");
   });
 
+  it("gives username and password when the login was made right away", () => {
+    const t = accessMessage({ ...base, kind: "student", code: "BRI-2026-0007", username: "riya.sharma", password: "Kq7m-Xw3p-9Rtd" });
+    expect(t).toContain("Username: riya.sharma");
+    expect(t).toContain("Password: Kq7m-Xw3p-9Rtd");
+    expect(t).toContain("Student ID: BRI-2026-0007");
+    expect(t).not.toContain("email par bheja gaya hai");
+  });
+
   it("escapes names in the HTML email", () => {
     expect(accessEmailHtml({ ...base, name: "<b>x</b>" })).not.toContain("<b>x</b>");
   });
