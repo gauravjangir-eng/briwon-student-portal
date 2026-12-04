@@ -73,6 +73,10 @@ export function pagesFor(role: Role): { href: string; label: string }[] {
   const out = NAV[role].flatMap((s) => s.items.map((i) => ({ href: i.href, label: i.label })));
   for (const href of SHARED) if (!out.some((p) => p.href === href)) out.push({ href, label: EXTRA_PAGES[href] ?? href });
   if (role === "trainer" && !out.some((p) => p.href === "/academics/leave")) out.push({ href: "/academics/leave", label: "Leave & corrections" });
+  // Points are not in the admin menu, but Briwon AI can still open them ("points kholo").
+  if (role === "admin") for (const href of ["/admin/points", "/academics/points", "/admin/points/rules"]) {
+    if (!out.some((p) => p.href === href)) out.push({ href, label: EXTRA_PAGES[href] ?? href });
+  }
   return out;
 }
 

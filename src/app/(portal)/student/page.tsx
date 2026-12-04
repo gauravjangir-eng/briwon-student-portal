@@ -29,6 +29,8 @@ export default async function StudentDashboard() {
   }
   const now = new Date().toISOString();
   const todayP = loadTodayAttendance(supabase, user.studentId, en.batch_id);
+  // Points load together with everything else (they used to wait until the rest had finished).
+  const pointsP = pointsFor(supabase, user.studentId, 5);
   const [elig, { data: next }, { data: assignments }, { data: subs }, { data: feedback }, { data: fee }, { data: internship }, { data: placements }, { data: ann }] = await Promise.all([
     eligibilityFor(supabase, en.id),
     supabase.from("class_sessions").select("id, title, starts_at, ends_at, location, meeting_url, status").eq("batch_id", en.batch_id).gte("ends_at", now).neq("status", "cancelled").order("starts_at").limit(3),
@@ -40,8 +42,7 @@ export default async function StudentDashboard() {
     placementsOf(supabase, user.studentId, user.preview),
     supabase.from("announcements").select("id, title, body, published_at").order("is_pinned", { ascending: false }).order("published_at", { ascending: false }).limit(2),
   ]);
-  const today = await todayP;
-  const points = await pointsFor(supabase, user.studentId, 5);
+  const [today, points] = await Promise.all([todayP, pointsP]);
   const submitted = new Set((subs ?? []).map((s) => s.assignment_id));
   const pending = (assignments ?? []).filter((a) => !submitted.has(a.id) && a.deadline > now);
   const doneCount = (assignments ?? []).filter((a) => submitted.has(a.id)).length;

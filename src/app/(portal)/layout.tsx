@@ -21,14 +21,10 @@ export default async function PortalLayout({ children }: { children: React.React
   // Admin previewing the student or mentor panel: that panel's menu, with a banner to go back.
   const view = await getPanelView();
   const navRole = view?.kind ?? user.role;
-  const [{ count }, { data: latest }, jar, pointsRequests] = await Promise.all([
+  const [{ count }, { data: latest }, jar] = await Promise.all([
     supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
     supabase.from("notifications").select("id, title, body, link, created_at, read_at").order("created_at", { ascending: false }).limit(6),
     cookies(),
-    // Badge on "Points Overview" so pending deduction requests are not missed
-    user.role === "admin"
-      ? supabase.from("points_requests").select("id", { count: "exact", head: true }).eq("status", "pending").then((r) => r.count ?? 0)
-      : Promise.resolve(0),
   ]);
   const collapsed = jar.get(SIDEBAR_COOKIE)?.value === "collapsed";
 
@@ -46,7 +42,7 @@ export default async function PortalLayout({ children }: { children: React.React
 
   return (
     <div className="min-h-dvh">
-      <PortalShell role={navRole} initialCollapsed={collapsed} header={header} badges={{ pointsRequests }}>
+      <PortalShell role={navRole} initialCollapsed={collapsed} header={header}>
         <main className="mx-auto w-full max-w-[1400px] px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:py-8 lg:pb-24">
           <div className="mb-4 md:hidden"><GlobalSearch role={navRole} /></div>
           {view && (

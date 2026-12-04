@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronsLeft, ChevronsRight, Menu, X } from "lucide-react";
 import { NAV, SIDEBAR_COOKIE, findNavItem, type NavBadges } from "./nav";
 import { BrandLogo, BrandMark } from "./brand";
@@ -57,7 +57,12 @@ function NavLinks({ role, collapsed = false, onNavigate }: { role: Role; collaps
   const router = useRouter();
   // Load the whole page while the pointer rests on a menu entry, so the click opens it at once
   // (kept for 30 s, see staleTimes in next.config) instead of waiting for the server round trip.
-  const warm = (href: string) => { if (href !== path) router.prefetch(href, { kind: PrefetchKind.FULL }); };
+  // Only when the pointer actually rests (150 ms): sweeping the mouse down the menu used to start a
+  // full server render for every entry it crossed, and those renders slowed down the page you clicked.
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const warmNow = (href: string) => { if (href !== path) router.prefetch(href, { kind: PrefetchKind.FULL }); };
+  const warm = (href: string) => { cancelWarm(); timer.current = setTimeout(() => warmNow(href), 150); };
+  const cancelWarm = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; };
   return (
     <nav className={cn(collapsed ? "space-y-3" : "space-y-4")} aria-label="Main">
       {NAV[role].map((section, i) => {
@@ -92,9 +97,13 @@ function NavLinks({ role, collapsed = false, onNavigate }: { role: Role; collaps
                     <li key={item.href} className="relative">
                       <Link
                         href={item.href}
+                        // No automatic prefetch of every menu entry on each page load (40+ server
+                        // requests at once); pages are loaded on hover, touch or focus instead.
+                        prefetch={false}
                         onMouseEnter={() => warm(item.href)}
-                        onTouchStart={() => warm(item.href)}
-                        onFocus={() => warm(item.href)}
+                        onMouseLeave={cancelWarm}
+                        onTouchStart={() => warmNow(item.href)}
+                        onFocus={() => warmNow(item.href)}
                         onClick={onNavigate}
                         aria-current={isActive ? "page" : undefined}
                         aria-label={collapsed ? (badge ? `${item.label} (${badge} pending)` : item.label) : undefined}

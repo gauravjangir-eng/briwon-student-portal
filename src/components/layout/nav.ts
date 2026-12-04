@@ -1,6 +1,6 @@
 import {
   Award, BarChart3, Coins, BookOpen, Briefcase, CalendarDays, CalendarCheck, ClipboardCheck, ClipboardList, FileText, FolderKanban,
-  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Trophy, SlidersHorizontal, Wallet, Layers, Plane, IdCard, Building2, Gift, MailCheck, Smartphone, UsersRound, Eye,
+  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Wallet, Layers, Plane, IdCard, Building2, Gift, MailCheck, Smartphone, UsersRound, Eye,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/auth";
@@ -14,11 +14,6 @@ export type NavSection = { title?: string; highlight?: boolean; items: NavItem[]
 export const NAV: Record<Role, NavSection[]> = {
   admin: [
     { items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }] },
-    { title: "Points", highlight: true, items: [
-      { href: "/admin/points", label: "Points Overview", icon: Trophy, badgeKey: "pointsRequests" },
-      { href: "/academics/points", label: "Student Points", icon: Coins },
-      { href: "/admin/points/rules", label: "Points Rules", icon: SlidersHorizontal },
-    ] },
     { title: "Users & Access", items: [
       { href: "/admin/users/admins", label: "Admins", icon: ShieldCheck },
       { href: "/admin/users/mentors", label: "Mentors", icon: UserSquare2 },
@@ -107,12 +102,18 @@ export const EXTRA_PAGES: Record<string, string> = {
   "/account": "Account & security",
   "/academics/leave": "Leave & corrections",
   "/academics/points": "Student points",
+  // Admin: points are not in the menu any more (students see their own points). These pages still
+  // open from Settings, the dashboard's "waiting for you" list and Briwon AI.
+  "/admin/points": "Points",
+  "/admin/points/rules": "Points rules",
 };
 
 /** Label of the most specific menu entry that matches a path. */
 export function findNavItem(role: Role, path: string): NavItem | undefined {
+  const home = NAV[role][0]!.items[0]!.href;
   return NAV[role].flatMap((s) => s.items)
-    .filter((i) => path === i.href || path.startsWith(i.href + "/"))
+    // The dashboard matches only itself, so a page that is not in the menu does not light it up.
+    .filter((i) => path === i.href || (i.href !== home && path.startsWith(i.href + "/")))
     .sort((a, b) => b.href.length - a.href.length)[0];
 }
 
