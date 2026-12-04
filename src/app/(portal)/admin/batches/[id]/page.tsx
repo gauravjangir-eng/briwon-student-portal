@@ -25,14 +25,14 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
     supabase.from("batches").select("*, courses(name)").eq("id", id).maybeSingle(),
     supabase.from("batch_trainers").select("trainer_id, is_primary, trainers(full_name, email)").eq("batch_id", id),
     supabase.from("trainers").select("id, full_name").eq("status", "active").order("full_name"),
-    supabase.from("enrollments").select("id, status, enrolled_on, students(id, full_name, student_code, status)").eq("batch_id", id).order("created_at"),
+    supabase.from("enrollments").select("id, status, enrolled_on, students(id, full_name, student_code, status, archived_at)").eq("batch_id", id).order("created_at"),
     supabase.from("class_sessions").select("id, title, starts_at, status").eq("batch_id", id).gte("starts_at", new Date(Date.now() - 86400000).toISOString()).order("starts_at").limit(8),
     courseOptions(supabase, false),
     supabase.from("students").select("id, full_name, student_code, enrollments(course_id, status)").eq("status", "active").order("full_name"),
   ]);
   if (!b) notFound();
   const assigned = new Set((bt ?? []).map((t) => t.trainer_id));
-  const activeCount = (roster ?? []).filter((r) => r.status === "active").length;
+  const activeCount = (roster ?? []).filter((r) => r.status === "active" && !r.students?.archived_at).length;
   // Students who could join: not already active in this course (the database enforces the same rule).
   const enrollable = (students ?? []).filter((st) => !st.enrollments.some((e) => e.course_id === b.course_id && e.status === "active"));
   const canEnroll = b.status !== "completed" && b.status !== "cancelled" && activeCount < b.capacity;
