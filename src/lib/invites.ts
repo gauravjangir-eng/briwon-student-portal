@@ -6,6 +6,7 @@ import { createEmailLinkClient } from "@/lib/supabase/email-links";
 import { fail, ok, type ActionResult } from "@/lib/actions/result";
 import { isMailerConfigured, sendMail } from "@/lib/mailer";
 import { ACCESS_SUBJECT, accessEmailHtml, accessMessage, mailtoUrl, whatsappUrl } from "@/lib/access-message";
+import { generatePassword } from "@/lib/generated-password";
 
 /**
  * Account emails and links. NOT a server action module: these helpers do no role check of their own,
@@ -52,6 +53,10 @@ export type AccessShare = {
   phone: string | null;
   email: string;
   name: string;
+  /** Set when the portal created the login right away: shown to the admin once, never stored. */
+  username?: string | null;
+  password?: string | null;
+  code?: string | null;
 };
 
 type Who = { kind?: "mentor" | "student" | "admin"; code?: string | null; phone?: string | null };
@@ -123,6 +128,61 @@ export async function sendInvite(email: string, fullName: string, who: Who = {})
   };
   await supabase.rpc("log_action", { p_action: "invite", p_entity: "auth_user", p_entity_id: email, p_details: { emailed, link: Boolean(setupLink) } });
   return ok(emailed ? `Access email sent to ${email}.${note}` : `Access link created for ${email}.${note}`, { access });
+}
+
+/**
+ * Creates a working login right away: a confirmed Supabase Auth account with a random temporary
+ * password, so the person can sign in at once with their username (or email / ID). If an account was
+ * already created by an invitation that was never opened, that account gets the password instead (and
+ * is confirmed), so it no longer waits for the email link. The person sets their own password at first
+ * sign-in. The password is returned once for the admin to hand over; it is never stored or logged.
+ * Callers must have run requireRole("admin") and must not use this on an account that is already in use.
+ */
+export async function createLoginNow(email: string, fullName: string, who: Who = {}): Promise<ActionResult> {
+  if (!hasServiceRoleKey()) return fail("Creating logins needs SUPABASE_SERVICE_ROLE_KEY on the server.");
+  const limited = await overLinkLimit();
+  if (limited) return limited;
+  const admin = createAdminClient();
+  const e = email.trim().toLowerCase();
+  const password = generatePassword();
+
+  let userId: string | null = null;
+  const { data: created, error } = await admin.auth.admin.createUser({ email: e, password, email_confirm: true, user_metadata: { full_name: fullName } });
+  if (created?.user) {
+    userId = created.user.id;
+  } else if (error && /already been registered|already exists/i.test(error.message)) {
+    // Invited earlier (account exists, link never opened): give that account the password now.
+    const { data: profile } = await admin.from("profiles").select("id").eq("email", e).maybeSingle();
+    if (!profile) return fail("An account exists for this email but could not be found. Please contact support.");
+    const { error: upErr } = await admin.auth.admin.updateUserById(profile.id, { password, email_confirm: true });
+    if (upErr) {
+      console.error("[login now] update", upErr.code ?? upErr.name);
+      return fail("Could not set the password on the existing account. Please try again.");
+    }
+    userId = profile.id;
+  } else {
+    console.error("[login now] create", error?.code ?? error?.name);
+    return fail("Could not create the login. Please try again.");
+  }
+
+  // Temporary password: they choose their own at first sign-in. Make sure the record is linked.
+  await admin.from("profiles").update({ must_change_password: true }).eq("id", userId);
+  if (who.kind === "student") await admin.from("students").update({ profile_id: userId }).eq("email", e).is("profile_id", null);
+  if (who.kind === "mentor") await admin.from("trainers").update({ profile_id: userId }).eq("email", e).is("profile_id", null);
+  const { data: p } = await admin.from("profiles").select("username").eq("id", userId).maybeSingle();
+  const username = p?.username ?? null;
+
+  const kind = who.kind ?? "student";
+  const loginUrl = `${env.siteUrl}/login`;
+  const text = accessMessage({ name: fullName, kind, loginUrl, code: who.code, username: username ?? e, password });
+  const access: AccessShare = {
+    text, setupLink: null, emailed: false, email: e, name: fullName, phone: who.phone ?? null,
+    whatsappUrl: whatsappUrl(who.phone, text), mailtoUrl: mailtoUrl(e, ACCESS_SUBJECT, text),
+    username: username ?? e, password, code: who.code ?? null,
+  };
+  const supabase = await createClient();
+  await supabase.rpc("log_action", { p_action: "credentials_generated", p_entity: "auth_user", p_entity_id: userId, p_details: { kind, code: who.code ?? null } });
+  return ok(`Login created for ${fullName}. Username: ${username ?? e}.`, { access });
 }
 
 /**

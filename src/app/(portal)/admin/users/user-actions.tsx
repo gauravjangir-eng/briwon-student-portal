@@ -1,14 +1,14 @@
 "use client";
 import * as React from "react";
 import { useActionState, useEffect, useState } from "react";
-import { Check, Copy, KeyRound, Link2, Mail, Smartphone } from "lucide-react";
+import { Check, Copy, KeyRound, Link2, Mail, Smartphone, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { ConfirmAction, Dialog, SubmitButton } from "@/components/ui/client";
-import { createSetupLink, decideDeviceRequest, resendInvitation, resetDevice, sendPasswordReset, setUserActive } from "@/lib/actions/users";
+import { createSetupLink, decideDeviceRequest, generateLogin, resendInvitation, resetDevice, sendPasswordReset, setUserActive } from "@/lib/actions/users";
 import type { AccountStatus } from "@/lib/accounts";
-import { InviteButton } from "@/components/access-panel";
+import { AccessPanel, InviteButton, accessFrom, type AccessShareData } from "@/components/access-panel";
 
 export type UserRow = {
   kind: "student" | "mentor";
@@ -121,24 +121,46 @@ export function ResetDeviceButton({ profileId }: { profileId: string }) {
   return <QuickAction action={resetDevice} fields={{ profile_id: profileId }} pendingText="Resetting…"><Smartphone /> Reset device</QuickAction>;
 }
 
+/** "Create username & password now": the result is kept by the dialog, because the row turns Active right after. */
+function GenerateLoginButton({ row, onDone }: { row: UserRow; onDone: (a: AccessShareData) => void }) {
+  const [state, run] = useActionState(generateLogin, null);
+  const router = useRouter();
+  useEffect(() => {
+    if (!state) return;
+    const access = accessFrom(state);
+    if (state.ok && access) { onDone(access); router.refresh(); } else if (state.message) toast.error(state.message);
+  }, [state, router, onDone]);
+  return (
+    <form action={run}>
+      <input type="hidden" name="kind" value={row.kind} />
+      <input type="hidden" name="id" value={row.id} />
+      <SubmitButton size="sm" pendingText="Creating…" className="w-full justify-start"><UserCheck /> Create username &amp; password now (works at once)</SubmitButton>
+    </form>
+  );
+}
+
 export function ShareAccess({ row, loginUrl }: { row: UserRow; loginUrl: string }) {
   const notAccepted = row.status === "not_invited" || row.status === "invited";
+  const [made, setMade] = useState<AccessShareData | null>(null);
   return (
-    <Dialog wide title={`Login & access: ${row.name}`} description="They always choose their own password: send an invitation (email + WhatsApp) or a one-time setup link. Passwords are never shown here."
+    <Dialog wide title={`Login & access: ${row.name}`} description="Create a username & password they can use right away, or send an invitation / one-time setup link. They choose their own password at first sign-in."
       trigger={<Button size="sm" variant="outline"><KeyRound /> Login & access</Button>}>
       <div className="space-y-4">
         <CopyRow label="Portal login URL" value={loginUrl} />
         {row.username && <CopyRow label="Username (login ID)" value={row.username} mono />}
         <CopyRow label={row.kind === "student" ? "Student ID" : "Mentor ID"} value={row.code ?? "—"} mono />
         <CopyRow label="Login email" value={row.email} />
-        {row.status === "inactive" ? (
+        {made ? (
+          <div className="border-t border-line pt-4"><AccessPanel access={made} /></div>
+        ) : row.status === "inactive" ? (
           <p className="border-t border-line pt-4 text-sm text-muted">This account is deactivated. Activate it before sharing access.</p>
         ) : (
           <>
             <div className="space-y-2 border-t border-line pt-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted">{notAccepted ? "Invitation (they set their own password)" : "Forgot password"}</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">{notAccepted ? "Give login" : "Forgot password"}</p>
               {notAccepted ? (
                 <>
+                  <GenerateLoginButton row={row} onDone={setMade} />
                   <InviteButton action={resendInvitation} fields={{ kind: row.kind, id: row.id }} className="w-full justify-start"
                     label={<><Mail /> {row.status === "not_invited" ? "Give access (email + WhatsApp)" : "Resend access (email + WhatsApp)"}</>} />
                   <SetupLink row={row} />

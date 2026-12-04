@@ -23,8 +23,8 @@ export function AdmissionForm({ courses, batches, canInvite, initial, studentId 
   const router = useRouter();
   const { ref } = useKeepFormValues();
   const e = state?.errors ?? {};
-  // Login access: invitation to set their own password (default) or decide later. No password is ever generated or shown.
-  const [loginMode, setLoginMode] = useState<"invite" | "later">(canInvite ? "invite" : "later");
+  // Login access: username + temporary password right away (default), an activation email, or later.
+  const [loginMode, setLoginMode] = useState<"credentials" | "invite" | "later">(canInvite ? "credentials" : "later");
   const invite = loginMode !== "later";
   const [created, setCreated] = useState<{ studentId: string; access: AccessShareData; message?: string } | null>(null);
   // Existing-account check as soon as the email is entered (the server checks again on submit).
@@ -129,7 +129,8 @@ export function AdmissionForm({ courses, batches, canInvite, initial, studentId 
             <fieldset className="space-y-2 text-sm">
               <legend className="mb-1 font-semibold">Portal login</legend>
               {([
-                ["invite", "Send an invitation (email + WhatsApp) to set their own password"],
+                ["credentials", "Create username & password now (works at once, send on WhatsApp)"],
+                ["invite", "Send an activation email (login works only after they open it)"],
                 ["later", "Decide later (from User management)"],
               ] as const).map(([value, label]) => (
                 <label key={value} className="flex items-center gap-3">
@@ -140,7 +141,7 @@ export function AdmissionForm({ courses, batches, canInvite, initial, studentId 
             </fieldset>
           ) : <InfoNote tone="amber">Login creation is disabled until <code>SUPABASE_SERVICE_ROLE_KEY</code> is configured. You can create the login later from the student profile.</InfoNote>}
           <SubmitButton size="lg" pendingText={invite && emailCheck?.status !== "link" ? "Creating account…" : "Saving…"} disabled={emailCheck?.status === "blocked"}>
-            {canInvite && invite && emailCheck?.status !== "link" ? "Add student & send invitation" : "Add student"}
+            {canInvite && invite && emailCheck?.status !== "link" ? (loginMode === "credentials" ? "Add student & create login" : "Add student & send invitation") : "Add student"}
           </SubmitButton>
         </CardBody>
       </Card>

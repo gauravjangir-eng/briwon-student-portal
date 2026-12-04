@@ -24,8 +24,11 @@ export const admissionSchema = z.object({
   fee_due: date.optional(),
   status: z.enum(STUDENT_STATUSES).default("active"),
   send_invite: z.string().optional(),
-  /** "invite": email a set-password invitation (+ WhatsApp message); "later": no login yet. Passwords are never generated or shown. */
-  login_mode: z.enum(["invite", "later"]).optional(),
+  /**
+   * "credentials": create the login now (username + temporary password, shown to the admin once);
+   * "invite": email an activation link (+ WhatsApp message); "later": no login yet.
+   */
+  login_mode: z.enum(["credentials", "invite", "later"]).optional(),
   lead_id: z.guid().optional(),
   // Chosen by the admission page so documents can be uploaded into the student's folder first
   student_id: z.guid(),
@@ -79,6 +82,8 @@ export const inviteUserSchema = z.object({
   email: z.email("Enter a valid email").transform((v) => v.toLowerCase()),
   phone: z.preprocess((v) => (v === "" ? undefined : v), optPhone),
   batch_id: z.preprocess((v) => (v === "" ? undefined : v), uuid.optional()),
+  /** Students and mentors: create username + password now (default) or send an activation email. */
+  login: z.enum(["credentials", "invite"]).default("credentials"),
 }).superRefine((v, ctx) => {
   if (v.role === "student" && !v.batch_id) ctx.addIssue({ code: "custom", path: ["batch_id"], message: "Choose the student's batch" });
   if (v.role === "student" && !v.phone) ctx.addIssue({ code: "custom", path: ["phone"], message: "Enter the student's phone number" });

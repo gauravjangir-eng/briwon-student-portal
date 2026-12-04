@@ -20,6 +20,7 @@ const ROLES: { value: Role; label: string; hint: string }[] = [
 export function InviteForm({ batches, defaultRole = "student" }: { batches: BatchOpt[]; defaultRole?: Role }) {
   const open = batches.filter((b) => b.status === "active" || b.status === "planned");
   const [role, setRole] = useState<Role>(defaultRole);
+  const [login, setLogin] = useState<"credentials" | "invite">("credentials");
   const [sent, setSent] = useState<AccessShareData | null>(null);
   if (sent) {
     return (
@@ -56,8 +57,20 @@ export function InviteForm({ batches, defaultRole = "student" }: { batches: Batc
           </FormField>
         )}
       </div>
-      <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-muted">They get an email with an activation link. When they open it and tap <b>Activate my account</b>, the portal creates their username and password and shows it to them. You never see their password.</p>
-      <div className="flex justify-end"><SubmitButton>Send invitation</SubmitButton></div>
+      {role !== "admin" ? (
+        <fieldset className="space-y-2 text-sm">
+          <legend className="mb-1 font-medium text-ink">Login</legend>
+          {([["credentials", "Create username & password now", "Works at once. You send the login on WhatsApp; they set their own password at first sign-in."], ["invite", "Send an activation email", "They can sign in only after opening the email link."]] as const).map(([v, label, hint]) => (
+            <label key={v} className="flex items-start gap-3">
+              <input type="radio" name="login" value={v} checked={login === v} onChange={() => setLogin(v)} className="mt-0.5 size-4 accent-brand-700" />
+              <span><span className="font-semibold">{label}</span><span className="block text-xs text-muted">{hint}</span></span>
+            </label>
+          ))}
+        </fieldset>
+      ) : (
+        <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-muted">They get an email with an activation link. When they open it and tap <b>Activate my account</b>, the portal creates their username and password and shows it to them. You never see their password.</p>
+      )}
+      <div className="flex justify-end"><SubmitButton>{role !== "admin" && login === "credentials" ? "Create login" : "Send invitation"}</SubmitButton></div>
     </ActionForm>
   );
 }

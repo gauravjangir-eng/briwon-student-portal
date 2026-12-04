@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
-import { findExistingAccount, sendInvite, staffEmailMessage, type ExistingAccount } from "@/lib/invites";
+import { createLoginNow, findExistingAccount, sendInvite, staffEmailMessage, type ExistingAccount } from "@/lib/invites";
 import { admissionSchema, settingsSchema, studentUpdateSchema, trainerSchema } from "@/lib/validation";
 import { takeFile } from "@/lib/storage";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
@@ -94,6 +94,11 @@ export async function admitStudent(_: Prev, formData: FormData): Promise<ActionR
     inviteMsg = linkError
       ? " An account already exists for this email but could not be linked. Please contact support."
       : " This email already had a portal account, so it was linked to the new record (no invitation sent). Use Share access on their profile to send an invitation or a password reset link.";
+  } else if (v.login_mode === "credentials") {
+    // Working login right away: username + temporary password for the admin to hand over.
+    const login = await createLoginNow(v.email, v.full_name, { kind: "student", code: result.student_code, phone: v.phone });
+    inviteMsg = login.ok ? ` ${login.message}` : ` Login not created: ${login.message} Use Login & access in User management.`;
+    if (login.ok) access = login.data?.access;
   } else if (v.login_mode === "invite" || (!v.login_mode && v.send_invite === "on")) {
     const inv = await sendInvite(v.email, v.full_name, { kind: "student", code: result.student_code, phone: v.phone });
     inviteMsg = inv.ok ? ` ${inv.message}` : ` Invite not sent: ${inv.message}`;
