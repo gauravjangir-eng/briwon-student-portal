@@ -236,7 +236,8 @@ export function voicesFor(lang: SpeechLang): SpeechSynthesisVoice[] {
 export function bestVoice(lang: SpeechLang, preferredName?: string | null): SpeechSynthesisVoice | null {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
   const all = window.speechSynthesis.getVoices();
-  if (preferredName) { const v = all.find((x) => x.name === preferredName); if (v) return v; }
+  // The saved voice only when it speaks this language (an English voice reading Hindi sounds garbled).
+  if (preferredName) { const v = all.find((x) => x.name === preferredName && x.lang.replace("_", "-").startsWith(lang.slice(0, 2))); if (v) return v; }
   for (const re of PREFERRED[lang]) { const v = all.find((x) => re.test(`${x.name} ${x.lang}`)); if (v) return v; }
   return voicesFor(lang)[0] ?? null;
 }

@@ -213,6 +213,27 @@ async function briwonSite(text: string): Promise<{ text: string; source: string 
   return hit ? { text: hit.text.slice(0, 700), source: hit.url.replace(/^https?:\/\//, "") } : null;
 }
 
+// ---------------------------------------------------------------- what never goes to the web
+
+/** Questions about portal records (someone's phone, fees, attendance…): Wikipedia can't answer them. */
+const PORTAL_RECORD = /\b(phone|mobile|number|contact|email|address|fees?|paid|due|baaki|pending|attendance|present|absent|marks?|result|certificate|leave|holiday|chutti|punch|login|password|username|points?|salary|kal|aaj|parso|today|tomorrow|yesterday|student|students|mentor|trainer|admission)\b/i;
+export const asksPortalRecord = (text: string) => PORTAL_RECORD.test(text);
+
+/** True when two words in a row match a person's first and last name (e.g. "Aarav Sharma ki fees"). */
+export function namesPerson(text: string, fullNames: string[]): boolean {
+  const words = text.toLowerCase().replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter(Boolean);
+  const pairs = new Set(words.slice(0, -1).map((w, i) => `${w} ${words[i + 1]}`));
+  return fullNames.some((n) => {
+    const t = n.toLowerCase().split(/\s+/).filter(Boolean);
+    return t.length >= 2 && t.slice(0, -1).some((w, i) => pairs.has(`${w} ${t[i + 1]}`));
+  });
+}
+
+/** Lowercase letters-only words worth matching against names (safe inside a PostgREST filter). */
+export function nameCandidates(text: string): string[] {
+  return [...new Set(text.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 3 && !STOP.has(w)))].slice(0, 8);
+}
+
 // ---------------------------------------------------------------- entry point
 
 const memo = new Map<string, { text: string; source: string } | null>();

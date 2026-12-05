@@ -7,7 +7,8 @@ import { academyLocalToIso, formatCurrency, formatDate, formatDateTime, formatTi
 import { ACADEMY_CONTACT, BUILTIN_KB, type KbAudience, type KbEntry } from "./academy-kb";
 import { asksDailyReport, guessCommand, attendanceDate, detectAction, draftTrainerQuestion, parseAdmission, parseAnnouncement, parseLeaveRequest, parseLeaveReview, parsePayment, parsePointsCommand, planAttendance } from "./commands";
 import { findPage } from "./navigate";
-import { webAnswer } from "./web-answer";
+import { asksPortalRecord, nameCandidates, namesPerson, webAnswer } from "./web-answer";
+import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { dailyReportText, loadDailyReport, shiftDay } from "@/lib/daily-report";
 import { settings } from "@/lib/queries";
 import { PORTAL_KNOWLEDGE } from "./knowledge";
@@ -114,7 +115,8 @@ export async function respond(args: { text: string; user: CurrentUser; supabase:
     if (g) return { text: `I heard "${text}". Did you mean:\n\n${g.options.map((o) => `- **${o}**`).join("\n")}\n\nSay or type the full command.` };
   }
   // Not in the knowledge base: look it up (Briwon website or Wikipedia), with the source named.
-  if (answer.text.startsWith(NOT_AVAILABLE.slice(0, 40)) && text.split(/\s+/).length >= 2) {
+  // Never for portal records or people in the portal: a Wikipedia page about a famous "Rahul Sharma" is not our student.
+  if (answer.text.startsWith(NOT_AVAILABLE.slice(0, 40)) && text.split(/\s+/).length >= 2 && !asksPortalRecord(text) && !(await mentionsPortalPerson(text))) {
     const web = await webAnswer(text).catch(() => null);
     if (web) return { text: `${web}\n\nFor anything official (fees, batches, admission), please confirm with the Academy. ${CONTACT}` };
   }
@@ -426,6 +428,19 @@ async function studentPunch(supabase: Supabase, user: CurrentUser): Promise<Repl
   }
   return card(supabase, "punch_in", { session_id: open.id, needs_location: true },
     `You are on the **Briwon WiFi** and check-in is open for **${open.title}**. Press **PUNCH IN** (or say "haan"); your location is read once.`);
+}
+
+/** Does the question name a student, mentor or staff member of the portal? Read with the service role, only to decide this. */
+async function mentionsPortalPerson(text: string): Promise<boolean> {
+  const words = nameCandidates(text);
+  if (words.length < 2 || !hasServiceRoleKey()) return false;
+  const admin = createAdminClient();
+  const filter = words.map((w) => `full_name.ilike.%${w}%`).join(",");
+  const [p, s] = await Promise.all([
+    admin.from("profiles").select("full_name").or(filter).limit(200),
+    admin.from("students").select("full_name").or(filter).limit(200),
+  ]);
+  return namesPerson(text, [...(p.data ?? []), ...(s.data ?? [])].map((r) => r.full_name ?? ""));
 }
 
 async function studentLeave(supabase: Supabase, text: string): Promise<Reply> {
