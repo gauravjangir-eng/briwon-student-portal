@@ -10,6 +10,7 @@ import { checkIn } from "@/lib/actions/student";
 import { runAssistantAction } from "@/lib/actions/assistant";
 import { cn } from "@/lib/utils";
 import { useSpeech, speak, stopSpeaking, type SpeechLang } from "./speech";
+import { VoiceSettings } from "./voice-settings";
 
 type CardState = { state: "pending" | "saving" | "saved" | "failed" | "cancelled"; result?: string };
 type Msg = { role: "user" | "assistant"; content: string; error?: boolean; proposal?: Proposal; card?: CardState; voice?: boolean };
@@ -100,6 +101,7 @@ export function BriwonAssistant({ firstName, role = "admin" }: { firstName: stri
   const [readAloud, setReadAloud] = useState(true);
   // Hands-free: after a spoken question, the answer is read aloud and the mic opens again by itself.
   const [handsFree, setHandsFree] = useState(false);
+  const [showVoice, setShowVoice] = useState(false);
   const handsFreeRef = useRef(false);
   handsFreeRef.current = handsFree;
   const listenRef = useRef<() => void>(() => {});
@@ -399,6 +401,7 @@ export function BriwonAssistant({ firstName, role = "admin" }: { firstName: stri
             <span className="size-2 animate-pulse rounded-full bg-red-500" aria-hidden /> Listening ({lang === "hi-IN" ? "Hindi" : "English"})… speak now, it sends when you pause.
           </p>
         )}
+        {showVoice && <VoiceSettings lang={lang} onClose={() => setShowVoice(false)} />}
         {speech.error && !speech.listening && <p role="alert" className="mb-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-900">{speech.error}</p>}
         <div className="flex items-end gap-2 rounded-xl border border-line bg-white px-3 py-2 focus-within:border-brand-400 focus-within:ring-3 focus-within:ring-brand-100">
           <label htmlFor="briwon-ai-input" className="sr-only">Ask a question</label>
@@ -433,7 +436,7 @@ export function BriwonAssistant({ firstName, role = "admin" }: { firstName: stri
             <button type="submit" aria-label="Send question" disabled={!input.trim()} className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-700 text-white hover:bg-brand-800 disabled:bg-slate-200 disabled:text-slate-400"><ArrowUp className="size-4" /></button>
           )}
         </div>
-        <p className="mt-1.5 text-center text-[10.5px] text-muted">Don&apos;t share passwords. Check every card before you confirm.</p>
+        <p className="mt-1.5 text-center text-[10.5px] text-muted">Don&apos;t share passwords. Check every card before you confirm. · <button type="button" onClick={() => setShowVoice((v) => !v)} className="font-medium text-brand-700 underline-offset-2 hover:underline">Voice settings</button></p>
       </form>
     </section>
   );

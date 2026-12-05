@@ -168,15 +168,77 @@ export function useSpeech(lang: SpeechLang, handlers: { onInterim: (text: string
   return { supported, listening, error, start, stop };
 }
 
-/** Plain text for reading aloud: Markdown marks and links removed. */
+// ---------------------------------------------------------------- speaking (text to speech)
+
+/** Words that voices read wrongly, written the way they should be said. */
+const SAY: [RegExp, string | ((m: string, ...g: string[]) => string)][] = [
+  [/\bBriwon\b/gi, "Bri-won"],
+  [/\bBRI-(\d{4})-(\d{3,5})\b/g, "B R I $1 $2"],
+  [/\bBRI-M-(\d{4})-(\d{3,5})\b/g, "B R I M $1 $2"],
+  [/\bGA4\b/g, "G A 4"], [/\bGTM\b/g, "G T M"], [/\bSEO\b/g, "S E O"], [/\bGEO\b/g, "G E O"], [/\bAEO\b/g, "A E O"],
+  [/\bSEM\b/g, "S E M"], [/\bSMM\b/g, "S M M"], [/\bPPC\b/g, "P P C"], [/\bCTR\b/g, "C T R"], [/\bCPC\b/g, "C P C"], [/\bROI\b/g, "R O I"],
+  [/\bAI\b/g, "A I"], [/\bID\b/g, "I D"], [/\bUPI\b/g, "U P I"], [/\bPDF\b/g, "P D F"], [/\bCSV\b/g, "C S V"], [/\bIST\b/g, "I S T"], [/\bPOS\b/g, "P O S"],
+  [/\bWi-?Fi\b/gi, "Wi-Fi"], [/\be\.g\./gi, "for example"], [/\betc\./gi, "etcetera"], [/\bvs\.?\b/gi, "versus"],
+  [/₹\s?([\d,]+(?:\.\d+)?)/g, "$1 rupees"], [/\bRs\.?\s?([\d,]+)/gi, "$1 rupees"],
+  [/(\d),(?=\d)/g, "$1"],
+  [/\b(\d{1,2}) (Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g, (_m: string, d: string, mo: string) => `${Number(d)} ${MONTH[mo]}`],
+  [/(\d+)\s?%/g, "$1 percent"], [/\s[–—]\s/g, ", "], [/·/g, ", "], [/\//g, " or "], [/&/g, " and "], [/\+(\d)/g, "plus $1"],
+];
+const MONTH: Record<string, string> = { Jan: "January", Feb: "February", Mar: "March", Apr: "April", Jun: "June", Jul: "July", Aug: "August", Sep: "September", Oct: "October", Nov: "November", Dec: "December" };
+
+/** Plain text for reading aloud: Markdown, links, emoji and symbols removed; tricky words spelled out. */
 export function toSpeakable(markdown: string) {
-  return markdown
+  let t = markdown
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/https?:\/\/\S+/g, "")
     .replace(/[*_`#>]/g, "")
-    .replace(/^\s*[-•]\s+/gm, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 1200);
+    .replace(/^\s*(?:[-•]|\d+[.)])\s+(.*)$/gm, "$1.")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}✓✗]/gu, "");
+  for (const [re, to] of SAY) t = typeof to === "string" ? t.replace(re, to) : t.replace(re, to);
+  return t.replace(/\.{2,}/g, ".").replace(/\s*\n+\s*/g, " ").replace(/\s+([.,!?])/g, "$1").replace(/\s+/g, " ").trim().slice(0, 1500);
+}
+
+/** Splits into sentences of at most ~220 characters; long single utterances get cut off in Chrome. */
+export function speechChunks(text: string): string[] {
+  const parts = text.match(/[^.!?।]+[.!?।]*/g) ?? [text];
+  const out: string[] = [];
+  let cur = "";
+  for (const p of parts.map((x) => x.trim()).filter(Boolean)) {
+    if ((cur + " " + p).length > 220 && cur) { out.push(cur); cur = p; } else cur = cur ? `${cur} ${p}` : p;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+export type VoicePrefs = { voice: string | null; rate: number };
+const PREFS_KEY = "briwon_ai_voice";
+export function loadVoicePrefs(): VoicePrefs {
+  try { const v = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}") as Partial<VoicePrefs>; return { voice: typeof v.voice === "string" ? v.voice : null, rate: typeof v.rate === "number" ? Math.min(1.3, Math.max(0.7, v.rate)) : 0.95 }; }
+  catch { return { voice: null, rate: 0.95 }; }
+}
+export function saveVoicePrefs(p: VoicePrefs) { try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch {} }
+
+/**
+ * Natural (neural) voices sound far better than the old robotic ones. Best first: Microsoft "Online
+ * (Natural)" voices (Edge), Google voices (Chrome), then Apple's enhanced Indian voices (Safari / iPhone).
+ * A soft female voice is preferred, like the sample the academy chose.
+ */
+const PREFERRED: Record<SpeechLang, RegExp[]> = {
+  "hi-IN": [/Swara.*Natural/i, /Microsoft.*(Swara|Madhur).*Online/i, /Google हिन्दी|Google Hindi/i, /Lekha/i, /Kalpana/i, /hi[-_]IN/i],
+  "en-IN": [/Neerja.*Natural/i, /Microsoft.*Neerja/i, /Google.*English.*India|Google UK English Female/i, /Veena|Isha|Rishi/i, /Heera/i, /en[-_]IN/i],
+};
+export function voicesFor(lang: SpeechLang): SpeechSynthesisVoice[] {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return [];
+  const all = window.speechSynthesis.getVoices();
+  const base = lang.slice(0, 2);
+  return all.filter((v) => v.lang.replace("_", "-").startsWith(base) || /hindi|हिन्दी|india/i.test(v.name));
+}
+export function bestVoice(lang: SpeechLang, preferredName?: string | null): SpeechSynthesisVoice | null {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
+  const all = window.speechSynthesis.getVoices();
+  if (preferredName) { const v = all.find((x) => x.name === preferredName); if (v) return v; }
+  for (const re of PREFERRED[lang]) { const v = all.find((x) => re.test(`${x.name} ${x.lang}`)); if (v) return v; }
+  return voicesFor(lang)[0] ?? null;
 }
 
 /** Reads the text aloud. `onEnd` runs when it finishes (or at once when nothing can be spoken), for hands-free mode. */
@@ -184,12 +246,25 @@ export function speak(text: string, lang: SpeechLang, onEnd?: () => void) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) { onEnd?.(); return; }
   const t = toSpeakable(text);
   if (!t) { onEnd?.(); return; }
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(t);
-  if (onEnd) { let done = false; const end = () => { if (!done) { done = true; onEnd(); } }; u.onend = end; u.onerror = end; }
-  // Answers come back in the admin's language; Hindi voices also read Hinglish and English words well.
-  u.lang = /[ऀ-ॿ]/.test(t) ? "hi-IN" : lang;
-  window.speechSynthesis.speak(u);
+  const synth = window.speechSynthesis;
+  synth.cancel();
+  const prefs = loadVoicePrefs();
+  // Answers in Devanagari are read by a Hindi voice; otherwise the chosen language's voice.
+  const useLang: SpeechLang = /[ऀ-ॿ]/.test(t) ? "hi-IN" : lang;
+  const voice = bestVoice(useLang, prefs.voice);
+  const chunks = speechChunks(t);
+  let done = false;
+  const end = () => { if (!done) { done = true; onEnd?.(); } };
+  chunks.forEach((c, i) => {
+    const u = new SpeechSynthesisUtterance(c);
+    u.lang = voice?.lang ?? useLang;
+    if (voice) u.voice = voice;
+    u.rate = prefs.rate;
+    u.pitch = 1.05; // a touch brighter and friendlier
+    u.volume = 1;
+    if (i === chunks.length - 1) { u.onend = end; u.onerror = end; }
+    synth.speak(u);
+  });
 }
 
 export function stopSpeaking() {
