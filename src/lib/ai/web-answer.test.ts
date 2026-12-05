@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestFaq, bestSentences, faqPairs, htmlToSentences, keywords, pageRank, pickWikiPage } from "./web-answer";
+import { asksPortalRecord, bestFaq, bestSentences, faqPairs, htmlToSentences, keywords, nameCandidates, namesPerson, pageRank, pickWikiPage } from "./web-answer";
 import { speechChunks, toSpeakable } from "@/components/assistant/speech";
 
 const FAQ_HTML = `<html><head><script type="application/ld+json">${JSON.stringify({
@@ -37,6 +37,25 @@ describe("web answer helpers", () => {
       { title: "Click-through rate", index: 2, extract: "Click-through rate is the ratio of users who click a link to the number who see it." },
     ];
     expect(pickWikiPage(pages as never, keywords("what is CTR"))?.title).toBe("Click-through rate");
+  });
+});
+
+describe("questions that never go to the web", () => {
+  it("spots portal records", () => {
+    expect(asksPortalRecord("Aarav Sharma ka phone number")).toBe(true);
+    expect(asksPortalRecord("kal holiday hai kya")).toBe(true);
+    expect(asksPortalRecord("what is SEO")).toBe(false);
+    expect(asksPortalRecord("explain google tag manager")).toBe(false);
+  });
+  it("spots people in the portal", () => {
+    const names = ["Aarav Sharma", "Diya Patel", "Ananya Mehta"];
+    expect(namesPerson("Aarav Sharma kaun hai", names)).toBe(true);
+    expect(namesPerson("diya patel kaisi hai", names)).toBe(true);
+    expect(namesPerson("what is search engine optimization", names)).toBe(false);
+    expect(namesPerson("sharma aarav", names)).toBe(false);
+  });
+  it("keeps name candidates filter-safe", () => {
+    expect(nameCandidates("Aarav, Sharma's (x),dob!")).toEqual(["aarav", "sharma", "dob"]);
   });
 });
 
