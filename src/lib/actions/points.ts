@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
+import { clearSettingsCache } from "@/lib/queries";
 
 type Prev = ActionResult | null;
 const reason = z.string("Give a reason").trim().min(5, "Give a reason (5+ characters)").max(500);
@@ -91,6 +92,7 @@ export async function saveRules(_: Prev, formData: FormData): Promise<ActionResu
   const allowNegative = formData.get("allow_negative") === "on";
   const { error } = await supabase.from("academy_settings").update({ points_allow_negative: allowNegative }).eq("id", 1);
   if (error) return dbError(error);
+  clearSettingsCache();
   return ok(changed ? `${changed} rule(s) updated. Past transactions keep the values they were given.` : "Saved.");
 }
 

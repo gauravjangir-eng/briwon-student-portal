@@ -11,6 +11,7 @@ import { asksPortalRecord, nameCandidates, namesPerson, webAnswer } from "./web-
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { dailyReportText, loadDailyReport, shiftDay } from "@/lib/daily-report";
 import { settings } from "@/lib/queries";
+import { sharedCache } from "@/lib/shared-cache";
 import { PORTAL_KNOWLEDGE } from "./knowledge";
 import { asksForNumbers, bestMatch, guideEntries, isGreeting, isHowTo, isPersonal, isThanks, mergeEntries, rankEntries, visibleTo, type Role } from "./matcher";
 import type { Proposal } from "./proposals";
@@ -30,11 +31,18 @@ Please contact the Academy Admin or counsellor. ${CONTACT}`;
 
 const GUIDE = guideEntries(PORTAL_KNOWLEDGE);
 
+/** Saved answers are the same for everyone: kept for a minute per server instance (cleared on save). */
+const savedKb = sharedCache<{ slug: string; title: string; keywords: string[] | null; answer: string; audience: string; is_active: boolean }[]>(60_000);
+export const clearKnowledgeCache = () => savedKb.clear();
+
 /** Built-in answers plus the ones an admin saved (Settings → Briwon Assistant). Missing table = built-in only. */
 export async function loadKnowledge(supabase: Supabase): Promise<KbEntry[]> {
-  const { data, error } = await supabase.from("assistant_kb_entries").select("slug, title, keywords, answer, audience, is_active");
-  if (error && !["42P01", "PGRST205"].includes(error.code ?? "")) console.error("[assistant] knowledge", error.code);
-  const saved = (error ? [] : data ?? []).map((r) => ({
+  const data = await savedKb.get(async () => {
+    const { data, error } = await supabase.from("assistant_kb_entries").select("slug, title, keywords, answer, audience, is_active");
+    if (error && !["42P01", "PGRST205"].includes(error.code ?? "")) console.error("[assistant] knowledge", error.code);
+    return error ? null : data ?? [];
+  });
+  const saved = (data ?? []).map((r) => ({
     slug: r.slug, title: r.title, keywords: r.keywords ?? [], answer: r.answer, audience: r.audience as KbAudience, isActive: r.is_active,
   }));
   return mergeEntries([...BUILTIN_KB, ...GUIDE], saved);
