@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { ActionForm, ConfirmAction, Dialog, FormField, SubmitButton } from "@/components/ui/client";
 import { Input } from "@/components/ui/input";
-import { createSetupLink, decideDeviceRequest, generateLogin, setLoginManually, resendInvitation, resetDevice, sendPasswordReset, setUserActive } from "@/lib/actions/users";
+import { createSetupLink, decideDeviceRequest, generateLogin, setLoginManually, resendInvitation, resetDevice, sendPasswordReset, setAdminAccess, setUserActive } from "@/lib/actions/users";
 import type { AccountStatus } from "@/lib/accounts";
 import { AccessPanel, InviteButton, accessFrom, type AccessShareData } from "@/components/access-panel";
 
@@ -240,5 +240,20 @@ export function ToggleActive({ row }: { row: UserRow }) {
         ? "They will be signed out of the portal on their next request and cannot sign in. Attendance, marks, fees and other records are kept."
         : "They will be able to sign in again with their existing password."}
       confirmLabel={active ? "Deactivate" : "Activate"} confirmVariant={active ? "danger" : "primary"} />
+  );
+}
+
+/** Admins tab: remove another admin, or give a removed admin access back. Never shown on your own row. */
+export function AdminAccessButton({ profileId, name, active, isMe, lastAdmin }: { profileId: string; name: string; active: boolean; isMe: boolean; lastAdmin: boolean }) {
+  if (isMe) return <span className="text-xs text-muted">You</span>;
+  if (active && lastAdmin) return <span className="text-xs text-muted">Last admin</span>;
+  return (
+    <ConfirmAction action={setAdminAccess} fields={{ profile_id: profileId, remove: String(active) }}
+      label={active ? "Remove admin" : "Restore access"} variant={active ? "ghost" : "outline"}
+      title={active ? `Remove ${name} as admin?` : `Restore admin access for ${name}?`}
+      description={active
+        ? "They are signed out on their next click and can no longer open the portal. Their past actions stay in the audit log. You can restore access later."
+        : "They get full admin access again and can sign in with their existing password."}
+      confirmLabel={active ? "Remove admin" : "Restore access"} confirmVariant={active ? "danger" : "primary"} />
   );
 }

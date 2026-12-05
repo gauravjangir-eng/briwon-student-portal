@@ -14,7 +14,7 @@ import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/client";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
-import { DeviceRequestButtons, ShareAccess, ToggleActive, type UserRow } from "./user-actions";
+import { AdminAccessButton, DeviceRequestButtons, ShareAccess, ToggleActive, type UserRow } from "./user-actions";
 import { MentorForm } from "./mentor-form";
 import { InviteForm } from "./invite-form";
 import { JoinRequests } from "./join-requests";
@@ -120,6 +120,12 @@ export async function UsersView({ sp, tab }: { sp: SP; tab: UserSection }) {
   // Invites tab: every portal account (all three roles), newest first, with its activation state.
   type InviteRow = { id: string; name: string; email: string; role: string; username: string | null; status: AccountStatus; invitedAt: string | null; activatedAt: string | null; noRecord: boolean };
   let invites: InviteRow[] = [];
+  // Admins tab: how many admins still have access (the last one cannot be removed).
+  let activeAdmins = 0;
+  if (tab === "admins") {
+    const { count } = await supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin").eq("is_active", true);
+    activeAdmins = count ?? 0;
+  }
   if (tab === "invites" || tab === "admins") {
     let q = supabase.from("profiles")
       .select("id, full_name, email, role, username, is_active, created_at, students!students_profile_id_fkey(id), trainers!trainers_profile_id_fkey(id)")
@@ -185,7 +191,7 @@ export async function UsersView({ sp, tab }: { sp: SP; tab: UserSection }) {
             <EmptyState icon={MailPlus} title={tab === "admins" ? "No admins found" : "No accounts yet"} description={sp.q || sp.account ? "Try clearing the filters." : `Use ${inviteLabel} to send someone an invitation.`} />
           ) : (
             <Table>
-              <THead><TR><TH>Name</TH><TH>Role</TH><TH>Username</TH><TH>Status</TH><TH>Invited</TH><TH>Activated</TH></TR></THead>
+              <THead><TR><TH>Name</TH><TH>Role</TH><TH>Username</TH><TH>Status</TH><TH>Invited</TH><TH>Activated</TH>{tab === "admins" && <TH className="text-right">Access</TH>}</TR></THead>
               <TBody>
                 {invites.map((r) => (
                   <TR key={r.id}>
@@ -197,12 +203,17 @@ export async function UsersView({ sp, tab }: { sp: SP; tab: UserSection }) {
                     <TD><Badge tone={r.status === "active" ? "green" : STATUS_LABEL[r.status][1]}>{r.status === "active" ? "Activated" : r.status === "invited" ? "Waiting to activate" : STATUS_LABEL[r.status][0]}</Badge></TD>
                     <TD className="text-xs">{r.invitedAt ? formatDate(r.invitedAt) : "—"}</TD>
                     <TD className="text-xs">{r.activatedAt ? formatDateTime(r.activatedAt) : "—"}</TD>
+                    {tab === "admins" && (
+                      <TD className="text-right">
+                        <AdminAccessButton profileId={r.id} name={r.name} active={r.status !== "inactive"} isMe={r.id === user.id} lastAdmin={activeAdmins <= 1} />
+                      </TD>
+                    )}
                   </TR>
                 ))}
               </TBody>
             </Table>
           )}
-          <p className="border-t border-line p-4 text-xs text-muted">{tab === "admins" ? "Admins have full access to the portal. Invite only trusted staff. An admin cannot switch off their own account." : "Resend an invitation, send a reset link or switch access off from the Students or Mentors tab."}</p>
+          <p className="border-t border-line p-4 text-xs text-muted">{tab === "admins" ? "Admins have full access to the portal. Invite only trusted staff. Any admin can remove another admin (they are signed out at once and can be restored later). You cannot remove yourself, and the last admin cannot be removed." : "Resend an invitation, send a reset link or switch access off from the Students or Mentors tab."}</p>
         </Card>
       ) : tab === "devices" ? (
         <Card>

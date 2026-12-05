@@ -1695,7 +1695,13 @@ isOneToOne: false
 "record_assessment_result":
 { Args: { "p_assessment": string,"p_feedback": string,"p_score": number,"p_student": string }; Returns: undefined
                            },
+"remove_admin":
+{ Args: { "p_profile": string }; Returns: undefined
+                           },
 "reset_account_device":
+{ Args: { "p_profile": string }; Returns: undefined
+                           },
+"restore_admin":
 { Args: { "p_profile": string }; Returns: undefined
                            },
 "review_attendance_correction":
