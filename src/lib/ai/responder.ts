@@ -7,6 +7,7 @@ import { academyLocalToIso, formatCurrency, formatDate, formatDateTime, formatTi
 import { ACADEMY_CONTACT, BUILTIN_KB, type KbAudience, type KbEntry } from "./academy-kb";
 import { asksDailyReport, guessCommand, attendanceDate, detectAction, draftTrainerQuestion, parseAdmission, parseAnnouncement, parseLeaveRequest, parseLeaveReview, parsePayment, parsePointsCommand, planAttendance } from "./commands";
 import { findPage } from "./navigate";
+import { webAnswer } from "./web-answer";
 import { dailyReportText, loadDailyReport, shiftDay } from "@/lib/daily-report";
 import { settings } from "@/lib/queries";
 import { PORTAL_KNOWLEDGE } from "./knowledge";
@@ -111,6 +112,11 @@ export async function respond(args: { text: string; user: CurrentUser; supabase:
     const g = guessCommand(text, role);
     if (g && "exact" in g) return respond({ ...args, text: g.exact, guessed: true });
     if (g) return { text: `I heard "${text}". Did you mean:\n\n${g.options.map((o) => `- **${o}**`).join("\n")}\n\nSay or type the full command.` };
+  }
+  // Not in the knowledge base: look it up (Briwon website or Wikipedia), with the source named.
+  if (answer.text.startsWith(NOT_AVAILABLE.slice(0, 40)) && text.split(/\s+/).length >= 2) {
+    const web = await webAnswer(text).catch(() => null);
+    if (web) return { text: `${web}\n\nFor anything official (fees, batches, admission), please confirm with the Academy. ${CONTACT}` };
   }
   return answer;
 }

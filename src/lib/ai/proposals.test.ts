@@ -51,7 +51,7 @@ describe("Briwon AI proposals", () => {
 
 describe("Briwon AI voice helpers", () => {
   it("strips Markdown before reading aloud", () => {
-    expect(toSpeakable("Open **Fees** in [Fees](/admin/fees).\n- Step one")).toBe("Open Fees in Fees. Step one");
+    expect(toSpeakable("Open **Fees** in [Fees](/admin/fees).\n- Step one")).toBe("Open Fees in Fees. Step one.");
   });
   it("explains microphone errors and stays quiet when aborted", () => {
     expect(speechErrorMessage("not-allowed")).toMatch(/Microphone access is blocked/);
