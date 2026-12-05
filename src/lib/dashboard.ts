@@ -1,6 +1,7 @@
 import "server-only";
 import type { createClient } from "@/lib/supabase/server";
 import { ACADEMY_TZ, todayInAcademy } from "@/lib/utils";
+import { settings } from "@/lib/queries";
 
 /**
  * Read-only queries behind the admin dashboard and the AI assistant's metrics summary.
@@ -197,7 +198,7 @@ export async function loadAlerts(supabase: DB): Promise<Alert[]> {
     supabase.from("points_requests").select("id", head).eq("status", "pending"),
     supabase.from("device_requests").select("id", head).eq("status", "pending"),
     supabase.from("courses").select("id, batches(status)").eq("status", "active"),
-    supabase.from("academy_settings").select("*").eq("id", 1).maybeSingle(),
+    settings(supabase).then((data) => ({ data }), () => ({ data: null })),
     supabase.from("academy_networks").select("id", head).eq("is_active", true),
     supabase.from("access_requests").select("id", head).eq("status", "pending"),
     supabase.rpc("low_points_students", { p_limit: 1000 }),

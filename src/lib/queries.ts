@@ -1,6 +1,8 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { CurrentUser } from "@/lib/auth";
+import { sharedCache } from "@/lib/shared-cache";
+import type { Tables } from "@/lib/database.types";
 
 export type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -31,10 +33,23 @@ export async function batchTrainers(supabase: Supa, batchIds: string[]) {
   return (data ?? []).map((r) => ({ batch_id: r.batch_id, trainer_id: r.trainer_id, full_name: r.trainers?.full_name ?? "Trainer" }));
 }
 
+/**
+ * Academy settings (the same row for everyone). Kept in memory for 30 seconds per server instance,
+ * because nearly every page reads it; a save clears it (see clearSettingsCache). The check-in rules
+ * themselves are always read fresh inside the database, so a short delay here never lets a wrong
+ * check-in through.
+ */
+const settingsCache = sharedCache<Tables<"academy_settings">>(30_000);
 export async function settings(supabase: Supa) {
-  const { data } = await supabase.from("academy_settings").select("*").eq("id", 1).single();
+  const data = await settingsCache.get(async () => (await supabase.from("academy_settings").select("*").eq("id", 1).single()).data);
   return data!;
 }
+/** Settings read straight from the database (admin Settings page, right after a save). */
+export async function freshSettings(supabase: Supa) {
+  settingsCache.clear();
+  return settings(supabase);
+}
+export const clearSettingsCache = () => settingsCache.clear();
 
 export type Eligibility = {
   enrollment_id: string; student_id: string; eligible: boolean; grade: string; overall_pct: number;

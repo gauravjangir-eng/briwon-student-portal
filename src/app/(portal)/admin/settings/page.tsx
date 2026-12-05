@@ -2,7 +2,7 @@ import Link from "next/link";
 import { BookOpen, Coins, Wifi } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { settings } from "@/lib/queries";
+import { freshSettings } from "@/lib/queries";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/misc";
 import { ActionForm, FormField, SubmitButton } from "@/components/ui/client";
@@ -22,7 +22,7 @@ function N({ label, name, value, hint, step = "1", min = 0, max }: { label: stri
 export default async function SettingsPage() {
   await requireRole("admin");
   const supabase = await createClient();
-  const [s, { data: history }] = await Promise.all([settings(supabase), supabase.from("academy_settings_history").select("id, changed_at, changed_by").order("changed_at", { ascending: false }).limit(10)]);
+  const [s, { data: history }] = await Promise.all([freshSettings(supabase), supabase.from("academy_settings_history").select("id, changed_at, changed_by").order("changed_at", { ascending: false }).limit(10)]);
   return (
     <>
       <PageHeader title="Academy settings" description="Policies used across the portal. Every change is saved to the policy history." />

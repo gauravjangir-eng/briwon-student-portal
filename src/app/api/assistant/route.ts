@@ -25,6 +25,8 @@ const LIMIT = 40;
 const hits = new Map<string, number[]>();
 function rateLimited(userId: string) {
   const now = Date.now();
+  // Forget people who have not asked anything for a while, so the list never grows without limit.
+  if (hits.size > 2000) for (const [id, times] of hits) if (!times.some((t) => now - t < WINDOW_MS)) hits.delete(id);
   const recent = (hits.get(userId) ?? []).filter((t) => now - t < WINDOW_MS);
   recent.push(now);
   hits.set(userId, recent);

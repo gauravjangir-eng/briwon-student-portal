@@ -7,6 +7,7 @@ import { createLoginNow, findExistingAccount, sendInvite, staffEmailMessage, typ
 import { admissionSchema, settingsSchema, studentUpdateSchema, trainerSchema } from "@/lib/validation";
 import { takeFile } from "@/lib/storage";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
+import { clearSettingsCache } from "@/lib/queries";
 
 type Prev = ActionResult | null;
 const id = z.object({ id: z.guid() });
@@ -221,6 +222,7 @@ export async function saveSettings(_: Prev, formData: FormData): Promise<ActionR
     campus_latitude: parsed.data.campus_latitude ?? null, campus_longitude: parsed.data.campus_longitude ?? null,
   }).eq("id", 1);
   if (error) return dbError(error);
+  clearSettingsCache();
   return ok("Settings saved. The previous version was kept in the policy history.");
 }
 

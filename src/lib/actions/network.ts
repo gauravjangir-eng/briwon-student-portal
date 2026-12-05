@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { hasServiceRoleKey } from "@/lib/supabase/admin";
 import { NETWORK_MODES, parseNetwork } from "@/lib/network";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
+import { clearSettingsCache } from "@/lib/queries";
 
 type Prev = ActionResult | null;
 
@@ -62,5 +63,6 @@ export async function saveCheckInNetworkMode(_: Prev, formData: FormData): Promi
   }
   const { error } = await supabase.from("academy_settings").update({ checkin_network_mode: mode }).eq("id", 1);
   if (error) return dbError(error);
+  clearSettingsCache();
   return ok(mode === "off" ? "WiFi check switched off. Check-in uses GPS only." : `Saved: ${NETWORK_MODES[mode].label}.`);
 }

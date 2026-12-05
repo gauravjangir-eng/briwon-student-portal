@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
+import { clearKnowledgeCache } from "@/lib/ai/responder";
 
 type Prev = ActionResult | null;
 
@@ -30,6 +31,7 @@ export async function saveKbEntry(_: Prev, formData: FormData): Promise<ActionRe
     { onConflict: "slug" },
   );
   if (error) return missing(error.code) ? fail(MISSING_TABLE) : dbError(error);
+  clearKnowledgeCache();
   return ok("Saved. Briwon Assistant uses this answer from now on.");
 }
 
@@ -40,6 +42,7 @@ export async function setKbEntryActive(_: Prev, formData: FormData): Promise<Act
   const supabase = await createClient();
   const { error } = await supabase.from("assistant_kb_entries").update({ is_active: parsed.data.active === "true", updated_at: new Date().toISOString() }).eq("id", parsed.data.id);
   if (error) return missing(error.code) ? fail(MISSING_TABLE) : dbError(error);
+  clearKnowledgeCache();
   return ok(parsed.data.active === "true" ? "Answer switched on." : "Answer switched off. The assistant no longer uses it.");
 }
 
@@ -51,5 +54,6 @@ export async function deleteKbEntry(_: Prev, formData: FormData): Promise<Action
   const supabase = await createClient();
   const { error } = await supabase.from("assistant_kb_entries").delete().eq("id", parsed.data.id);
   if (error) return missing(error.code) ? fail(MISSING_TABLE) : dbError(error);
+  clearKnowledgeCache();
   return ok("Answer removed.");
 }

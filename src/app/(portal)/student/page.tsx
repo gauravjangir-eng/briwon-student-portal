@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarCheck, ClipboardList, FolderKanban, GraduationCap, IdCard, Wallet } from "lucide-react";
 import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { currentEnrollment, eligibilityFor, pointsFor, placementsOf } from "@/lib/queries";
+import { currentEnrollment, eligibilityFor, placementsOf, pointsFor, settings } from "@/lib/queries";
 import { PointsCard } from "@/components/points";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState, InfoNote, PageHeader, Progress, StatCard } from "@/components/ui/misc";
@@ -46,8 +46,8 @@ export default async function StudentDashboard() {
     supabase.from("announcements").select("id, title, body, published_at").order("is_pinned", { ascending: false }).order("published_at", { ascending: false }).limit(2),
     supabase.from("class_sessions").select("id", head).eq("batch_id", en.batch_id).neq("status", "cancelled"),
     supabase.from("class_sessions").select("id", head).eq("batch_id", en.batch_id).neq("status", "cancelled").lt("ends_at", now),
-    // "*" keeps this working before the migration that adds the points settings.
-    supabase.from("academy_settings").select("*").eq("id", 1).maybeSingle(),
+    // Shared, briefly cached settings row (the attendance card above reads the same one).
+    settings(supabase).then((data) => ({ data }), () => ({ data: null })),
   ]);
   const [today, points] = await Promise.all([todayP, pointsP]);
   const submitted = new Set((subs ?? []).map((s) => s.assignment_id));
