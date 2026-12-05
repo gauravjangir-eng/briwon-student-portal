@@ -224,8 +224,10 @@ export async function setAdminAccess(_: Prev, formData: FormData): Promise<Actio
   const supabase = await createClient();
   const { error } = await supabase.rpc(remove ? "remove_admin" : "restore_admin", { p_profile: parsed.data.profile_id });
   if (error) {
-    if (error.code === "PGRST202" || /function .*(remove|restore)_admin/i.test(error.message ?? "")) {
-      return fail("Removing admins needs the latest database update (20261205000400_remove_admin.sql). Run it in Supabase first.");
+    // PGRST202: the function is not in the API's schema cache (SQL not run yet, or the cache not reloaded).
+    if (error.code === "PGRST202") {
+      console.error("[admin access]", error.code, error.message);
+      return fail("The database update for removing admins is not active yet. In Supabase SQL Editor run remove_admin.sql (it ends with a schema reload), then try again.");
     }
     return dbError(error);
   }

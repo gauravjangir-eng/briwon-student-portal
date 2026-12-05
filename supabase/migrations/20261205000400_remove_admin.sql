@@ -107,3 +107,6 @@ begin
 end $$;
 revoke execute on function public.restore_admin(uuid) from public, anon;
 grant execute on function public.restore_admin(uuid) to authenticated, service_role;
+
+-- Make the API see the new functions at once.
+notify pgrst, 'reload schema';
