@@ -211,6 +211,27 @@ export async function setUserActive(_: Prev, formData: FormData): Promise<Action
   return ok(active ? "Account activated. They can sign in again." : "Account deactivated. They can no longer sign in; their records are kept.");
 }
 
+/**
+ * Admin → Users → Admins: remove another admin (their account is switched off and they are signed out on
+ * their next request) or restore a removed admin. The database refuses removing yourself or the last admin.
+ */
+export async function setAdminAccess(_: Prev, formData: FormData): Promise<ActionResult> {
+  const me = await requireRole("admin");
+  const parsed = parseForm(z.object({ profile_id: z.guid(), remove: z.enum(["true", "false"]) }), formData);
+  if (parsed.error) return parsed.error;
+  const remove = parsed.data.remove === "true";
+  if (remove && parsed.data.profile_id === me.id) return fail("You cannot remove yourself as admin.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc(remove ? "remove_admin" : "restore_admin", { p_profile: parsed.data.profile_id });
+  if (error) {
+    if (error.code === "PGRST202" || /function .*(remove|restore)_admin/i.test(error.message ?? "")) {
+      return fail("Removing admins needs the latest database update (20261205000400_remove_admin.sql). Run it in Supabase first.");
+    }
+    return dbError(error);
+  }
+  return ok(remove ? "Admin removed. They are signed out and can no longer open the portal." : "Admin access restored. They can sign in again.");
+}
+
 /** Approve (move the account to the new device; the old one is signed out) or reject a device request. */
 export async function decideDeviceRequest(_: Prev, formData: FormData): Promise<ActionResult> {
   await requireRole("admin");
