@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { ArrowDown, ArrowUp, Link2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Eye, EyeOff, Link2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -12,6 +12,8 @@ import { addModuleResource, deleteModule, deleteModuleResource, moveModule, save
 import { RESOURCE_KINDS } from "@/lib/validation";
 import { formatDate, humanize } from "@/lib/utils";
 import { CourseForm } from "../course-form";
+import { LessonForm } from "../lesson-form";
+import { deleteLesson, setLessonStatus } from "@/lib/actions/lessons";
 import Link from "next/link";
 
 export const metadata = { title: "Course" };
@@ -22,7 +24,8 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
   const supabase = await createClient();
   const [{ data: c }, { data: modules }, { data: batches }] = await Promise.all([
     supabase.from("courses").select("*").eq("id", id).maybeSingle(),
-    supabase.from("modules").select("*, module_resources(id, title, url, kind)").eq("course_id", id).order("position").order("created_at", { referencedTable: "module_resources" }),
+    supabase.from("modules").select("*, module_resources(id, title, url, kind), lessons(id, title, summary, content, video_url, resource_url, duration_minutes, position, status)").eq("course_id", id)
+      .order("position").order("created_at", { referencedTable: "module_resources" }).order("position", { referencedTable: "lessons" }),
     supabase.from("batches").select("id, code, name, start_date, status").eq("course_id", id).order("start_date", { ascending: false }),
   ]);
   if (!c) notFound();
@@ -65,6 +68,35 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
                         ))}
                       </ul>
                     )}
+                    <div className="mt-2 rounded-xl border border-line">
+                      <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
+                        <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted"><BookOpen className="size-3.5" /> Lessons ({m.lessons.length})</p>
+                        <Dialog wide title="Add lesson" description={m.title} trigger={<Button size="sm" variant="ghost"><Plus /> Add lesson</Button>}>
+                          <LessonForm courseId={c.id} moduleId={m.id} nextPosition={(m.lessons.at(-1)?.position ?? 0) + 1} />
+                        </Dialog>
+                      </div>
+                      {m.lessons.length === 0 ? <p className="px-3 py-2 text-xs text-muted">No lessons yet. Students see the module title and resources only.</p> : (
+                        <ul className="divide-y divide-line">
+                          {m.lessons.map((l) => (
+                            <li key={l.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+                              <span className="w-6 shrink-0 text-xs text-muted">{m.position}.{l.position}</span>
+                              <span className="min-w-0 flex-1 truncate">{l.title}</span>
+                              <StatusBadge status={l.status} />
+                              <ConfirmAction action={setLessonStatus} fields={{ id: l.id, course_id: c.id, status: l.status === "published" ? "draft" : "published" }}
+                                label={l.status === "published" ? <EyeOff className="size-4" /> : <Eye className="size-4" />} variant="ghost" size="icon"
+                                title={l.status === "published" ? `Hide "${l.title}"?` : `Publish "${l.title}"?`}
+                                description={l.status === "published" ? "It goes back to draft and students stop seeing it. Their progress is kept." : "Students enrolled in this course will see it and get an in-app notification. Publish only approved content."}
+                                confirmLabel={l.status === "published" ? "Move to draft" : "Publish"} />
+                              <Dialog wide title="Edit lesson" description={m.title} trigger={<Button size="icon" variant="ghost" aria-label="Edit lesson"><Pencil /></Button>}>
+                                <LessonForm courseId={c.id} moduleId={m.id} lesson={l} />
+                              </Dialog>
+                              <ConfirmAction action={deleteLesson} fields={{ id: l.id, course_id: c.id }} label={<Trash2 className="size-4" />} variant="ghost" size="icon"
+                                title={`Remove "${l.title}"?`} description="The lesson and students' completion ticks for it are removed. Consider moving it to draft instead." confirmVariant="danger" confirmLabel="Remove" />
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                     <Dialog title="Add learning resource" description={m.title} trigger={<Button size="sm" variant="ghost" className="mt-1 -ml-2"><Link2 /> Add resource</Button>}>
                       <ActionForm action={addModuleResource} resetOnSuccess>
                         <input type="hidden" name="module_id" value={m.id} /><input type="hidden" name="course_id" value={c.id} />

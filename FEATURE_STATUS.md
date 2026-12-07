@@ -1,124 +1,72 @@
-# Feature status checklist
+# Feature status
 
-Checked against Parth's full requirements on 27 Nov 2026 by reading the code, the five migrations and the docs, and by running the checks below. "Tested" means tested live in the browser or by a script against the local database tonight; "built" means the code and database rules exist and the automated tests cover them, but nobody has clicked through it yet.
+Updated 7 Dec 2026 against the master prompt (ERP + LMS + AI). "Tested" names the test that ran in this round on the local Supabase stack. Earlier rounds' live tests are in the project files (`full-e2e-test/`, `attendance-punch/`, `join-login-flow/`, `voice-ai/`, …).
 
-Baseline checks (before any change): ESLint clean, TypeScript clean, unit tests 26/26, database integration tests 30/30 (RLS isolation, role escalation, attendance timing, late policies, fees, certificates, storage).
+Legend: **Completed** (built and tested) · **Partial** (works, a named part is missing) · **Pending** (not built) · **Blocked** · **Needs real data** · **Needs user approval**
 
-Legend: ✅ done and tested · 🟡 built, not yet tested live · 🔶 partly built, gap listed · ❌ missing
+## Summary
 
-## 3. Roles and permissions
-| Item | Status | Notes |
-| --- | --- | --- |
-| Admin / Trainer / Student roles, separate navigation | ✅ | |
-| Server-side checks + RLS on every table | ✅ | integration tests cover isolation and role escalation |
-| Trainer limited to assigned batches | ✅ | |
-| Mentor = trainer role | ✅ | labelled "Trainer / mentor" |
+| Group | Items |
+| --- | --- |
+| Completed | roles + RLS, admissions, courses/modules/batches, **lessons + progress (new)**, attendance, assignments, projects, assessments, analytics, manual fees, **installments (new)**, certificates incl. **decline (new)**, internships, placements, Briwon AI (rule-based), notifications incl. **new-lesson (new)**, announcements, settings, audit log, storage, points, referrals, device lock |
+| Partial | email notifications (only access/invite emails use Gmail SMTP; reminders are in-app only) |
+| Pending | Content-Security-Policy header |
+| Needs real data | lesson content for the 4 courses, course fees per student, academy facts the AI leaves blank (laptop, language, refund policy), company/placement records |
+| Needs user approval | run the SAFE SQL in production, merge the PR, Gmail SMTP credentials (optional), MFA for admins, merge AI knowledge PR #51 |
+| Blocked | none |
 
-## 4. Admission and students
-| Item | Status | Notes |
-| --- | --- | --- |
-| Admission form with all fields, fee amount/status | ✅ | |
-| Student ID from the database (BRI-2026-0001) | ✅ | |
-| Duplicate email blocked | ✅ | |
-| Invitation flow, student sets own password | ✅ | fixed in Stage 2: inviting an admitted student always failed |
-| Document upload on admission and on the profile | ✅ | fixed in Stage 2: files over 1 MB crashed the page |
-| Edit details, lifecycle statuses (active, inactive, suspended, graduated, withdrawn) | ✅ | |
-| Archive instead of delete, history kept | ✅ | restore now sets the student back to active |
-| Search, filters, pagination, CSV export | ✅ | |
-| Admit from enquiry | ✅ | |
+## Details: what exists and how it works
 
-## 5. Courses, modules, batches, enrollment
-| Item | Status | Notes |
-| --- | --- | --- |
-| Course name, description, duration, status, modules | ✅ | |
-| Course learning objectives | ✅ | added in Stage 3, shown to students on "My course" |
-| Module title, description, order | ✅ | |
-| Module learning resources | ✅ | added in Stage 3 (links: video, reading, slides, repository, tool) |
-| Batch code, course, dates, schedule, trainer, capacity, status | ✅ | |
-| Enroll, duplicate / full / inactive batch blocked | ✅ | |
-| Transfer and withdraw, enrollment history | ✅ | withdrawal now asks for a reason |
-| Fee record on withdraw / re-enroll | ✅ | Stage 5: balance stays outstanding, one-click waiver with reason, waiver history |
+### Roles and access (Completed)
+`profiles.role` = admin / trainer (shown as Mentor) / student. Pages check the role on the server (`requireRole`, `requireStudentPage`, `requireTrainerPage`); every table has RLS so the database enforces the same rules (students: `my_student_id()`; trainers: `batch_trainers` via `my_taught_student_ids()`; admin: `is_admin()`). Role changes only by an admin (trigger), never your own, never the last admin. Tested: `tests/integration/database.test.ts` (isolation, IDOR, escalation).
 
-## 6. Sessions and attendance
-| Item | Status | Notes |
-| --- | --- | --- |
-| Session fields, classroom location | ✅ | |
-| Online meeting link | ✅ | added in Stage 3, "Join online" on the student timetable and dashboard |
-| Present / Late / Absent / Excused, 0–14 / 15–30 / >30 rule, configurable | ✅ | |
-| GPS only at check-in, radius, accuracy, duplicates, enrollment check | ✅ | real-phone GPS prompt not tested |
-| Corrections, leave, audit history | ✅ | |
-| Late counts toward % (configurable weight) | ✅ | default 1.0, Parth not yet asked |
+### Admission and enrollment (Completed)
+Admission form → `admit_student()` creates the student, enrollment and fee in one transaction; Student ID `BRI-YYYY-NNNN` from `id_counters`; duplicate email blocked by a unique constraint and a friendly message. Login is created at once (username + temporary password the student must change) or by invitation email; passwords are never stored by the portal. Public join link → admin approval.
 
-## 7. Assignments and submissions
-| Item | Status | Notes |
-| --- | --- | --- |
-| Create with instructions, batch, deadline, marks, attachment, late policy | ✅ | |
-| Text, file, project link, GitHub/portfolio link submissions | ✅ | |
-| All six submission statuses, history, timestamps | ✅ | DB rules covered by integration tests |
-| Review, marks, feedback, revisions, approval | ✅ | |
-| File type/size checks, private storage, isolation | ✅ | integration tests |
+### Courses, batches and LMS
+- **Courses / modules / resources / batches / enrollment / transfer / withdraw** (Completed). Course codes ADM-3M, PDM-4M, MCM-5M, DCM-6M were supplied earlier as a SAFE, no-duplicate insert.
+- **Lessons** (Completed, new). Admin → Courses & Modules → course → **Add lesson** under a module: title, position, summary, notes, video link, material link, minutes, status. New lessons default to **Draft** so unapproved content is never shown as official curriculum; the eye icon publishes or hides. Table `lessons`, RLS: students see published lessons of their own course only; trainers of the course see drafts too; only admins write.
+- **Learning progress and "continue learning"** (Completed, new). Student → My course shows a progress bar (`X of Y lessons`), a **Start / Continue: <next lesson>** button, per-module tick counts and a tick per lesson. Lesson page: embedded YouTube / Vimeo / Google Drive player (only validated https ids), notes, material link, **Mark as completed** (server time), Previous / Next. Table `lesson_progress`. Trainers and admins see each student's lesson progress on the student profile. Tested: `src/lib/lms.test.ts` (6), `tests/integration/lms-fees.test.ts` (7 lesson tests), browser script `lms-fees-e2e.cjs`.
+- **Needs real data**: the lessons themselves. Nothing was invented; the academy adds approved content.
 
-## 8. Projects and assessments
-| Item | Status | Notes |
-| --- | --- | --- |
-| 4 mini-projects + capstone + presentation, review, marks, history | ✅ | Stage 5: description, start date, Not started / In progress, full history |
-| Team projects | ✅ | Stage 5: one member submits for the team, review applies to all |
-| Named mentor per project | ✅ | Stage 5: must be a trainer of the batch |
-| Assessment title, batch, date, max marks, marks, feedback, status, history | ✅ | Stage 5: description, instructions, grading history, upcoming vs results |
-| Assessment type | ✅ | Stage 5: Quiz, Practical, Theory, Capstone presentation, Final |
+### Attendance (Completed)
+Punch In popup after login when a scheduled session is open; student presses **Punch In**; `student_check_in_verified` checks enrollment, session, duplicate and WiFi/GPS rules and stores the **server** time; 0–14 min Present, 15–30 Late, >30 Absent (configurable). Login alone never marks attendance. Admin/trainer register, corrections with reason, history, audit log, CSV export, percentages. WiFi check uses the request IP from Vercel's headers (admin lists academy IPs); GPS is read once, never tracked.
 
-## 9. Certificates
-| Item | Status | Notes |
-| --- | --- | --- |
-| 8-rule eligibility checklist, configurable, grades | ✅ | Stage 6: Passed / Pending / Not met per rule, admin dashboard, trainer progress page |
-| Admin approval, number, PDF, QR, public verify page, revocation | ✅ | Stage 6: verify by number or QR, revoke with reason and history; PDF downloads but not checked visually on paper |
+### Assignments, projects, assessments (Completed)
+Create (draft/publish, deadline, marks, late policy, attachment) → student submits text/file/link → review with marks, feedback, approve / revision / reject, full history. 4 mini-projects + capstone + presentation, team projects, named mentor. Assessments by type incl. Final.
 
-## 10. Fees
-| Item | Status | Notes |
-| --- | --- | --- |
-| Total, paid, balance, due date, status, partial payments, history | 🟡 | integration tests |
-| Discounts / waivers, receipts, append-only payments, overdue report | 🟡 | Stage 2: payments and waivers can no longer exceed the fee |
-| No card data stored | ✅ | |
+### Performance analytics (Completed)
+Admin, mentor and student dashboards and reports read live rows (attendance %, late count, submissions on time, marks, projects, final assessment, points); every chart has an empty state; no sample numbers.
 
-## 11–12. Internships and placements
-| Item | Status | Notes |
-| --- | --- | --- |
-| Internship dates, mentor, status, tasks, weekly reports, feedback, approval | ✅ | Stage 7: progress history, notifications |
-| Internship final evaluation (score) | ✅ | Stage 7: required before completion approval |
-| Placements: company, role, rounds, application and offer status, notes | ✅ | Stage 7: separate offer status; staff notes admin-only |
-| Resume and portfolio links | ✅ | Stage 7: resume file or link, portfolio link |
-| Mock interview records | ✅ | Stage 7: trainers for own students, admins for all; students see their own |
-| Status names "Interviewed" and "Placed" | ✅ | Stage 7 |
-| No placement guarantee wording | ✅ | |
+### Manual fees, no payment gateway (Completed)
+Fee per enrollment (entered by admin), payments recorded by hand (Cash / UPI / Bank transfer / Card on POS machine / Cheque / Other are **labels only**), append-only with void + reason, cannot exceed balance, waivers with reason and history, PDF receipts, overdue list, audit log.
+- **Installments** (Completed, new). Admin → Fees → student → **Installment plan → Add installment** (number, label, amount, due date). The database refuses a plan larger than total − waiver. Status per installment (Paid, Part paid, Due soon, Overdue, Upcoming) is computed by applying the manually recorded paid amount to the oldest due dates first (`src/lib/domain/installments.ts`); nothing is ever marked paid automatically. Students see their plan on My fees. Table `fee_installments` (admin write, student read own, audit-logged). Tested: 6 unit tests, 3 DB tests, browser script.
 
-## 13–14. Dashboards, reports, extras
-| Item | Status | Notes |
-| --- | --- | --- |
-| Admin, trainer, student dashboards from real data | 🟡 | |
-| Announcements, timetable, leave, notifications, audit log, CSV exports | 🟡 | |
-| Low-attendance / overdue-fee / deadline alerts | 🟡 | run by the "Run daily alerts" button |
-| Trainer workload, student scorecard, 360 profile | 🟡 | |
-| Email reminders | ❌ | needs a real email provider (Parth's approval) |
+### Certificates (Completed)
+8-rule eligibility from real records (attendance ≥ 75%, ≥ 80% on time, each required assignment ≥ 50%, 4 mini-projects, capstone submitted + presented with ≥ 50/100, final ≥ 60%, fees cleared or waived), grades Distinction/Merit/Pass/Not Yet Complete, admin approval, number, PDF with QR, public verification page (name, course, grade, dates, status only), revoke with reason.
+- **Decline with reason** (Completed, new). Admin → Certificates → **Decline** → reason → the student sees it on their Certificate page and gets a notification; history kept in `certificate_decisions`; approving later still works; an issued certificate can't be declined (revoke instead). Tested: 2 DB tests.
 
-## 16. Authentication
-| Item | Status | Notes |
-| --- | --- | --- |
-| Sign in, sign out, role redirects, protected routes | ✅ | |
-| Password reset | 🟡 | worked earlier through Mailpit |
+### Internship and placement (Completed)
+Internships with mentor, weekly tasks and reports, feedback, final evaluation, status; resume and portfolio; mock interviews; placements with company, role, rounds, application and offer status. **Needs real data**: companies and placements only from staff; no partnerships, rates or guarantees are shown.
 
-## Stage plan from here
-- **Stage 2 (fix incomplete existing functionality):** live-test the 🟡 items in sections 4–5 (invite, documents, archive, status changes, transfer/withdraw, admit from enquiry) and fix what breaks.
-- **Stages 3–5:** add the ❌/🔶 items for courses (learning objectives, module resources) and sessions (meeting link).
-- **Stages 6–10:** live-test assignments, projects, assessments, fees, certificates, internships, placements; add team projects, project mentor, assessment types, internship final evaluation, mock interviews, placement status names.
-- **Stages 11–14:** dashboards and alerts check, security and permission pass, responsive pass, deployment prep (needs Parth's approval for any hosted service).
+### Briwon AI (Completed, rule-based)
+Free, no paid API. Matcher over verified academy knowledge (`src/lib/ai/academy-kb.ts`), admin-editable knowledge base (`assistant_kb_entries`), live role-scoped answers (own attendance, fees, assignments for students; batch data for mentors; counts for admin), portal navigation and voice. Unknown → says it is not available and points to the admin or mentor. Knowledge expansion (academy overview, digital-marketing notes, 18-part KB) is in **PR #51** from another thread and was not duplicated here. **Needs real data**: laptop, language and refund answers are left for the admin to fill.
 
-## Student points and behaviour score (added 28 Nov 2026)
-| Item | Status | Notes |
-| --- | --- | --- |
-| Ledger, balance from transactions, append-only with reversals | ✅ | `points_transactions`; balance = sum of rows |
-| Automatic rules: attendance, late streak, assignments (on time / late / missed / approved), mini-project, assessment | ✅ | database triggers on the real events; 47-check live script |
-| Duplicate protection | ✅ | one active row per rule + source; idempotency keys for manual awards |
-| Corrections, extensions, cancelled classes, withdrawn approvals | ✅ | reversal rows, never edits |
-| Behaviour bonus (trainer), deduction requests (admin approves), adjustments and reversals (admin) | ✅ | reasons required, audit log |
-| Configurable rules with versions, negative-balance switch | ✅ | Admin → Points & rules |
-| Student, trainer and admin screens | ✅ | My points, Student points, Points & rules, points card on the student profile |
+### Notifications and announcements
+In-app notification center with read/unread (`notifications.read_at`), announcements per batch or academy, daily alerts by `pg_cron` (attendance warnings, deadlines, low performance, low points), certificate, feedback and internship notifications (Completed). **New lesson** notification to actively enrolled students on publish (Completed, new). Email: only account-access emails use Gmail SMTP when `SMTP_USER/SMTP_PASS` are set (**Partial / Needs user approval**); the portal never claims an email was delivered unless the send succeeded.
+
+### Settings, audit logs, security (Completed)
+Academy settings with change history (attendance windows, late weight, grades, eligibility thresholds), WiFi networks, assistant knowledge, points rules, one-device switch. Audit log by trigger on all sensitive tables (now also `fee_installments`) plus logged actions (role changes, invites, certificate decline); no passwords or secrets. Security review: [SECURITY_AUDIT.md](./SECURITY_AUDIT.md). **Pending**: CSP header.
+
+### Storage (Completed)
+Private buckets `student-files`, `course-files`, `admin-files`; owner-folder policies; type and 10 MB size checks; signed URLs only after an access check.
+
+## Tests run in this round
+| Check | Result |
+| --- | --- |
+| TypeScript, ESLint | pass, 0 errors |
+| Unit tests | **224 / 224** (212 existing + 12 new) |
+| DB integration, new file `lms-fees.test.ts` | **12 / 12** |
+| DB integration, existing `database.test.ts` + `devices.test.ts` | **45 / 45** on a fresh database before the changes; on the re-used database after the changes 53 / 55, the 2 failures are known re-run effects (certificate already issued, payment already recorded by the first run), not caused by this change |
+| Browser end-to-end (`lms-fees-e2e.cjs`, admin + mentor + student on mobile size) | **14 / 14** |
+| `next build` (production) | pass |

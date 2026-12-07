@@ -15,13 +15,17 @@ export default async function MyCertificate() {
   const supabase = await createClient();
   const en = await currentEnrollment(supabase, user.studentId);
   if (!en) return <><PageHeader title="Certificate" /><Card><EmptyState title="No active enrollment" /></Card></>;
-  const [elig, { data: cert }] = await Promise.all([
+  const [elig, { data: cert }, { data: decision }] = await Promise.all([
     eligibilityFor(supabase, en.id),
     supabase.from("certificates").select("*").eq("enrollment_id", en.id).maybeSingle(),
+    supabase.from("certificate_decisions").select("reason, decided_at").eq("enrollment_id", en.id).order("decided_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   return (
     <>
       <PageHeader title="Certificate" description={en.courses?.name ?? ""} />
+      {decision && cert?.status !== "approved" && (
+        <div className="mb-6"><InfoNote tone="amber">The academy has not approved your certificate yet ({formatDate(decision.decided_at)}): {decision.reason}</InfoNote></div>
+      )}
       {cert?.status === "approved" ? (
         <Card className="mb-6 overflow-hidden">
           <div className="brand-gradient flex flex-wrap items-center justify-between gap-4 p-6 text-white">

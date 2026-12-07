@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { batchOptions, eligibilityFor, pointsFor } from "@/lib/queries";
 import { PointsCard, PointsStaffActions } from "@/components/points";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { DescriptionList, EmptyState, PageHeader } from "@/components/ui/misc";
+import { DescriptionList, EmptyState, PageHeader, Progress } from "@/components/ui/misc";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -66,6 +66,16 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
 
   const active = (enrollments ?? []).find((e) => e.status === "active") ?? (enrollments ?? []).find((e) => e.status === "completed");
   const elig = active ? await eligibilityFor(supabase, active.id) : null;
+  // Lesson progress in the current course (published lessons only).
+  const [{ data: courseLessons }, { data: lessonTicks }] = active
+    ? await Promise.all([
+        supabase.from("lessons").select("id, title, position, modules!inner(title, position, course_id)").eq("status", "published").eq("modules.course_id", active.course_id),
+        supabase.from("lesson_progress").select("lesson_id, completed_at").eq("student_id", id).order("completed_at", { ascending: false }),
+      ])
+    : [{ data: null }, { data: null }];
+  const lessonIds = new Set((courseLessons ?? []).map((l) => l.id));
+  const ticks = (lessonTicks ?? []).filter((t) => lessonIds.has(t.lesson_id));
+  const lastLesson = ticks[0] ? courseLessons?.find((l) => l.id === ticks[0]!.lesson_id) : null;
 
   return (
     <>
@@ -194,6 +204,21 @@ export default async function StudentProfile({ params }: { params: Promise<{ id:
               </Table>
             )}
           </Card>
+
+          {active && (
+            <Card>
+              <CardHeader title="Course lessons" description="Lessons the student marked as completed" />
+              <CardBody className="space-y-2">
+                {!courseLessons?.length ? <p className="text-sm text-muted">No published lessons in this course yet.</p> : (
+                  <>
+                    <p className="text-sm"><span className="font-semibold">{ticks.length}</span> of {courseLessons.length} lessons completed ({Math.round((ticks.length * 100) / courseLessons.length)}%)</p>
+                    <Progress value={Math.round((ticks.length * 100) / courseLessons.length)} />
+                    {lastLesson && <p className="text-xs text-muted">Last completed: {lastLesson.title} ({lastLesson.modules.title}), {formatDateTime(ticks[0]!.completed_at)}</p>}
+                  </>
+                )}
+              </CardBody>
+            </Card>
+          )}
 
           <EligibilityCard e={elig} title="Progress scorecard" action={isAdmin && active && <Button asChild size="sm" variant="outline"><Link href={`/admin/certificates?enrollment=${active.id}`}>Certificates</Link></Button>} />
         </div>
