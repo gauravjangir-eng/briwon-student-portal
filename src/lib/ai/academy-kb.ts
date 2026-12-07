@@ -45,24 +45,29 @@ export const BUILTIN_KB: KbEntry[] = [
   {
     slug: "about",
     title: "What is Briwon Academy?",
-    keywords: ["about briwon", "about academy", "what is briwon", "institute", "academy kya hai", "briwon kya hai", "tell me about", "vision", "approach"],
+    keywords: ["about briwon", "about academy", "what is briwon", "institute", "academy kya hai", "briwon kya hai", "tell me about", "overview", "academy overview", "introduction", "intro", "approach"],
     audience: "all",
-    related: ["courses", "methodology", "contact"],
-    answer: `**Briwon Academy** is a practical, career-focused AI and Digital Marketing training institute in **Vaishali Nagar, Jaipur, Rajasthan**.
+    related: ["services", "vision", "courses", "contact"],
+    answer: `**Briwon Academy** is an **AI-integrated digital education and professional skill development institute** in **Vaishali Nagar, Jaipur, Rajasthan**.
 
-It trains students, freshers, working professionals, business owners and aspiring marketers in practical digital skills they can use in jobs, freelancing, client projects and their own businesses.
+It gives practical, industry-oriented training to students, freshers, working professionals, entrepreneurs and business owners. The main objective is to equip people with modern digital skills, AI knowledge and professional capabilities, so they can build successful careers, start freelancing or grow their businesses.
 
-The focus is hands-on training: practical assignments, live projects, industry tools, AI-powered workflows, portfolio development and career preparation.
+Main areas today:
+- **Digital Marketing** with AI (SEO, Social Media, Meta Ads, Google Ads, Performance Marketing and more)
+- **Graphic Designing and Video Editing**, including AI image, voice and video creation
+- **Personality Development and Communication Skills**
+- **Career support**: live projects, internship, portfolio, resume, LinkedIn, mock interviews and placement assistance
+- Training for **entrepreneurs and business owners**
 
-Learning approach: **Learn It. Practice It. Build It. Analyse It. Improve It. Apply It.**`,
+Vision in three words: **Learn, Create and Grow.**`,
   },
   {
     slug: "objective",
     title: "What is the main objective of Briwon Academy?",
-    keywords: ["objective", "mission", "goal of academy", "focus", "why briwon", "why join"],
+    keywords: ["objective", "mission", "goal of academy", "main objective", "purpose", "focus", "why join", "uddeshya", "maksad"],
     audience: "all",
     related: ["about", "methodology"],
-    answer: `Briwon Academy's main objective is to give students **practical, AI-integrated and career-focused digital skills**.
+    answer: `Briwon Academy's main objective is to equip students, freshers, working professionals, entrepreneurs and business owners with **modern digital skills, AI knowledge and professional capabilities**, so they can build successful careers, start freelancing or grow their businesses.
 
 Students are trained not just to finish a course, but to apply their skills in real projects, campaigns, creative work, analytics, their portfolio and career preparation.
 
@@ -251,7 +256,7 @@ Batch start dates and daily timings: please ask the Academy counsellor.`,
   {
     slug: "digital-marketing",
     title: "What is Digital Marketing?",
-    keywords: ["digital marketing", "online marketing", "internet marketing", "marketing kya hai", "dm"],
+    keywords: ["digital marketing", "online marketing", "internet marketing", "marketing kya hai", "dm", "email marketing", "affiliate marketing", "youtube marketing", "ecommerce marketing", "e-commerce marketing", "whatsapp marketing"],
     audience: "all",
     related: ["seo", "performance-marketing", "social-media", "courses"],
     answer: `**Digital Marketing** is growing a business's visibility, leads, customers and sales through online channels such as search engines, social media, ads, websites and email.
@@ -261,11 +266,15 @@ Topics in Briwon Academy's Digital Marketing training:
 - SEO, Local SEO and Google Business Profile
 - GEO (Generative Engine Optimization) and AEO (Answer Engine Optimization)
 - Performance Marketing: Google Ads and Meta Ads
-- Social Media Marketing and Content Marketing
-- Website development and landing pages
+- Social Media Marketing (SMM) and Content Marketing
+- Email Marketing, Affiliate Marketing and YouTube Marketing
+- E-commerce Marketing and WhatsApp Marketing
+- Website development, Google Business Profile and landing pages
 - Marketing analytics and conversion tracking
 - Marketing automation, AI tools and prompt engineering
-- Campaign reporting and lead generation`,
+- Campaign reporting and lead generation
+
+AI is part of the curriculum: students learn to use tools like **ChatGPT and Google Gemini** for content creation, research, prompt engineering, SEO, marketing strategy and automation.`,
   },
   {
     slug: "seo",
@@ -375,7 +384,7 @@ At Briwon Academy it is part of the Digital Marketing curriculum, along with Con
   {
     slug: "graphic-design",
     title: "What is Graphic Designing?",
-    keywords: ["graphic designing", "graphic design", "graphics", "design", "designing", "canva", "figma", "poster", "typography", "color theory", "branding", "creatives", "logo"],
+    keywords: ["graphic designing", "graphic design", "graphics", "design", "designing", "canva", "figma", "photoshop", "poster", "typography", "color theory", "branding", "creatives", "logo", "ai image", "ai image generation"],
     audience: "all",
     related: ["video-editing", "program-master"],
     answer: `**Graphic Designing** is creating visuals that communicate a message: social media posts, ads, posters, branding and campaign creatives.
@@ -390,12 +399,15 @@ Topics:
 - Poster and promotional designs
 - Marketing campaign creatives
 - Understanding a creative brief and presenting designs
-- Practical design projects`,
+- Practical design projects
+- **AI image generation** for creatives
+
+Tools include **Canva, Photoshop** and AI-powered design platforms.`,
   },
   {
     slug: "video-editing",
     title: "What is Video Editing?",
-    keywords: ["video editing", "video", "editing", "reels", "reel", "shorts", "short form", "youtube", "premiere", "capcut", "transitions", "effects", "export"],
+    keywords: ["video editing", "video", "editing", "reels", "reel", "shorts", "short form", "youtube", "premiere", "capcut", "davinci", "davinci resolve", "transitions", "effects", "export", "ai video", "ai voice", "ai voice generation"],
     audience: "all",
     related: ["graphic-design", "program-master"],
     answer: `**Video Editing** is turning raw footage into engaging videos for digital platforms.
@@ -409,7 +421,10 @@ Topics:
 - Reels and short-form videos
 - Social media, promotional and advertising videos
 - Export settings and content delivery
-- Practical editing projects`,
+- Practical editing projects
+- **AI voice generation and AI video creation**
+
+Tools include **DaVinci Resolve** and AI-powered video and voice platforms.`,
   },
   {
     slug: "ai-tools",
@@ -600,7 +615,16 @@ For any specific admission requirement, ${ASK_COUNSELLOR.charAt(0).toLowerCase()
     keywords: ["business owner", "own business", "apna business", "dukaan", "shop", "startup", "entrepreneur", "grow business", "business grow", "self employed"],
     audience: "all",
     related: ["audience", "local-seo", "performance-marketing"],
-    answer: `Yes. Business owners learn to grow their own business online: Google Business Profile and Local SEO, Google and Meta ads, social media, WhatsApp Business and email automation, a no-code website, and reading analytics to see what works. Many tools taught are free or low-cost.`,
+    answer: `Yes. Briwon Academy also trains **entrepreneurs, startups and business owners**. They learn to:
+
+- Understand digital marketing and improve their **online presence**
+- **Generate leads** and run **advertising campaigns** (Google and Meta ads)
+- Manage their **social media** platforms
+- Use Google Business Profile and Local SEO, WhatsApp Business and email automation, and a no-code website
+- Use **AI tools** to make business operations more efficient
+- Read analytics to see what works
+
+Many tools taught are free or low-cost.`,
   },
   {
     slug: "real-projects",
@@ -680,6 +704,127 @@ Best way to decide: book a **free demo**. ${CONTACT_LINE}`,
     needsInfo: true,
     related: ["fees", "contact"],
     answer: `The refund policy is in the Terms & Conditions on briwonacademy.com. It is not in the Briwon Assistant yet. ${ASK_COUNSELLOR}`,
+  },
+
+  // ---------------------------------------------------------------- Services, career support, future plans and vision
+  {
+    slug: "services",
+    title: "What services does Briwon Academy offer?",
+    keywords: ["services", "service", "what services", "kya services", "services offered", "offerings", "what does briwon offer", "what do you offer", "kya kya milta", "kya kya sikhate", "training areas"],
+    audience: "all",
+    related: ["digital-marketing", "graphic-design", "personality-development", "career-support"],
+    answer: `Services Briwon Academy offers today:
+
+1. **Digital Marketing training** — SEO, Social Media Marketing, Meta Ads, Google Ads, Performance Marketing, Content Marketing, Email Marketing, Affiliate Marketing, YouTube Marketing, E-commerce Marketing, Website Development, Google Business Profile, WhatsApp Marketing and Marketing Analytics, with AI (ChatGPT, Google Gemini) for content, research, prompt engineering, SEO, strategy and automation.
+2. **Graphic Designing and Video Editing** — social media posts, ad creatives, visual content, video editing, AI image, voice and video creation, using Canva, Photoshop, DaVinci Resolve and AI platforms.
+3. **Personality Development and Communication Skills** — confidence, public speaking, professional communication, interviews and presentations.
+4. **Career development and professional support** — practical assignments, live projects, internship, portfolio, resume, LinkedIn guidance, mock interviews and placement assistance.
+5. **Training for entrepreneurs and business owners** — online presence, leads, social media, ad campaigns and AI tools for business.
+
+The flagship program is **3 months training + 3 months internship**.`,
+  },
+  {
+    slug: "personality-development",
+    title: "Is there Personality Development and Communication training?",
+    keywords: ["personality development", "personality", "communication skills", "communication", "spoken english", "confidence", "public speaking", "presentation", "presentation skills", "interview skills", "soft skills", "english bolna", "baat karna"],
+    audience: "all",
+    related: ["program-professional", "program-diploma", "career-support"],
+    answer: `Yes. Briwon Academy offers **Personality Development and Communication Skills** training to help students become confident and ready for professional environments:
+
+- Confidence building
+- Public speaking
+- Professional communication
+- Interview skills
+- Presentation abilities
+- Overall personality
+
+It is part of the **Professional** program (4 months + 3 months internship) and the **Diploma** program (6 months + 3 months internship).`,
+  },
+  {
+    slug: "career-support",
+    title: "What career support does Briwon Academy give?",
+    keywords: ["career support", "career development", "professional support", "career help", "resume", "cv", "linkedin", "linkedin profile", "mock interview", "mock interviews", "portfolio", "portfolio development", "career guidance"],
+    audience: "all",
+    related: ["placement", "internship", "career-paths"],
+    answer: `Career development and professional support at Briwon Academy:
+
+- Practical assignments and live project exposure
+- **Internship** opportunities (flagship program: 3 months training + 3 months internship)
+- Portfolio development
+- Resume preparation
+- LinkedIn profile guidance
+- Mock interviews
+- **Placement assistance**
+
+Placement assistance is support for your job search; it is not a job guarantee.`,
+  },
+  {
+    slug: "future-plans",
+    title: "What are Briwon Academy's future plans and upcoming services?",
+    keywords: ["future plans", "future plan", "upcoming", "upcoming services", "upcoming courses", "new courses", "coming soon", "aage kya", "future services", "expansion", "plans", "motion graphics", "animation", "ui ux", "ui/ux", "web designing", "photography", "product photography", "videography", "content production"],
+    audience: "all",
+    related: ["corporate-training", "creative-services", "vision"],
+    answer: `Briwon Academy plans to grow into a complete **AI, Digital and Creative Skills Development Hub**. Possible future services include:
+
+- Advanced Graphic Designing and professional Video Editing
+- Motion Graphics and Animation
+- UI/UX Designing and Web Designing
+- Product Photography, Professional Photography, Videography and Content Production
+- **Corporate Training**: AI and digital marketing workshops for companies, startups and business teams
+- Short-term courses, workshops, masterclasses and skill-based certification programs
+- A **creative and digital services division** for businesses and brands
+
+**Note:** these are future plans, not courses running today. For what is available now, please contact the Academy counsellor.
+
+${CONTACT_LINE}`,
+  },
+  {
+    slug: "corporate-training",
+    title: "Does Briwon Academy offer corporate training or short courses?",
+    keywords: ["corporate training", "corporate", "company training", "team training", "workshop", "workshops", "masterclass", "masterclasses", "short course", "short term course", "short-term", "crash course", "certification program"],
+    audience: "all",
+    related: ["future-plans", "courses"],
+    answer: `This is one of Briwon Academy's **planned future services**:
+
+- **Corporate Training**: specialised AI and digital marketing workshops for companies, startups and business teams
+- **Short-term courses, workshops, masterclasses and skill-based certification programs** for people who want to learn one specific skill without joining a longer course
+
+These are not confirmed as running today. To ask about a workshop or training for your team, please contact the Academy.
+
+${CONTACT_LINE}`,
+  },
+  {
+    slug: "creative-services",
+    title: "Does Briwon Academy offer services for businesses (social media, design, ads)?",
+    keywords: ["creative services", "digital services", "agency", "manage social media", "manage my social media", "marketing agency", "social media management", "hire briwon", "client services", "branding services", "website banwana", "ads chalwana", "business services", "ai marketing solutions"],
+    audience: "all",
+    related: ["future-plans", "business-owners"],
+    answer: `Briwon Academy plans to build its own **creative and digital services division** for businesses and brands, offering:
+
+- Social media management
+- Graphic designing and video editing
+- Website development
+- Digital advertising
+- Branding
+- AI-powered marketing solutions
+
+This is a **future plan**. For any current business enquiry, please contact the Academy.
+
+${CONTACT_LINE}`,
+  },
+  {
+    slug: "vision",
+    title: "What is Briwon Academy's vision?",
+    keywords: ["vision", "long term vision", "mission and vision", "learn create grow", "learn create and grow", "pillars", "three pillars", "motto", "tagline", "slogan", "philosophy", "sapna", "lakshya"],
+    audience: "all",
+    related: ["about", "future-plans"],
+    answer: `Briwon Academy's long-term vision is to become a complete platform that combines **Education, AI Technology, Digital Marketing, Creative Media and Career Development**: a place where people learn new skills, develop their creativity, gain practical experience, build professional careers and explore entrepreneurial opportunities.
+
+Three pillars: **Learn, Create and Grow.**
+
+- **Learn** modern digital and AI skills
+- **Create** professional and creative work
+- **Grow** through career opportunities, freelancing and business development`,
   },
 
   // ---------------------------------------------------------------- Not given yet (admin fills these in)
