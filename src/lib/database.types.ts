@@ -403,6 +403,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"certificate_decisions": {
+                  Row: {
+                    "decided_at": string,"decided_by": string | null,"decision": string,"enrollment_id": string,"id": string,"reason": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "decided_at"?: string,"decided_by"?: string | null,"decision": string,"enrollment_id": string,"id"?: string,"reason": string,"student_id": string
+                  }
+                  Update: {
+                    "decided_at"?: string,"decided_by"?: string | null,"decision"?: string,"enrollment_id"?: string,"id"?: string,"reason"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "certificate_decisions_decided_by_fkey"
+      columns: ["decided_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "certificate_decisions_enrollment_id_fkey"
+      columns: ["enrollment_id"]
+isOneToOne: false
+      referencedRelation: "enrollments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "certificate_decisions_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"certificate_events": {
                   Row: {
                     "actor_id": string | null,"certificate_id": string,"event": string,"id": number,"reason": string | null,"recorded_at": string
@@ -900,6 +932,84 @@ isOneToOne: false
       columns: ["student_id"]
 isOneToOne: false
       referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"fee_installments": {
+                  Row: {
+                    "amount": number,"created_at": string,"created_by": string | null,"due_date": string,"fee_id": string,"id": string,"label": string | null,"notes": string | null,"position": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"created_at"?: string,"created_by"?: string | null,"due_date": string,"fee_id": string,"id"?: string,"label"?: string | null,"notes"?: string | null,"position": number,"updated_at"?: string
+                  }
+                  Update: {
+                    "amount"?: number,"created_at"?: string,"created_by"?: string | null,"due_date"?: string,"fee_id"?: string,"id"?: string,"label"?: string | null,"notes"?: string | null,"position"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fee_installments_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fee_installments_fee_id_fkey"
+      columns: ["fee_id"]
+isOneToOne: false
+      referencedRelation: "fees"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"lesson_progress": {
+                  Row: {
+                    "completed_at": string,"lesson_id": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "completed_at"?: string,"lesson_id": string,"student_id": string
+                  }
+                  Update: {
+                    "completed_at"?: string,"lesson_id"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lesson_progress_lesson_id_fkey"
+      columns: ["lesson_id"]
+isOneToOne: false
+      referencedRelation: "lessons"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "lesson_progress_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"lessons": {
+                  Row: {
+                    "content": string | null,"created_at": string,"created_by": string | null,"duration_minutes": number | null,"id": string,"module_id": string,"position": number,"published_at": string | null,"resource_url": string | null,"status": string,"summary": string | null,"title": string,"updated_at": string,"video_url": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "content"?: string | null,"created_at"?: string,"created_by"?: string | null,"duration_minutes"?: number | null,"id"?: string,"module_id": string,"position": number,"published_at"?: string | null,"resource_url"?: string | null,"status"?: string,"summary"?: string | null,"title": string,"updated_at"?: string,"video_url"?: string | null
+                  }
+                  Update: {
+                    "content"?: string | null,"created_at"?: string,"created_by"?: string | null,"duration_minutes"?: number | null,"id"?: string,"module_id"?: string,"position"?: number,"published_at"?: string | null,"resource_url"?: string | null,"status"?: string,"summary"?: string | null,"title"?: string,"updated_at"?: string,"video_url"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lessons_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "lessons_module_id_fkey"
+      columns: ["module_id"]
+isOneToOne: false
+      referencedRelation: "modules"
       referencedColumns: ["id"]
     }
                   ]
@@ -1712,6 +1822,9 @@ isOneToOne: false
                            },
 "review_submission":
 { Args: { "p_decision": string,"p_feedback": string,"p_marks": number,"p_submission": string }; Returns: undefined
+                           },
+"reject_certificate":
+{ Args: { "p_enrollment": string,"p_reason": string }; Returns: undefined
                            },
 "revoke_certificate":
 { Args: { "p_certificate": string,"p_reason": string }; Returns: undefined

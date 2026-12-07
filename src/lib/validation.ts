@@ -133,6 +133,25 @@ export const moduleResourceSchema = z.object({
   kind: z.enum(RESOURCE_KINDS).default("link"),
 });
 
+export const LESSON_STATUSES = ["draft", "published"] as const;
+
+export const lessonSchema = z.object({
+  id: uuid.optional(),
+  module_id: uuid,
+  course_id: uuid,
+  title: z.string("Enter a lesson title").min(2, "Enter a lesson title").max(150, "Keep the title under 150 characters"),
+  summary: z.string().max(500, "Keep the summary under 500 characters").optional(),
+  content: z.string().max(20000, "Keep the lesson notes under 20,000 characters").optional(),
+  video_url: url.optional(),
+  resource_url: url.optional(),
+  duration_minutes: z.coerce.number().int("Use whole minutes").min(1, "At least 1 minute").max(600, "At most 600 minutes").optional(),
+  // Empty = next free position in the module (worked out on the server).
+  position: z.coerce.number({ message: "Enter a position" }).int("Use a whole number").min(1, "Position starts at 1").max(200, "Position is too large").optional(),
+  status: z.enum(LESSON_STATUSES).default("draft"),
+});
+
+export const lessonProgressSchema = z.object({ lesson_id: uuid, done: z.enum(["1", "0"]) });
+
 export const batchSchema = z.object({
   id: uuid.optional(),
   course_id: z.guid("Select a course"),
@@ -224,6 +243,16 @@ export const paymentSchema = z.object({
   method: z.enum(["cash", "upi", "bank_transfer", "card_pos", "cheque", "other"]),
   reference_number: z.string().max(80).regex(/^[A-Za-z0-9\-/ ]*$/, "Letters, numbers, dashes and slashes only").optional(),
   notes: z.string().max(500).optional(),
+});
+
+export const installmentSchema = z.object({
+  id: uuid.optional(),
+  fee_id: uuid,
+  position: z.coerce.number({ message: "Enter a number" }).int("Use a whole number").min(1, "Starts at 1").max(60, "At most 60 installments"),
+  label: z.string().max(80, "Keep the label under 80 characters").optional(),
+  amount: z.coerce.number({ message: "Enter an amount" }).positive("Enter an amount above 0").max(10_000_000, "Amount is too large"),
+  due_date: date,
+  notes: z.string().max(500, "Keep notes under 500 characters").optional(),
 });
 
 export const internshipSchema = z.object({
