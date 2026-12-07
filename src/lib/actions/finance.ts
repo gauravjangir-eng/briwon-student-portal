@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { paymentSchema } from "@/lib/validation";
+import { installmentSchema, paymentSchema } from "@/lib/validation";
 import { takeFile } from "@/lib/storage";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
 
@@ -58,4 +58,33 @@ export async function updateFeeTerms(_: Prev, formData: FormData): Promise<Actio
   const { error } = await supabase.from("fees").update({ total_amount: parsed.data.total_amount, due_date: parsed.data.due_date || null }).eq("id", parsed.data.fee_id);
   if (error) return dbError(error);
   return ok("Fee terms updated.");
+}
+
+/** Admin: add or change one installment of a fee's payment plan. The database refuses a plan above the payable fee. */
+export async function saveInstallment(_: Prev, formData: FormData): Promise<ActionResult> {
+  const user = await requireRole("admin");
+  const parsed = parseForm(installmentSchema, formData);
+  if (parsed.error) return parsed.error;
+  const { id, ...v } = parsed.data;
+  const payload = { ...v, label: v.label ?? null, notes: v.notes ?? null };
+  const supabase = await createClient();
+  const { error } = id
+    ? await supabase.from("fee_installments").update(payload).eq("id", id).eq("fee_id", v.fee_id)
+    : await supabase.from("fee_installments").insert({ ...payload, created_by: user.id });
+  if (error) {
+    if (error.code === "23505") return fail("Another installment already uses that number.", { position: ["Already used"] });
+    if (error.code === "23514") return fail("The installments would add up to more than the fee still payable (total minus waiver).", { amount: ["Too much"] });
+    return dbError(error);
+  }
+  return ok(id ? "Installment updated." : "Installment added.");
+}
+
+export async function deleteInstallment(_: Prev, formData: FormData): Promise<ActionResult> {
+  await requireRole("admin");
+  const parsed = parseForm(z.object({ id: z.guid(), fee_id: z.guid() }), formData);
+  if (parsed.error) return parsed.error;
+  const supabase = await createClient();
+  const { error } = await supabase.from("fee_installments").delete().eq("id", parsed.data.id).eq("fee_id", parsed.data.fee_id);
+  if (error) return dbError(error);
+  return ok("Installment removed.");
 }

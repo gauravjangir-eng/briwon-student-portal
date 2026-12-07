@@ -12,6 +12,7 @@ import { ActionForm, ConfirmAction, Dialog, FormField, SubmitButton } from "@/co
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { applyWaiver, recordPayment, updateFeeTerms, voidPayment } from "@/lib/actions/finance";
 import { fileUrl } from "@/lib/storage";
+import { InstallmentPlan } from "@/components/installments";
 import { formatCurrency, formatDate, formatDateTime, humanize, todayInAcademy } from "@/lib/utils";
 
 export const metadata = { title: "Fee account" };
@@ -23,9 +24,10 @@ export default async function FeeDetail({ params }: { params: Promise<{ id: stri
   const supabase = await createClient();
   const { data: f } = await supabase.from("fees").select("*, students(id, full_name, student_code), enrollments(status, ended_on, batches(code), courses(name))").eq("id", id).maybeSingle();
   if (!f) notFound();
-  const [{ data: payments }, { data: waivers }] = await Promise.all([
+  const [{ data: payments }, { data: waivers }, { data: installments }] = await Promise.all([
     supabase.from("payment_records").select("*").eq("fee_id", id).order("paid_on", { ascending: false }).order("created_at", { ascending: false }),
     supabase.from("fee_waiver_history").select("*").eq("fee_id", id).order("recorded_at", { ascending: false }),
+    supabase.from("fee_installments").select("id, position, label, amount, due_date, notes").eq("fee_id", id).order("due_date"),
   ]);
   const withdrawn = f.enrollments?.status === "withdrawn";
   const balance = Math.max(0, Number(f.total_amount) - Number(f.amount_paid) - Number(f.waived_amount));
@@ -135,6 +137,10 @@ export default async function FeeDetail({ params }: { params: Promise<{ id: stri
             </Table>
           )}
         </Card>
+      </div>
+      <div className="mt-6">
+        <InstallmentPlan feeId={f.id} items={(installments ?? []).map((i) => ({ ...i, amount: Number(i.amount) }))} amountPaid={Number(f.amount_paid)}
+          payable={Number(f.total_amount) - Number(f.waived_amount)} editable />
       </div>
     </>
   );
