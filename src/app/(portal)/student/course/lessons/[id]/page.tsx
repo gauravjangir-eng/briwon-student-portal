@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, CheckCircle2, ExternalLink, FileText, PlayCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ExternalLink, FileText, PlayCircle } from "lucide-react";
 import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { currentEnrollment } from "@/lib/queries";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { InfoNote, PageHeader } from "@/components/ui/misc";
+import { EmptyState, InfoNote, PageHeader } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
@@ -26,7 +26,14 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
   const { data: lesson } = await supabase.from("lessons")
     .select("id, title, summary, content, video_url, resource_url, duration_minutes, position, status, module_id, modules!inner(id, title, position, course_id)")
     .eq("id", id).eq("status", "published").eq("modules.course_id", en.course_id).maybeSingle();
-  if (!lesson) notFound();
+  // A notification can still point to a lesson that was later removed or moved back to draft.
+  if (!lesson) return (
+    <>
+      <PageHeader back={{ href: "/student/course", label: "My course" }} title="Lesson not available" />
+      <Card><EmptyState icon={BookOpen} title="This lesson is not available right now" description="It may have been removed or is being updated by the academy. Open My course to see the current lessons."
+        action={<Button asChild><Link href="/student/course">Go to My course</Link></Button>} /></Card>
+    </>
+  );
 
   const [{ data: siblings }, { data: done }] = await Promise.all([
     supabase.from("lessons").select("id, title, position, modules!inner(position, course_id)").eq("status", "published").eq("modules.course_id", en.course_id),
