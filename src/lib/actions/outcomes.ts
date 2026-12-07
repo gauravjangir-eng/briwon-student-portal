@@ -28,6 +28,17 @@ export async function revokeCertificate(_: Prev, formData: FormData): Promise<Ac
   return ok("Certificate revoked. The verification page now shows it as revoked.");
 }
 
+/** Admin declines a certificate with a reason. Kept as history; a later approval is still possible. */
+export async function rejectCertificate(_: Prev, formData: FormData): Promise<ActionResult> {
+  await requireRole("admin");
+  const parsed = parseForm(z.object({ enrollment_id: z.guid(), reason: z.string().min(5, "Give a reason").max(1000) }), formData);
+  if (parsed.error) return parsed.error;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reject_certificate", { p_enrollment: parsed.data.enrollment_id, p_reason: parsed.data.reason });
+  if (error) return dbError(error);
+  return ok("Certificate declined. The student was notified with your reason.");
+}
+
 export async function saveInternship(_: Prev, formData: FormData): Promise<ActionResult> {
   await requireRole("admin");
   const parsed = parseForm(internshipSchema, formData);

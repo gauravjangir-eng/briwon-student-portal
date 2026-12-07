@@ -12,8 +12,8 @@ import { Button } from "@/components/ui/button";
 import { ActionForm, ConfirmAction, Dialog, FormField, SubmitButton } from "@/components/ui/client";
 import { Input } from "@/components/ui/input";
 import { checkDetail, EligibilityCard, GradeBadge, RequirementIcon, requirementState } from "@/components/eligibility";
-import { approveCertificate, revokeCertificate } from "@/lib/actions/outcomes";
-import { formatDateTime, pct, todayInAcademy } from "@/lib/utils";
+import { approveCertificate, rejectCertificate, revokeCertificate } from "@/lib/actions/outcomes";
+import { formatDate, formatDateTime, pct, todayInAcademy } from "@/lib/utils";
 
 export type OverviewParams = { q?: string; batch?: string; status?: string; page?: string; enrollment?: string };
 const PAGE_SIZE = 15;
@@ -39,6 +39,11 @@ export async function CertificateOverview({ user, sp, basePath }: { user: Curren
       .in("id", ids)
     : { data: [] };
   const byId = new Map((meta ?? []).map((m) => [m.id, m]));
+  const { data: decisions } = ids.length
+    ? await supabase.from("certificate_decisions").select("enrollment_id, reason, decided_at").in("enrollment_id", ids).order("decided_at", { ascending: false })
+    : { data: [] };
+  const lastDecision = new Map<string, { reason: string; decided_at: string }>();
+  for (const d of decisions ?? []) if (!lastDecision.has(d.enrollment_id)) lastDecision.set(d.enrollment_id, d);
   const today = todayInAcademy();
   const q = (sp.q ?? "").trim().toLowerCase();
 
@@ -105,6 +110,7 @@ export async function CertificateOverview({ user, sp, basePath }: { user: Curren
                       <TD><GradeBadge grade={elig.grade} /></TD>
                       <TD>
                         {cert ? <><StatusBadge status={cert.status} /><p className="font-mono text-xs text-muted">{cert.certificate_number}</p>{cert.status === "revoked" && <p className="max-w-40 text-xs text-red-700">{cert.revoked_reason}</p>}</> : <span className="text-xs text-muted">Not issued</span>}
+                        {cert?.status !== "approved" && lastDecision.get(e.id) && <p className="mt-1 max-w-48 text-xs text-red-700">Declined {formatDate(lastDecision.get(e.id)!.decided_at)}: {lastDecision.get(e.id)!.reason}</p>}
                       </TD>
                       {canManage && (
                         <TD>
@@ -126,6 +132,10 @@ export async function CertificateOverview({ user, sp, basePath }: { user: Curren
                                 </ActionForm>
                               </Dialog>
                             ) : <span className="text-xs text-muted">Not Yet Complete</span>}
+                            {cert?.status !== "approved" && (
+                              <ConfirmAction action={rejectCertificate} fields={{ enrollment_id: e.id }} label="Decline" variant="ghost" title={`Decline certificate · ${e.students?.full_name}`}
+                                description="Nothing is deleted. The student sees your reason and is notified; you can still approve later." confirmVariant="danger" confirmLabel="Decline" reasonField={{ name: "reason", label: "Reason" }} />
+                            )}
                           </div>
                         </TD>
                       )}
