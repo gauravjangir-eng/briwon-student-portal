@@ -46,5 +46,7 @@ export function dbError(error: { message?: string; code?: string } | null | unde
   // Messages raised deliberately by our SQL functions (P0001) are user-friendly.
   if (error.code === "P0001" && error.message) return fail(error.message);
   console.error("[db]", error);
+  // Unexpected database errors are kept (scrubbed) for Admin → Security → Application errors.
+  void import("@/lib/security-log").then((m) => m.logAppError("server-action", error)).catch(() => {});
   return fail(fallback);
 }

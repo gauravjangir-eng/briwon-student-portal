@@ -29,6 +29,8 @@ export const ASSISTANT_PAGES: { href: string; label: string }[] = [
   { href: "/academics/exams", label: "Online exams" },
   { href: "/academics/exams/bank", label: "Question bank" },
   { href: "/student/exams", label: "My exams" },
+  { href: "/admin/security", label: "Security monitoring" },
+  { href: "/admin/workflows", label: "Workflow automation" },
   { href: "/admin/holidays", label: "Holidays" },
   { href: "/academics/availability", label: "Mentor availability" },
   { href: "/admin/points", label: "Points Overview" },

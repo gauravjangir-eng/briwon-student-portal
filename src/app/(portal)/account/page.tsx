@@ -4,7 +4,10 @@ import { InfoNote, PageHeader } from "@/components/ui/misc";
 import { ActionForm, FormField, SubmitButton } from "@/components/ui/client";
 import { Input } from "@/components/ui/input";
 import { changePassword } from "@/lib/actions/common";
-import { sendMyResetLink } from "@/lib/actions/auth";
+import { sendMyResetLink, signOutEverywhere } from "@/lib/actions/auth";
+import { createClient } from "@/lib/supabase/server";
+import { Button } from "@/components/ui/button";
+import { formatDateTime, humanize } from "@/lib/utils";
 import { TwoStepCard } from "./two-step";
 
 export const metadata = { title: "Account" };
@@ -12,6 +15,8 @@ export const metadata = { title: "Account" };
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ missing?: string }> }) {
   const user = await requireRole();
   const sp = await searchParams;
+  const supabase = await createClient();
+  const { data: history } = await supabase.from("security_events").select("id, event_type, user_agent, created_at").eq("profile_id", user.id).order("created_at", { ascending: false }).limit(10);
   return (
     <>
       <PageHeader title="Account & security" description={`${user.email}${user.username ? ` · username ${user.username}` : ""} · ${user.role}`} />
@@ -34,6 +39,17 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       <Card className="mt-6 max-w-lg">
         <CardHeader title="Two-step sign-in" description="A code from an authenticator app on your phone, asked for after your password." />
         <CardBody><TwoStepCard enabled={user.hasMfa} recommended={user.role === "admin"} /></CardBody>
+      </Card>
+      <Card className="mt-6 max-w-lg">
+        <CardHeader title="Recent sign-in activity" description="If you see a sign-in you do not recognise, change your password and sign out everywhere." />
+        {!history?.length ? <CardBody><p className="text-sm text-muted">No activity recorded yet.</p></CardBody> : (
+          <ul className="divide-y divide-line text-sm">
+            {history.map((h) => <li key={h.id} className="px-5 py-2.5"><span className={h.event_type === "login_failed" || h.event_type === "device_blocked" ? "font-semibold text-red-700" : "font-medium"}>{humanize(h.event_type)}</span> <span className="text-xs text-muted">· {formatDateTime(h.created_at)}</span>{h.user_agent && <span className="block truncate text-xs text-muted">{h.user_agent}</span>}</li>)}
+          </ul>
+        )}
+        <CardBody className="border-t border-line">
+          <form action={signOutEverywhere}><Button type="submit" variant="outline">Sign out on all devices</Button></form>
+        </CardBody>
       </Card>
     </>
   );

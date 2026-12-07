@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { announcementSchema, passwordSchema } from "@/lib/validation";
 import { dbError, fail, ok, parseForm, type ActionResult } from "./result";
+import { logSecurityEvent } from "@/lib/security-log";
 
 type Prev = ActionResult | null;
 
@@ -58,8 +59,12 @@ export async function changePassword(_: Prev, formData: FormData): Promise<Actio
   const supabase = await createClient();
   // Re-verify the current password before changing it
   const { error: authErr } = await supabase.auth.signInWithPassword({ email: user.email, password: parsed.data.current });
-  if (authErr) return fail("Your current password is incorrect.", { current: ["Incorrect password"] });
+  if (authErr) {
+    await logSecurityEvent("login_failed", { profileId: user.id, details: { reason: "wrong current password on Account page" } });
+    return fail("Your current password is incorrect.", { current: ["Incorrect password"] });
+  }
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) return fail("Could not change your password. Choose a different password and try again.");
+  await logSecurityEvent("password_changed", { profileId: user.id });
   return ok("Password changed.");
 }

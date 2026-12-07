@@ -14,6 +14,7 @@ import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { currentDevice } from "@/lib/device-server";
 import { generatePassword } from "@/lib/generated-password";
 import { sendResetEmail } from "@/lib/invites";
+import { logSecurityEvent } from "@/lib/security-log";
 
 const NOT_CONFIGURED = "The portal is not connected to Supabase yet. Please contact the academy office.";
 
@@ -53,10 +54,14 @@ export async function signIn(_: ActionResult | null, formData: FormData): Promis
   if (parsed.error) return parsed.error;
   const who = await emailForLogin(parsed.data.login);
   // Same message as a wrong password, so the form never reveals which usernames exist.
-  if ("error" in who) return fail(who.error);
+  if ("error" in who) {
+    if (who.error === BAD_LOGIN) await logSecurityEvent("login_failed", { login: parsed.data.login, details: { reason: "unknown login" } });
+    return fail(who.error);
+  }
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email: who.email, password: parsed.data.password });
   if (error || !data.user) {
+    if (error?.status !== 429) await logSecurityEvent("login_failed", { email: who.email, details: { reason: "wrong password" } });
     return fail(error?.status === 429 ? "Too many attempts. Please wait a few minutes and try again." : BAD_LOGIN);
   }
   // Three different problems used to share one "inactive" message, which hid the real cause.
@@ -72,6 +77,7 @@ export async function signIn(_: ActionResult | null, formData: FormData): Promis
       console.error("[sign in] no profile row for an existing auth user");
       return fail("Your password is correct, but this sign-in has no portal profile yet. Please contact the academy office.");
     }
+    await logSecurityEvent("login_inactive", { profileId: data.user.id });
     return fail("Your account is inactive. Please contact the academy office.");
   }
   // One device per account (students and mentors). A sign-in from another device is held for an admin.
@@ -82,6 +88,7 @@ export async function signIn(_: ActionResult | null, formData: FormData): Promis
     if (check === "blocked") {
       // "local": end only this attempt. A global sign-out would also log out the approved device.
       await supabase.auth.signOut({ scope: "local" });
+      await logSecurityEvent("device_blocked", { profileId: data.user.id });
       return fail("This account is already signed in on another device. We have sent a request to the academy office: you can sign in here as soon as an admin approves this device.");
     }
   }
@@ -90,6 +97,7 @@ export async function signIn(_: ActionResult | null, formData: FormData): Promis
   const jar = await cookies();
   if (profile.role === "student") jar.set(PUNCH_PROMPT_COOKIE, "1", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 12 * 3600 });
   else jar.delete(PUNCH_PROMPT_COOKIE);
+  await logSecurityEvent("login_success", { profileId: data.user.id, details: { role: profile.role } });
   const target = safeNextPath(parsed.data.next, homeFor(profile.role as Role));
   // Accounts with two-step sign-in go to the code page first
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -100,7 +108,9 @@ export async function signIn(_: ActionResult | null, formData: FormData): Promis
 export async function signOut() {
   if (isSupabaseConfigured) {
     const supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
     await supabase.auth.signOut();
+    if (data.user) await logSecurityEvent("logout", { profileId: data.user.id });
   }
   (await cookies()).delete(PUNCH_PROMPT_COOKIE);
   redirect("/login");
@@ -143,6 +153,7 @@ export async function setPassword(_: ActionResult | null, formData: FormData): P
   }
   // An admin-generated password has now been replaced by the person's own.
   await supabase.from("profiles").update({ must_change_password: false }).eq("id", user.id).eq("must_change_password", true);
+  await logSecurityEvent("password_changed", { profileId: user.id });
   const portalUser = await getCurrentUser();
   return ok("Password saved.", { redirect: portalUser ? homeFor(portalUser.role) : "/login" });
 }
@@ -183,4 +194,16 @@ export async function sendMyResetLink(): Promise<ActionResult> {
     return fail("Could not send the email right now. Ask the academy office to send you a reset link.");
   }
   return ok(`Reset link sent to ${user.email}. Open it to choose a new password.`);
+}
+
+/** Ends every session of the signed-in person (all devices), then returns to the login page. */
+export async function signOutEverywhere() {
+  if (isSupabaseConfigured) {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+    await supabase.auth.signOut({ scope: "global" });
+    if (data.user) await logSecurityEvent("logout", { profileId: data.user.id, details: { scope: "all devices" } });
+  }
+  (await cookies()).delete(PUNCH_PROMPT_COOKIE);
+  redirect("/login");
 }

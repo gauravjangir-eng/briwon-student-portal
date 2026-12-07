@@ -201,6 +201,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"app_error_logs": {
+                  Row: {
+                    "code": string | null,"created_at": string,"id": number,"message": string,"path": string | null,"profile_id": string | null,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code"?: string | null,"created_at"?: string,"id"?: never,"message": string,"path"?: string | null,"profile_id"?: string | null,"source": string
+                  }
+                  Update: {
+                    "code"?: string | null,"created_at"?: string,"id"?: never,"message"?: string,"path"?: string | null,"profile_id"?: string | null,"source"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "app_error_logs_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"assessment_result_history": {
                   Row: {
                     "assessment_id": string,"feedback": string | null,"graded_by": string | null,"id": number,"recorded_at": string,"result_id": string,"score": number,"student_id": string
@@ -1747,6 +1767,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"security_events": {
+                  Row: {
+                    "created_at": string,"details": NonNullable<Json>,"event_type": string,"id": number,"ip_hash": string | null,"login_hash": string | null,"profile_id": string | null,"severity": string,"user_agent": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"details"?: NonNullable<Json>,"event_type": string,"id"?: never,"ip_hash"?: string | null,"login_hash"?: string | null,"profile_id"?: string | null,"severity"?: string,"user_agent"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"details"?: NonNullable<Json>,"event_type"?: string,"id"?: never,"ip_hash"?: string | null,"login_hash"?: string | null,"profile_id"?: string | null,"severity"?: string,"user_agent"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "security_events_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"session_changes": {
                   Row: {
                     "change": string,"changed_at": string,"changed_by": string | null,"details": NonNullable<Json>,"id": number,"new_ends_at": string | null,"new_starts_at": string | null,"old_ends_at": string | null,"old_starts_at": string | null,"reason": string | null,"session_id": string
@@ -1989,6 +2029,66 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"workflow_deliveries": {
+                  Row: {
+                    "created_at": string,"rule_key": string,"target_key": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"rule_key": string,"target_key": string
+                  }
+                  Update: {
+                    "created_at"?: string,"rule_key"?: string,"target_key"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "workflow_deliveries_rule_key_fkey"
+      columns: ["rule_key"]
+isOneToOne: false
+      referencedRelation: "workflow_rules"
+      referencedColumns: ["key"]
+    }
+                  ]
+                },"workflow_rules": {
+                  Row: {
+                    "channel": string,"consecutive_failures": number,"description": string,"enabled": boolean,"interval_minutes": number,"key": string,"last_run_at": string | null,"last_status": string | null,"max_retries": number,"name": string,"params": NonNullable<Json>,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "channel"?: string,"consecutive_failures"?: number,"description": string,"enabled"?: boolean,"interval_minutes"?: number,"key": string,"last_run_at"?: string | null,"last_status"?: string | null,"max_retries"?: number,"name": string,"params"?: NonNullable<Json>,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "channel"?: string,"consecutive_failures"?: number,"description"?: string,"enabled"?: boolean,"interval_minutes"?: number,"key"?: string,"last_run_at"?: string | null,"last_status"?: string | null,"max_retries"?: number,"name"?: string,"params"?: NonNullable<Json>,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "workflow_rules_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"workflow_runs": {
+                  Row: {
+                    "attempt": number,"error": string | null,"finished_at": string | null,"id": number,"items": number,"rule_key": string,"started_at": string,"started_by": string | null,"status": string,"trigger": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt"?: number,"error"?: string | null,"finished_at"?: string | null,"id"?: never,"items"?: number,"rule_key": string,"started_at"?: string,"started_by"?: string | null,"status"?: string,"trigger"?: string
+                  }
+                  Update: {
+                    "attempt"?: number,"error"?: string | null,"finished_at"?: string | null,"id"?: never,"items"?: number,"rule_key"?: string,"started_at"?: string,"started_by"?: string | null,"status"?: string,"trigger"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "workflow_runs_rule_key_fkey"
+      columns: ["rule_key"]
+isOneToOne: false
+      referencedRelation: "workflow_rules"
+      referencedColumns: ["key"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -2015,6 +2115,14 @@ isOneToOne: false
 "admin_account_status":
 { Args: Record<PropertyKey, never>; Returns: {
               "email_confirmed_at": string,"invited_at": string,"last_sign_in_at": string,"profile_id": string
+            }[]
+                           },
+"admin_end_user_sessions":
+{ Args: { "p_profile": string }; Returns: number
+                           },
+"admin_user_sessions":
+{ Args: { "p_profile": string }; Returns: {
+              "aal": string,"created_at": string,"session_id": string,"updated_at": string,"user_agent": string
             }[]
                            },
 "admit_student":
@@ -2120,11 +2228,22 @@ isOneToOne: false
 "is_staff":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"job_health":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "active": boolean,"failures_7d": number,"jobname": string,"last_message": string,"last_start": string,"last_status": string,"runs_7d": number,"schedule": string
+            }[]
+                           },
 "lesson_course_id":
 { Args: { "p_module": string }; Returns: string
                            },
 "log_action":
 { Args: { "p_action": string,"p_details"?: Json,"p_entity": string,"p_entity_id": string }; Returns: undefined
+                           },
+"log_app_error":
+{ Args: { "p_code"?: string,"p_message": string,"p_path"?: string,"p_profile"?: string,"p_source": string }; Returns: undefined
+                           },
+"log_security_event":
+{ Args: { "p_details"?: Json,"p_event": string,"p_ip_hash"?: string,"p_login_hash"?: string,"p_profile"?: string,"p_user_agent"?: string }; Returns: undefined
                            },
 "low_points_alerts_internal":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -2273,6 +2392,9 @@ isOneToOne: false
 "points_sync_submission":
 { Args: { "p_submission": string }; Returns: undefined
                            },
+"profile_id_for_email":
+{ Args: { "p_email": string }; Returns: string
+                           },
 "publish_scheduled_announcements_internal":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -2318,11 +2440,36 @@ isOneToOne: false
 "run_daily_alerts":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"run_due_workflows":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "run_points_jobs":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"run_workflow_now":
+{ Args: { "p_key": string }; Returns: {
+              "attempt": number,
+"error": string | null,
+"finished_at": string | null,
+"id": number,
+"items": number,
+"rule_key": string,
+"started_at": string,
+"started_by": string | null,
+"status": string,
+"trigger": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "workflow_runs"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "save_exam_answer":
 { Args: { "p_attempt": string,"p_question": string,"p_selected"?: (number)[],"p_text"?: string }; Returns: string
+                           },
+"scrub_text":
+{ Args: { "p": string }; Returns: string
                            },
 "send_announcement_notifications":
 { Args: { "a": Omit<Database["public"]['Tables']["announcements"]['Row'], Database["public"]['Tables']["announcements"]['ComputedFields']> }; Returns: undefined
@@ -2380,6 +2527,9 @@ isOneToOne: false
 "transfer_student":
 { Args: { "p_enrollment": string,"p_new_batch": string,"p_reason": string }; Returns: string
                            },
+"trim_monitoring_logs_internal":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "try_uuid":
 { Args: { "p": string }; Returns: string
                            },
@@ -2420,7 +2570,32 @@ isOneToOne: false
 { Args: { "p_name": string,"p_number": string }; Returns: {
               "certificate_number": string,"completion_date": string,"course_name": string,"grade": string,"status": string,"student_name": string
             }[]
-                           }
+                           },
+"workflow_execute":
+{ Args: { "p_key": string }; Returns: number
+                           },
+"workflow_once":
+{ Args: { "p_rule": string,"p_target": string }; Returns: boolean
+                           },
+"workflow_run":
+{ Args: { "p_key": string,"p_trigger"?: string }; Returns: {
+              "attempt": number,
+"error": string | null,
+"finished_at": string | null,
+"id": number,
+"items": number,
+"rule_key": string,
+"started_at": string,
+"started_by": string | null,
+"status": string,
+"trigger": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "workflow_runs"
+        isOneToOne: true
+        isSetofReturn: false
+      } }
           }
           Enums: {
             [_ in never]: never

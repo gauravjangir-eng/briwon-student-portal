@@ -1,6 +1,6 @@
 import {
   Award, BarChart3, Coins, BookOpen, Briefcase, CalendarDays, CalendarCheck, ClipboardCheck, ClipboardList, FileText, FolderKanban,
-  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Wallet, Layers, Plane, IdCard, Building2, Gift, MailCheck, Smartphone, UsersRound, Eye, Inbox, CalendarRange, CalendarOff, Clock, LifeBuoy, CalendarHeart, FileQuestion,
+  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Wallet, Layers, Plane, IdCard, Building2, Gift, MailCheck, Smartphone, UsersRound, Eye, Inbox, CalendarRange, CalendarOff, Clock, LifeBuoy, CalendarHeart, FileQuestion, ShieldAlert, Workflow,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/auth";
@@ -56,6 +56,8 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/admin/reports/daily", label: "Daily Report", icon: CalendarDays },
       { href: "/admin/reports", label: "Reports", icon: BarChart3 },
       { href: "/admin/audit", label: "Audit Log", icon: History },
+      { href: "/admin/security", label: "Security", icon: ShieldAlert },
+      { href: "/admin/workflows", label: "Workflows", icon: Workflow },
       { href: "/admin/settings", label: "Settings", icon: Settings },
     ] },
   ],

@@ -64,8 +64,29 @@ Schema (`20261209000100_online_exams.sql`): `exam_questions_bank`, `exams`, `exa
 
 Pages: mentor `/academics/exams`, `/academics/exams/bank`, `/academics/exams/[id]`, `/academics/exams/attempts/[id]`; student `/student/exams`, `/student/exams/[id]` (timer on the server clock, auto-save, result with per-question feedback).
 
+## M. Security monitoring — Completed
+
+Schema (`20261210000100_security_monitoring.sql`): `security_events`, `app_error_logs` (admins read; nobody writes from the browser, the server writes with the service key through `log_security_event` / `log_app_error`).
+- Recorded: login success, failure, inactive account, blocked device, logout, password change, admin "end sessions". The typed email is stored only as a salted SHA-256 hash for failures on unknown accounts; IP addresses are hashed. Passwords, tokens, keys and JWTs are never passed in, and `scrub_text` removes anything that looks like one from error messages and details.
+- Suspicious activity: 5 failures for one account or 10 from one network within 15 minutes creates a `suspicious_activity` event and notifies admins, at most once an hour.
+- App errors: unexpected database errors from server actions are logged (scrubbed, rate-limited).
+- Job health: `job_health()` shows each pg_cron job's last run and failures in 7 days.
+- Sessions: admins see a person's active sessions and can end them all (not their own); every user can see their recent sign-in activity on Account and sign out on all devices.
+- Retention: weekly pg_cron job deletes security events older than 180 days and errors older than 90 days.
+Page: `/admin/security` (Events, Errors, Jobs, Sessions tabs).
+
+## J. Workflow automation — Completed
+
+Schema (`20261210000200_workflow_automation.sql`): `workflow_rules` (8 fixed workflows; admins can change only on/off, interval and numeric settings), `workflow_runs` (log), `workflow_deliveries` (one row per reminder sent: duplicate prevention).
+- Triggers: admission still pending, assignment due soon and not submitted, class starting soon, submissions waiting for review, fee/installment due or overdue (amounts only from fee records), certificate eligibility, internship report missing for 7 days, support ticket waiting for the requester or unassigned.
+- Scheduling: pg_cron `briwon-workflows` every 15 minutes runs each enabled workflow whose interval has passed; "Run now" for admins.
+- Retry: a failed run is retried after 15, 30, 60 … minutes up to `max_retries`; then admins get one "Workflow failing" notification.
+- Channel is fixed to in-app. **No email, SMS or WhatsApp is sent**; adding a provider needs configuration and your approval first.
+- Only "Class reminder" starts on (it replaces the earlier `briwon-session-reminders` job). Everything else starts off.
+Page: `/admin/workflows`.
+
 ## Not done yet (next PRs)
-E, F, G, H, I, J, L, M, N. Nothing in this round sends SMS, WhatsApp or email; all reminders are in-app.
+E, F, G, H, I, L, N. Nothing in this round sends SMS, WhatsApp or email; all reminders are in-app.
 
 ## Rollback
 Each migration ends with manual rollback notes. Nothing existing was dropped, so rolling back only removes the new objects.

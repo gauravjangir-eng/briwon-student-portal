@@ -10,7 +10,7 @@ Legend: **Completed** (built and tested) · **Partial** (works, a named part is 
 | --- | --- |
 | Completed | roles + RLS, admissions, courses/modules/batches, **lessons + progress (new)**, attendance, assignments, projects, assessments, analytics, manual fees, **installments (new)**, certificates incl. **decline (new)**, internships, placements, Briwon AI (rule-based), notifications incl. **new-lesson (new)**, announcements, settings, audit log, storage, points, referrals, device lock |
 | Partial | email notifications (only access/invite emails use Gmail SMTP; reminders are in-app only) |
-| Pending | Content-Security-Policy header; advanced modules E, F, G, H, I, J, L, M, N (see “Advanced modules” below) |
+| Pending | Content-Security-Policy header; advanced modules E, F, G, H, I, L, N (see “Advanced modules” below) |
 | Needs real data | lesson content for the 4 courses, course fees per student, academy facts the AI leaves blank (laptop, language, refund policy), company/placement records |
 | Needs user approval | run the SAFE SQL in production, merge the PR, Gmail SMTP credentials (optional), MFA for admins, merge AI knowledge PR #51 |
 | Blocked | none |
@@ -25,9 +25,13 @@ Full plan, schema changes and status per module: [ERP_MODULES.md](./ERP_MODULES.
 | D. Support helpdesk | **Completed** | tickets TKT-YYYY-NNNN, 6 categories, priority, assignment, statuses, replies + attachments (private bucket), staff-only notes, resolution note, history; students see only their own, mentors only assigned or Academic/Attendance tickets of their students |
 | K. Notice board & events | **Completed** | notice categories, scheduled publishing (pg_cron), read/unread + "seen by" counts; events (workshop/seminar/event/holiday) draft → published → cancelled, optional registration with seats and deadline |
 | C. Online exams | **Completed** | question bank (MCQ single/multi + written, draft/approved/retired), course or module tests per batch, server-side timer and open window, attempt limit, auto-save, auto-submit on timeout (pg_cron + on reopen), auto MCQ marking, mentor marks written answers with feedback, results auto or after release. No proctoring is claimed. |
-| M. Security monitoring, J. Workflow automation, L. Backup & recovery | Pending | after exams |
+| M. Security monitoring | **Completed** | sign-in success/failure/blocked/logout/password-change events (email hashed with a server salt, IP hashed, never passwords or tokens), suspicious-activity alert to admins (5 failures per account or 10 per network in 15 min, max once an hour), scrubbed app-error log, pg_cron job health, admin can view and end a user's sessions, users see their own sign-in activity and can sign out on all devices. Logs kept 180 days (errors 90). |
+| J. Workflow automation | **Completed** | 8 in-app workflows (admission follow-up, assignment deadline, class reminder, pending reviews, fee due, certificate eligibility, internship weekly report, support follow-up); admin on/off, interval and settings; pg_cron every 15 min; duplicate prevention per reminder; run log; retry with back-off, admins alerted after repeated failures. Only "Class reminder" starts on. Email/SMS/WhatsApp stay off until a provider is configured and approved. |
+| L. Backup & recovery | Pending | next |
 | E. Digital library, F. Portfolio | Pending | |
 | G. Staff management, H. Inventory, I. Advanced reports, N. Gamification | Pending | points, audit log and reports already exist and will be extended, not rebuilt |
+
+Tests for M, J: unit 2 (`src/lib/scrub.test.ts`), database 8 (`tests/integration/security-workflows.test.ts`), browser 14/14 (`security-workflows/e2e-security-workflows.cjs`). Full suite 328/328 on a fresh database with the M+J SAFE file applied (twice, to prove it is re-runnable).
 
 Tests for C: unit 4, database 9 (`tests/integration/exams.test.ts`), browser 12/12 (`online-exams/e2e-exams.cjs`). Full DB suite 80/80 after applying the exams SAFE file over existing data.
 
