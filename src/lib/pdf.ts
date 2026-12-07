@@ -123,3 +123,42 @@ export async function receiptPdf(r: {
   page.drawText(`Recorded ${r.recordedAt}. This is a computer-generated receipt and does not require a signature.`, { x: 48, y: 60, size: 8, font: sans, color: MUTED });
   return doc.save();
 }
+
+/** A simple landscape table report (A4). Columns share the width; long text is cut with "…". */
+export async function tablePdf(t: { title: string; subtitle: string; headers: string[]; rows: string[][]; footer: string }) {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const W = 842, H = 595, M = 32, size = 7.5, lineH = 13;
+  const colW = (W - 2 * M) / Math.max(1, t.headers.length);
+  const fit = (s: string, f: PDFFont) => {
+    let v = safe(s);
+    if (f.widthOfTextAtSize(v, size) <= colW - 6) return v;
+    while (v.length > 1 && f.widthOfTextAtSize(v + "...", size) > colW - 6) v = v.slice(0, -1);
+    return v + "...";
+  };
+  let page = doc.addPage([W, H]);
+  let y = 0;
+  let n = 0;
+  const header = () => {
+    page.drawRectangle({ x: 0, y: H - 50, width: W, height: 50, color: DARK });
+    drawMark(page, M, H - 9, 32, true);
+    page.drawText(safe(t.title), { x: M + 42, y: H - 28, size: 14, font: bold, color: rgb(1, 1, 1) });
+    page.drawText(safe(t.subtitle), { x: M + 42, y: H - 42, size: 8, font, color: rgb(0.85, 0.9, 1) });
+    y = H - 70;
+    page.drawRectangle({ x: M, y: y - 4, width: W - 2 * M, height: lineH, color: rgb(0.93, 0.95, 0.98) });
+    t.headers.forEach((h, i) => page.drawText(fit(h.replace(/_/g, " "), bold), { x: M + 3 + i * colW, y, size, font: bold, color: INK }));
+    y -= lineH;
+  };
+  const footer = () => page.drawText(safe(`${t.footer} · page ${doc.getPageCount()}`), { x: M, y: 16, size: 7, font, color: MUTED });
+  header();
+  for (const r of t.rows) {
+    if (y < 34) { footer(); page = doc.addPage([W, H]); header(); }
+    if (n++ % 2 === 1) page.drawRectangle({ x: M, y: y - 4, width: W - 2 * M, height: lineH, color: rgb(0.98, 0.985, 0.99) });
+    r.forEach((c, i) => page.drawText(fit(c, font), { x: M + 3 + i * colW, y, size, font, color: INK }));
+    y -= lineH;
+  }
+  if (!t.rows.length) page.drawText("No records.", { x: M, y, size: 9, font, color: MUTED });
+  footer();
+  return doc.save();
+}

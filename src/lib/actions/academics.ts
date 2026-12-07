@@ -28,19 +28,22 @@ export async function saveSession(_: Prev, formData: FormData): Promise<ActionRe
   const payload = {
     batch_id: v.batch_id, module_id: v.module_id ?? null, title: v.title, location: v.location ?? null, meeting_url: v.meeting_url ?? null,
     starts_at: academyLocalToIso(v.date, v.start_time), ends_at: academyLocalToIso(v.date, v.end_time),
-    ...(v.id ? {} : { trainer_id: trainerId }),
   };
-  const { error } = v.id ? await supabase.from("class_sessions").update(payload).eq("id", v.id) : await supabase.from("class_sessions").insert(payload);
+  const { error } = v.id
+    ? await supabase.from("class_sessions").update({ ...payload, reschedule_reason: v.reschedule_reason ?? null }).eq("id", v.id)
+    : await supabase.from("class_sessions").insert({ ...payload, trainer_id: trainerId });
   if (error) return dbError(error);
   return ok(v.id ? "Session updated. Students are notified of time changes." : "Session scheduled.");
 }
 
 export async function setSessionStatus(_: Prev, formData: FormData): Promise<ActionResult> {
   await staff();
-  const parsed = parseForm(z.object({ id: z.guid(), status: z.enum(["scheduled", "completed", "cancelled"]) }), formData);
+  const parsed = parseForm(z.object({ id: z.guid(), status: z.enum(["scheduled", "completed", "cancelled"]), reason: z.string().max(500).optional() }), formData);
   if (parsed.error) return parsed.error;
   const supabase = await createClient();
-  const { error } = await supabase.from("class_sessions").update({ status: parsed.data.status }).eq("id", parsed.data.id);
+  const { error } = await supabase.from("class_sessions").update({
+    status: parsed.data.status, ...(parsed.data.status === "cancelled" ? { cancel_reason: parsed.data.reason ?? null } : {}),
+  }).eq("id", parsed.data.id);
   if (error) return dbError(error);
   return ok(parsed.data.status === "cancelled" ? "Session cancelled. Students have been notified." : "Session updated.");
 }

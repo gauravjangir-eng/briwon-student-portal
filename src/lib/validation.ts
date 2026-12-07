@@ -179,6 +179,7 @@ export const sessionSchema = z.object({
   end_time: z.string().regex(/^\d{2}:\d{2}$/),
   location: z.string().max(120).optional(),
   meeting_url: url.optional(),
+  reschedule_reason: z.string().max(500).optional(),
 }).refine((v) => v.end_time > v.start_time, { message: "End time must be after start time", path: ["end_time"] });
 
 export const assignmentSchema = z.object({
@@ -301,7 +302,13 @@ export const announcementSchema = z.object({
   batch_id: uuid.optional(),
   is_pinned: z.string().optional().transform((v) => v === "on"),
   expires_at: date.optional(),
-}).refine((v) => v.audience !== "batch" || v.batch_id, { message: "Choose a batch", path: ["batch_id"] });
+  category: z.enum(["general", "batch", "holiday", "workshop", "seminar", "event", "exam", "fees"]).default("general"),
+  /** Optional: publish later (academy time). Empty = publish now. */
+  publish_date: date.optional(),
+  publish_time: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+}).refine((v) => v.audience !== "batch" || v.batch_id, { message: "Choose a batch", path: ["batch_id"] })
+  .refine((v) => !v.publish_time || v.publish_date, { message: "Choose the publish date", path: ["publish_date"] })
+  .refine((v) => !v.expires_at || !v.publish_date || v.expires_at >= v.publish_date, { message: "Expiry must be after publishing", path: ["expires_at"] });
 
 export const settingsSchema = z.object({
   academy_name: z.string().min(2).max(120),

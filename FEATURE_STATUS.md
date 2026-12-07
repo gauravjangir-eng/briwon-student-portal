@@ -10,10 +10,42 @@ Legend: **Completed** (built and tested) · **Partial** (works, a named part is 
 | --- | --- |
 | Completed | roles + RLS, admissions, courses/modules/batches, **lessons + progress (new)**, attendance, assignments, projects, assessments, analytics, manual fees, **installments (new)**, certificates incl. **decline (new)**, internships, placements, Briwon AI (rule-based), notifications incl. **new-lesson (new)**, announcements, settings, audit log, storage, points, referrals, device lock |
 | Partial | email notifications (only access/invite emails use Gmail SMTP; reminders are in-app only) |
-| Pending | Content-Security-Policy header |
+| Pending | Content-Security-Policy header; production backup status unverified; badges off until reviewed (see “Advanced modules” below) |
 | Needs real data | lesson content for the 4 courses, course fees per student, academy facts the AI leaves blank (laptop, language, refund policy), company/placement records |
 | Needs user approval | run the SAFE SQL in production, merge the PR, Gmail SMTP credentials (optional), MFA for admins, merge AI knowledge PR #51 |
 | Blocked | none |
+
+## Advanced modules (B–N), round of 8 Dec 2026
+
+Full plan, schema changes and status per module: [ERP_MODULES.md](./ERP_MODULES.md).
+
+| Module | Status | Notes |
+| --- | --- | --- |
+| B. Timetable & scheduling | **Completed** | holidays, mentor availability, conflict guard (mentor + room + holiday), reschedule / cancel reasons + history, calendar for all roles, in-app reminders ~1 h before class (pg_cron). Sessions were already linked to attendance. |
+| D. Support helpdesk | **Completed** | tickets TKT-YYYY-NNNN, 6 categories, priority, assignment, statuses, replies + attachments (private bucket), staff-only notes, resolution note, history; students see only their own, mentors only assigned or Academic/Attendance tickets of their students |
+| K. Notice board & events | **Completed** | notice categories, scheduled publishing (pg_cron), read/unread + "seen by" counts; events (workshop/seminar/event/holiday) draft → published → cancelled, optional registration with seats and deadline |
+| C. Online exams | **Completed** | question bank (MCQ single/multi + written, draft/approved/retired), course or module tests per batch, server-side timer and open window, attempt limit, auto-save, auto-submit on timeout (pg_cron + on reopen), auto MCQ marking, mentor marks written answers with feedback, results auto or after release. No proctoring is claimed. |
+| M. Security monitoring | **Completed** | sign-in success/failure/blocked/logout/password-change events (email hashed with a server salt, IP hashed, never passwords or tokens), suspicious-activity alert to admins (5 failures per account or 10 per network in 15 min, max once an hour), scrubbed app-error log, pg_cron job health, admin can view and end a user's sessions, users see their own sign-in activity and can sign out on all devices. Logs kept 180 days (errors 90). |
+| J. Workflow automation | **Completed** | 8 in-app workflows (admission follow-up, assignment deadline, class reminder, pending reviews, fee due, certificate eligibility, internship weekly report, support follow-up); admin on/off, interval and settings; pg_cron every 15 min; duplicate prevention per reminder; run log; retry with back-off, admins alerted after repeated failures. Only "Class reminder" starts on. Email/SMS/WhatsApp stay off until a provider is configured and approved. |
+| L. Backup & recovery | **Documented, production unverified** | [BACKUP_AND_RECOVERY.md](./BACKUP_AND_RECOVERY.md): plan capabilities from the Supabase docs (Free has no automatic backups; Pro 7 days; PITR paid add-on; Storage files never in DB backups), verification checklist, read-only `scripts/backup/db-dump.sh` + `storage-backup.mjs` (tested locally), restore runbook (new project first, never in place without approval). Production backup status must be checked in the dashboard. |
+| E. Digital library | **Completed** | files (private bucket `library-files`, 10 MB) or links; 8 categories, tags, search; course / module / batch mapping; mentor uploads need admin approval; version history; every open logged and counted; students see only published items for their own course/batch. Starts empty: no content was invented. |
+| F. Student portfolio | **Completed** | student-written page at `/p/<name>`; private by default; public only after the student ticks consent AND an admin approves; any change goes back to review; student can withdraw at once; admin can hide with a reason; e-mail/phone refused; public page shows only chosen skills, approved certificates (with verify link) and projects (approved Briwon projects marked). |
+| G. Staff (mentor) management | **Completed** | HR details in a separate admin-only table (employment, joining date, experience, max weekly hours, admin notes; mentor edits only bio/skills/qualifications), leave requests with admin approval (approved leave blocks new classes for that mentor; existing classes listed to reassign), workload per mentor (batches, classes/hours this week vs limit, reviews waiting, open tickets, leave). Students have no access. |
+| H. Inventory & assets | **Completed** | asset register with server tags AST-YYYY-NNNN, category, serial (unique), location, condition, status; assign to a person/batch/room and receive back with condition; repairs (status follows records); history and audit log. Purchase price, date, warranty and supplier are optional and shown as "Not recorded" until entered from the bill. Holders see their own equipment on Account (no prices). |
+| I. Advanced reports & exports | **Completed** | 14 reports (9 existing + exam results, support tickets, library usage, assets, mentor leave) in CSV, Excel (.xlsx) and PDF. A registry decides per report who may export and which columns each role gets: mentors get only their batches (RLS) and never contact details or fees; students get only their own attendance, assignments and points. Every export is audit-logged with format and row count. |
+| N. Gamification | **Completed** | builds on the existing points ledger (verified activities, audited corrections, unchanged). Adds badges awarded hourly only from verified records (no manual award, students cannot claim; admin revoke/restore with reason, audit-logged; all badges start switched off) and an opt-in batch leaderboard (first name + initial, last 30 days). |
+
+Tests for I, N: unit 7 (`src/lib/reports.test.ts`, `src/lib/xlsx.test.ts`), database 4 (`tests/integration/gamification.test.ts`), browser/HTTP 19/19 (`reports-gamification/e2e-reports-gamification.cjs`: role checks, Excel opened with openpyxl, PDF signature). Full suite 362/362 on a fresh database with the N SAFE file applied twice.
+
+Tests for G, H: unit 2, database 7 (`tests/integration/staff-assets.test.ts`), browser 12/12 (`staff-assets/e2e-staff-assets.cjs`). Full suite 351/351 on a fresh database with the G+H SAFE file applied twice.
+
+Tests for E, F: unit 3, database 11 (`tests/integration/library-portfolio.test.ts`), browser 17/17 (`library-portfolio/e2e-library-portfolio.cjs`). Full suite 342/342 on a fresh database with the E+F SAFE file applied twice.
+
+Tests for M, J: unit 2 (`src/lib/scrub.test.ts`), database 8 (`tests/integration/security-workflows.test.ts`), browser 14/14 (`security-workflows/e2e-security-workflows.cjs`). Full suite 328/328 on a fresh database with the M+J SAFE file applied (twice, to prove it is re-runnable).
+
+Tests for C: unit 4, database 9 (`tests/integration/exams.test.ts`), browser 12/12 (`online-exams/e2e-exams.cjs`). Full DB suite 80/80 after applying the exams SAFE file over existing data.
+
+Tests for B, D, K: unit 10 (`src/lib/erp-validation.test.ts`), database 14 (`tests/integration/erp-modules-b-d-k.test.ts`), browser 15/15 (`erp-modules-b-d-k/e2e-b-d-k.cjs` in the project files). Full DB suite 71/71 on a database where the production SAFE file was applied over existing data.
 
 ## Details: what exists and how it works
 

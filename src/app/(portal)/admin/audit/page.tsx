@@ -11,7 +11,7 @@ import { formatDateTime, humanize } from "@/lib/utils";
 
 export const metadata = { title: "Audit log" };
 
-const ENTITIES = ["students", "enrollments", "attendance", "submissions", "fees", "payment_records", "certificates", "academy_settings", "profiles", "trainers", "batches", "placements", "student_documents", "auth_user"];
+const ENTITIES = ["students", "enrollments", "attendance", "submissions", "fees", "payment_records", "certificates", "academy_settings", "profiles", "trainers", "batches", "placements", "student_documents", "auth_user", "class_sessions", "support_tickets", "academy_events", "exams", "exam_questions_bank", "exam_attempts", "workflow_rules", "library_items", "portfolios", "staff_profiles", "staff_leave", "assets", "asset_assignments", "asset_maintenance", "badges", "student_badges"];
 
 function summary(details: unknown) {
   const d = details as { changes?: Record<string, { from: unknown; to: unknown }> };

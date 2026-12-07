@@ -1,6 +1,6 @@
 import {
   Award, BarChart3, Coins, BookOpen, Briefcase, CalendarDays, CalendarCheck, ClipboardCheck, ClipboardList, FileText, FolderKanban,
-  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Wallet, Layers, Plane, IdCard, Building2, Gift, MailCheck, Smartphone, UsersRound, Eye, Inbox,
+  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Wallet, Layers, Plane, IdCard, Building2, Gift, MailCheck, Smartphone, UsersRound, Eye, Inbox, CalendarRange, CalendarOff, Clock, LifeBuoy, CalendarHeart, FileQuestion, ShieldAlert, Workflow, Library, UserSquare, Boxes, BriefcaseBusiness,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/auth";
@@ -28,28 +28,40 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/students", label: "Student Records", icon: UserCog },
       { href: "/admin/students/new", label: "Admission Form", icon: UserPlus },
       { href: "/admin/trainers", label: "Mentor Records", icon: IdCard },
+      { href: "/admin/staff", label: "Staff & Leave", icon: BriefcaseBusiness },
       { href: "/admin/referrals", label: "Referrals", icon: Gift },
     ] },
     { title: "Academics", items: [
       { href: "/admin/courses", label: "Courses & Modules", icon: BookOpen },
       { href: "/admin/batches", label: "Batches", icon: Layers },
       { href: "/academics/sessions", label: "Sessions & Attendance", icon: CalendarCheck },
+      { href: "/calendar", label: "Calendar", icon: CalendarRange },
+      { href: "/admin/holidays", label: "Holidays", icon: CalendarOff },
+      { href: "/academics/availability", label: "Mentor Availability", icon: Clock },
       { href: "/admin/attendance", label: "Corrections & Leave", icon: ClipboardCheck },
       { href: "/academics/assignments", label: "Assignments", icon: ClipboardList },
       { href: "/academics/projects", label: "Projects", icon: FolderKanban },
       { href: "/academics/assessments", label: "Assessments", icon: FileText },
+      { href: "/academics/exams", label: "Online Exams", icon: FileQuestion },
+      { href: "/library", label: "Library", icon: Library },
     ] },
     { title: "Fees & Outcomes", items: [
       { href: "/admin/fees", label: "Fees", icon: Wallet },
       { href: "/admin/certificates", label: "Certificates", icon: Award },
       { href: "/academics/internships", label: "Internships", icon: Plane },
       { href: "/admin/placements", label: "Placements", icon: Briefcase },
+      { href: "/admin/portfolios", label: "Portfolios", icon: UserSquare },
     ] },
     { title: "Academy", items: [
-      { href: "/announcements", label: "Announcements", icon: Megaphone },
+      { href: "/announcements", label: "Notice Board", icon: Megaphone },
+      { href: "/events", label: "Events", icon: CalendarHeart },
+      { href: "/support", label: "Support Helpdesk", icon: LifeBuoy },
+      { href: "/admin/assets", label: "Assets", icon: Boxes },
       { href: "/admin/reports/daily", label: "Daily Report", icon: CalendarDays },
       { href: "/admin/reports", label: "Reports", icon: BarChart3 },
       { href: "/admin/audit", label: "Audit Log", icon: History },
+      { href: "/admin/security", label: "Security", icon: ShieldAlert },
+      { href: "/admin/workflows", label: "Workflows", icon: Workflow },
       { href: "/admin/settings", label: "Settings", icon: Settings },
     ] },
   ],
@@ -58,10 +70,16 @@ export const NAV: Record<Role, NavSection[]> = {
     { title: "Teaching", items: [
       { href: "/students", label: "My students", icon: Users },
       { href: "/academics/sessions", label: "Sessions & attendance", icon: CalendarCheck },
+      { href: "/calendar", label: "Calendar", icon: CalendarRange },
+      { href: "/academics/availability", label: "My availability", icon: Clock },
+      { href: "/trainer/staff", label: "My leave & profile", icon: BriefcaseBusiness },
+      { href: "/reports", label: "Reports", icon: BarChart3 },
       { href: "/academics/leave", label: "Leave & corrections", icon: ClipboardCheck },
       { href: "/academics/assignments", label: "Assignments", icon: ClipboardList },
       { href: "/academics/projects", label: "Projects", icon: FolderKanban },
       { href: "/academics/assessments", label: "Assessments", icon: FileText },
+      { href: "/academics/exams", label: "Online exams", icon: FileQuestion },
+      { href: "/library", label: "Library", icon: Library },
       { href: "/trainer/certificates", label: "Certificate progress", icon: Award },
       { href: "/academics/points", label: "Student points", icon: Coins },
     ] },
@@ -69,13 +87,18 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/academics/internships", label: "Internships", icon: Plane },
       { href: "/trainer/placements", label: "Placements", icon: Briefcase },
     ] },
-    { items: [{ href: "/announcements", label: "Announcements", icon: Megaphone }] },
+    { items: [
+      { href: "/announcements", label: "Notice board", icon: Megaphone },
+      { href: "/events", label: "Events", icon: CalendarHeart },
+      { href: "/support", label: "Support tickets", icon: LifeBuoy },
+    ] },
   ],
   student: [
     { items: [{ href: "/student", label: "Dashboard", icon: LayoutDashboard }] },
     { title: "Attendance", highlight: true, items: [
       { href: "/student/attendance", label: "Mark attendance", icon: CalendarCheck },
       { href: "/student/timetable", label: "Timetable & check-in", icon: CalendarDays },
+      { href: "/calendar", label: "Calendar", icon: CalendarRange },
     ] },
     { title: "Points", highlight: true, items: [{ href: "/student/points", label: "My points", icon: Coins }] },
     { title: "Learning", items: [
@@ -83,17 +106,25 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/student/assignments", label: "Assignments", icon: ClipboardList },
       { href: "/student/projects", label: "Projects", icon: FolderKanban },
       { href: "/student/assessments", label: "Assessments", icon: FileText },
+      { href: "/student/exams", label: "Online exams", icon: FileQuestion },
+      { href: "/library", label: "Library", icon: Library },
       { href: "/student/certificate", label: "Certificate", icon: GraduationCap },
     ] },
     { title: "My records", items: [
       { href: "/student/fees", label: "Fees", icon: Wallet },
       { href: "/student/internship", label: "Internship", icon: Plane },
       { href: "/student/placement", label: "Placement", icon: Building2 },
+      { href: "/student/portfolio", label: "Portfolio", icon: UserSquare },
+      { href: "/reports", label: "Download my records", icon: BarChart3 },
       { href: "/student/documents", label: "Documents", icon: ShieldCheck },
       { href: "/student/profile", label: "Profile & ID", icon: IdCard },
       { href: "/student/referrals", label: "Refer a friend", icon: Gift },
     ] },
-    { items: [{ href: "/announcements", label: "Announcements", icon: Megaphone }] },
+    { items: [
+      { href: "/announcements", label: "Notice board", icon: Megaphone },
+      { href: "/events", label: "Events", icon: CalendarHeart },
+      { href: "/support", label: "Help & support", icon: LifeBuoy },
+    ] },
   ],
 };
 
@@ -107,6 +138,8 @@ export const EXTRA_PAGES: Record<string, string> = {
   // open from Settings, the dashboard's "waiting for you" list and Briwon AI.
   "/admin/points": "Points",
   "/admin/points/rules": "Points rules",
+  "/admin/points/badges": "Badges",
+  "/reports": "Reports",
 };
 
 /** Label of the most specific menu entry that matches a path. */
