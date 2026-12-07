@@ -1,14 +1,16 @@
 /**
- * Turns the Digital Marketing A to Z notes (dm-notes-text.ts) into knowledge base entries that
- * Briwon AI searches for every role (admin, mentor, student). One entry per "##" answer.
+ * Turns the Digital Marketing A to Z notes (dm-notes-text.ts) and the academy's institutional
+ * knowledge base (briwon-kb-text.ts) into knowledge base entries that Briwon AI searches for every
+ * role (admin, mentor, student). One entry per "##" answer.
  */
 import type { KbEntry } from "./academy-kb";
+import { BRIWON_KB } from "./briwon-kb-text";
 import { DM_NOTES } from "./dm-notes-text";
 import { tokens } from "./matcher";
 
 const splitKeywords = (s: string | undefined) => (s ?? "").split(",").map((k) => k.trim()).filter(Boolean);
 
-export function notesEntries(text: string): KbEntry[] {
+export function notesEntries(text: string, prefix = "dm-notes", withContents = true): KbEntry[] {
   const out: KbEntry[] = [];
   const chapters: string[] = [];
   let chapterKeywords: string[] = [];
@@ -18,7 +20,7 @@ export function notesEntries(text: string): KbEntry[] {
     const answer = current.body.join("\n").trim();
     if (answer) {
       out.push({
-        slug: `dm-notes-${current.num.replace(/\./g, "-")}`,
+        slug: `${prefix}-${current.num.replace(/\./g, "-")}`,
         title: current.title,
         keywords: [...new Set([tokens(current.title).join(" "), ...current.keywords])].filter(Boolean),
         answer,
@@ -43,6 +45,7 @@ export function notesEntries(text: string): KbEntry[] {
     }
   }
   flush();
+  if (!withContents) return out;
   out.unshift({
     slug: "dm-notes-contents",
     title: "Digital Marketing A to Z notes: what do they cover?",
@@ -56,3 +59,6 @@ export function notesEntries(text: string): KbEntry[] {
 }
 
 export const DM_NOTES_KB: KbEntry[] = notesEntries(DM_NOTES);
+
+/** The academy's institutional knowledge base (design, video, AI, courses, career, Briwon AI). */
+export const BRIWON_NOTES_KB: KbEntry[] = notesEntries(BRIWON_KB, "briwon-kb", false);

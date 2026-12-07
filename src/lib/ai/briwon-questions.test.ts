@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { BUILTIN_KB } from "./academy-kb";
-import { DM_NOTES_KB } from "./dm-notes";
+import { BRIWON_NOTES_KB, DM_NOTES_KB } from "./dm-notes";
 import { PORTAL_KNOWLEDGE } from "./knowledge";
 import { bestMatch, guideEntries } from "./matcher";
 
-const ALL = [...BUILTIN_KB, ...guideEntries(PORTAL_KNOWLEDGE), ...DM_NOTES_KB];
+const ALL = [...BUILTIN_KB, ...guideEntries(PORTAL_KNOWLEDGE), ...BRIWON_NOTES_KB, ...DM_NOTES_KB];
 const slugFor = (q: string, role: "student" | "trainer" | "admin" = "student") => bestMatch(q, ALL, role).best?.entry.slug ?? null;
 
 describe("questions about Briwon Academy (English and Hinglish)", () => {
