@@ -10,7 +10,7 @@ Legend: **Completed** (built and tested) · **Partial** (works, a named part is 
 | --- | --- |
 | Completed | roles + RLS, admissions, courses/modules/batches, **lessons + progress (new)**, attendance, assignments, projects, assessments, analytics, manual fees, **installments (new)**, certificates incl. **decline (new)**, internships, placements, Briwon AI (rule-based), notifications incl. **new-lesson (new)**, announcements, settings, audit log, storage, points, referrals, device lock |
 | Partial | email notifications (only access/invite emails use Gmail SMTP; reminders are in-app only) |
-| Pending | Content-Security-Policy header; advanced modules I, N; production backup status unverified (see “Advanced modules” below) |
+| Pending | Content-Security-Policy header; production backup status unverified; badges off until reviewed (see “Advanced modules” below) |
 | Needs real data | lesson content for the 4 courses, course fees per student, academy facts the AI leaves blank (laptop, language, refund policy), company/placement records |
 | Needs user approval | run the SAFE SQL in production, merge the PR, Gmail SMTP credentials (optional), MFA for admins, merge AI knowledge PR #51 |
 | Blocked | none |
@@ -32,7 +32,10 @@ Full plan, schema changes and status per module: [ERP_MODULES.md](./ERP_MODULES.
 | F. Student portfolio | **Completed** | student-written page at `/p/<name>`; private by default; public only after the student ticks consent AND an admin approves; any change goes back to review; student can withdraw at once; admin can hide with a reason; e-mail/phone refused; public page shows only chosen skills, approved certificates (with verify link) and projects (approved Briwon projects marked). |
 | G. Staff (mentor) management | **Completed** | HR details in a separate admin-only table (employment, joining date, experience, max weekly hours, admin notes; mentor edits only bio/skills/qualifications), leave requests with admin approval (approved leave blocks new classes for that mentor; existing classes listed to reassign), workload per mentor (batches, classes/hours this week vs limit, reviews waiting, open tickets, leave). Students have no access. |
 | H. Inventory & assets | **Completed** | asset register with server tags AST-YYYY-NNNN, category, serial (unique), location, condition, status; assign to a person/batch/room and receive back with condition; repairs (status follows records); history and audit log. Purchase price, date, warranty and supplier are optional and shown as "Not recorded" until entered from the bill. Holders see their own equipment on Account (no prices). |
-| I. Advanced reports, N. Gamification | Pending | reports and points already exist and will be extended, not rebuilt |
+| I. Advanced reports & exports | **Completed** | 14 reports (9 existing + exam results, support tickets, library usage, assets, mentor leave) in CSV, Excel (.xlsx) and PDF. A registry decides per report who may export and which columns each role gets: mentors get only their batches (RLS) and never contact details or fees; students get only their own attendance, assignments and points. Every export is audit-logged with format and row count. |
+| N. Gamification | **Completed** | builds on the existing points ledger (verified activities, audited corrections, unchanged). Adds badges awarded hourly only from verified records (no manual award, students cannot claim; admin revoke/restore with reason, audit-logged; all badges start switched off) and an opt-in batch leaderboard (first name + initial, last 30 days). |
+
+Tests for I, N: unit 7 (`src/lib/reports.test.ts`, `src/lib/xlsx.test.ts`), database 4 (`tests/integration/gamification.test.ts`), browser/HTTP 19/19 (`reports-gamification/e2e-reports-gamification.cjs`: role checks, Excel opened with openpyxl, PDF signature). Full suite 362/362 on a fresh database with the N SAFE file applied twice.
 
 Tests for G, H: unit 2, database 7 (`tests/integration/staff-assets.test.ts`), browser 12/12 (`staff-assets/e2e-staff-assets.cjs`). Full suite 351/351 on a fresh database with the G+H SAFE file applied twice.
 

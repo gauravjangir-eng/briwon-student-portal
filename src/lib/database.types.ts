@@ -551,6 +551,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"badges": {
+                  Row: {
+                    "criteria": string,"description": string,"enabled": boolean,"key": string,"name": string,"sort_order": number,"threshold": number,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "criteria": string,"description": string,"enabled"?: boolean,"key": string,"name": string,"sort_order"?: number,"threshold": number,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "criteria"?: string,"description"?: string,"enabled"?: boolean,"key"?: string,"name"?: string,"sort_order"?: number,"threshold"?: number,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "badges_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"batch_trainers": {
                   Row: {
                     "assigned_at": string,"batch_id": string,"is_primary": boolean,"trainer_id": string
@@ -1104,6 +1124,26 @@ isOneToOne: false
       columns: ["waived_by"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"gamification_prefs": {
+                  Row: {
+                    "show_on_leaderboard": boolean,"student_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "show_on_leaderboard"?: boolean,"student_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "show_on_leaderboard"?: boolean,"student_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "gamification_prefs_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: true
+      referencedRelation: "students"
       referencedColumns: ["id"]
     }
                   ]
@@ -2103,6 +2143,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"student_badges": {
+                  Row: {
+                    "awarded_at": string,"badge_key": string,"evidence": NonNullable<Json>,"id": string,"revoke_reason": string | null,"revoked_at": string | null,"revoked_by": string | null,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "awarded_at"?: string,"badge_key": string,"evidence"?: NonNullable<Json>,"id"?: string,"revoke_reason"?: string | null,"revoked_at"?: string | null,"revoked_by"?: string | null,"student_id": string
+                  }
+                  Update: {
+                    "awarded_at"?: string,"badge_key"?: string,"evidence"?: NonNullable<Json>,"id"?: string,"revoke_reason"?: string | null,"revoked_at"?: string | null,"revoked_by"?: string | null,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "student_badges_badge_key_fkey"
+      columns: ["badge_key"]
+isOneToOne: false
+      referencedRelation: "badges"
+      referencedColumns: ["key"]
+    },{
+      foreignKeyName: "student_badges_revoked_by_fkey"
+      columns: ["revoked_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "student_badges_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"student_documents": {
                   Row: {
                     "created_at": string,"doc_type": string,"file_name": string,"file_path": string,"id": string,"mime_type": string,"size_bytes": number,"student_id": string,"uploaded_by": string | null,"verified": boolean
@@ -2451,6 +2523,17 @@ isOneToOne: false
 "attendance_summary":
 { Args: { "p_batch": string,"p_student": string }; Returns: Json
                            },
+"award_badges_internal":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"badge_progress":
+{ Args: { "p_criteria": string,"p_student": string }; Returns: number
+                           },
+"batch_leaderboard":
+{ Args: { "p_batch": string,"p_days"?: number }; Returns: {
+              "display_name": string,"is_me": boolean,"points": number,"rank": number
+            }[]
+                           },
 "can_edit_library_item":
 { Args: { "i": Omit<Database["public"]['Tables']["library_items"]['Row'], Database["public"]['Tables']["library_items"]['ComputedFields']> }; Returns: boolean
                            },
@@ -2582,6 +2665,11 @@ isOneToOne: false
 "my_assets":
 { Args: Record<PropertyKey, never>; Returns: {
               "asset_tag": string,"assigned_at": string,"brand_model": string,"category": string,"condition_in": string,"condition_out": string,"due_back": string,"name": string,"returned_at": string,"serial_number": string
+            }[]
+                           },
+"my_badge_progress":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "awarded_at": string,"badge_key": string,"description": string,"name": string,"progress": number,"revoked": boolean,"threshold": number
             }[]
                            },
 "my_batch_ids":
@@ -2768,11 +2856,17 @@ isOneToOne: false
 "review_submission":
 { Args: { "p_decision": string,"p_feedback": string,"p_marks": number,"p_submission": string }; Returns: undefined
                            },
+"revoke_badge":
+{ Args: { "p_award": string,"p_reason": string,"p_restore"?: boolean }; Returns: undefined
+                           },
 "revoke_certificate":
 { Args: { "p_certificate": string,"p_reason": string }; Returns: undefined
                            },
 "room_key":
 { Args: { "p": string }; Returns: string
+                           },
+"run_badge_awards":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "run_daily_alerts":
 { Args: Record<PropertyKey, never>; Returns: Json

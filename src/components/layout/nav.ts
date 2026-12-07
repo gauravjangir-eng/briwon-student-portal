@@ -73,6 +73,7 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/calendar", label: "Calendar", icon: CalendarRange },
       { href: "/academics/availability", label: "My availability", icon: Clock },
       { href: "/trainer/staff", label: "My leave & profile", icon: BriefcaseBusiness },
+      { href: "/reports", label: "Reports", icon: BarChart3 },
       { href: "/academics/leave", label: "Leave & corrections", icon: ClipboardCheck },
       { href: "/academics/assignments", label: "Assignments", icon: ClipboardList },
       { href: "/academics/projects", label: "Projects", icon: FolderKanban },
@@ -114,6 +115,7 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/student/internship", label: "Internship", icon: Plane },
       { href: "/student/placement", label: "Placement", icon: Building2 },
       { href: "/student/portfolio", label: "Portfolio", icon: UserSquare },
+      { href: "/reports", label: "Download my records", icon: BarChart3 },
       { href: "/student/documents", label: "Documents", icon: ShieldCheck },
       { href: "/student/profile", label: "Profile & ID", icon: IdCard },
       { href: "/student/referrals", label: "Refer a friend", icon: Gift },
@@ -136,6 +138,8 @@ export const EXTRA_PAGES: Record<string, string> = {
   // open from Settings, the dashboard's "waiting for you" list and Briwon AI.
   "/admin/points": "Points",
   "/admin/points/rules": "Points rules",
+  "/admin/points/badges": "Badges",
+  "/reports": "Reports",
 };
 
 /** Label of the most specific menu entry that matches a path. */

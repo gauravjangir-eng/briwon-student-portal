@@ -126,8 +126,25 @@ Schema (`20261212000200_inventory_assets.sql`): `assets`, `asset_assignments` (o
 - All three tables are audit-logged.
 Pages: `/admin/assets`, `/admin/assets/[id]`; "Academy equipment with you" on `/account`.
 
-## Not done yet (next PRs)
-I, N. Nothing in this round sends SMS, WhatsApp or email; all reminders are in-app.
+## I. Advanced reports and exports — Completed
+
+No schema change. `src/lib/reports.ts` is the registry: each report lists the roles that may export it and the column whitelist per role; `src/lib/report-data.ts` reads rows with the caller's own session (RLS limits rows); `/api/export/[report]?format=csv|xlsx|pdf` checks the role (403 otherwise), cuts columns, logs the export (`audit_logs`, action `export`, with format, role and row count) and streams the file.
+- Admin: 14 reports, including the new exam results, support tickets (no message text), library usage, asset register ("not recorded" for missing purchase data) and mentor leave.
+- Mentor: students (no e-mail/phone), attendance, attendance summary, submissions, exam results, points (their batches only).
+- Student: their own attendance, assignments and points, without other students' identifiers.
+- Excel files are written by a small built-in writer (`src/lib/xlsx.ts`, no new dependency); cells are never formulas. PDF is a landscape table (first 1,500 rows; Excel for more). CSV keeps the formula-injection guard.
+Pages: `/admin/reports` (all), `/reports` (mentor "Reports", student "Download my records").
+
+## N. Gamification — Completed
+
+Schema (`20261213000100_gamification.sql`): `badges`, `student_badges`, `gamification_prefs`; pg_cron `briwon-badges` hourly. The existing points system (rules, ledger, mentor requests, admin adjustments with reasons, reversals) already meets "verified activities / audited corrections / no self-awarding" and is unchanged.
+- Six badge definitions (points, attendance, on-time approved assignments, online exams passed, approved projects, certificate). **All start switched off**; admins review name/threshold and switch them on. What a badge measures cannot be changed.
+- Awards only by `award_badges_internal()` from verified records, once per student and badge, with evidence (value vs threshold). No insert policy: nobody can award a badge by hand and students cannot claim one. Admin revoke/restore needs a reason and is audit-logged; a revoked badge is not re-awarded.
+- Leaderboard per batch is opt-in (default off), shows first name + last initial and points in the last 30 days; visible only to the batch, its mentors and admins.
+Pages: badges and leaderboard on `/student/points`; `/admin/points/badges`.
+
+## Not done yet
+All of B–N are built. Open decisions for the academy are listed in FEATURE_STATUS.md (run SAFE files, verify backups, switch on badges and workflows, real library content). Nothing in this round sends SMS, WhatsApp or email; all reminders are in-app.
 
 ## Rollback
 Each migration ends with manual rollback notes. Nothing existing was dropped, so rolling back only removes the new objects.
