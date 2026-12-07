@@ -119,3 +119,20 @@ describe("E/F validation", () => {
     expect(portfolioSchema.safeParse({ slug: "-bad", display_name: "Aarav" }).success).toBe(false);
   });
 });
+
+describe("G/H validation", () => {
+  it("leave dates", async () => {
+    const { leaveSchema } = await import("./erp-validation");
+    expect(leaveSchema.safeParse({ kind: "sick", start_date: "2026-12-10", end_date: "2026-12-09", reason: "Fever" }).success).toBe(false);
+    expect(leaveSchema.safeParse({ kind: "sick", start_date: "2026-01-01", end_date: "2026-04-01", reason: "Long" }).success).toBe(false);
+    expect(leaveSchema.safeParse({ kind: "sick", start_date: "2026-12-10", end_date: "2026-12-11", reason: "Fever" }).success).toBe(true);
+  });
+  it("asset price and warranty are optional, never defaulted", async () => {
+    const { assetSchema, assignSchema } = await import("./erp-validation");
+    const a = assetSchema.parse({ name: "Laptop", category: "laptop" });
+    expect(a.purchase_price).toBeUndefined();
+    expect(a.warranty_until).toBeUndefined();
+    expect(assetSchema.safeParse({ name: "Laptop", category: "laptop", purchase_date: "2026-05-01", warranty_until: "2026-01-01" }).success).toBe(false);
+    expect(assignSchema.safeParse({ asset_id: "11111111-1111-4111-8111-111111111111" }).success).toBe(false);
+  });
+});

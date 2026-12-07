@@ -16,7 +16,11 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const user = await requireRole();
   const sp = await searchParams;
   const supabase = await createClient();
-  const { data: history } = await supabase.from("security_events").select("id, event_type, user_agent, created_at").eq("profile_id", user.id).order("created_at", { ascending: false }).limit(10);
+  const [{ data: history }, { data: equipment }] = await Promise.all([
+    supabase.from("security_events").select("id, event_type, user_agent, created_at").eq("profile_id", user.id).order("created_at", { ascending: false }).limit(10),
+    supabase.rpc("my_assets"),
+  ]);
+  const withMe = (equipment ?? []).filter((e) => !e.returned_at);
   return (
     <>
       <PageHeader title="Account & security" description={`${user.email}${user.username ? ` · username ${user.username}` : ""} · ${user.role}`} />
@@ -51,6 +55,19 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <form action={signOutEverywhere}><Button type="submit" variant="outline">Sign out on all devices</Button></form>
         </CardBody>
       </Card>
+      {!!withMe.length && (
+        <Card className="mt-6 max-w-lg">
+          <CardHeader title="Academy equipment with you" description="Return it to the office when asked. Report damage or loss straight away." />
+          <ul className="divide-y divide-line">
+            {withMe.map((e) => (
+              <li key={e.asset_tag} className="px-5 py-3 text-sm">
+                <p className="font-medium">{e.name} <span className="font-mono text-xs text-muted">{e.asset_tag}</span></p>
+                <p className="text-xs text-muted">{e.brand_model ? `${e.brand_model} · ` : ""}{e.serial_number ? `SN ${e.serial_number} · ` : ""}since {formatDateTime(e.assigned_at)}{e.due_back ? ` · due back ${e.due_back}` : ""}</p>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
     </>
   );
 }

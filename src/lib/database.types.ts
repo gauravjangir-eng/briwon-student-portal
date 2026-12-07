@@ -299,6 +299,96 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"asset_assignments": {
+                  Row: {
+                    "asset_id": string,"assigned_at": string,"assigned_by": string | null,"batch_id": string | null,"condition_in": string | null,"condition_out": string,"due_back": string | null,"holder_name": string | null,"id": string,"location": string | null,"notes": string | null,"profile_id": string | null,"received_by": string | null,"returned_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "asset_id": string,"assigned_at"?: string,"assigned_by"?: string | null,"batch_id"?: string | null,"condition_in"?: string | null,"condition_out": string,"due_back"?: string | null,"holder_name"?: string | null,"id"?: string,"location"?: string | null,"notes"?: string | null,"profile_id"?: string | null,"received_by"?: string | null,"returned_at"?: string | null
+                  }
+                  Update: {
+                    "asset_id"?: string,"assigned_at"?: string,"assigned_by"?: string | null,"batch_id"?: string | null,"condition_in"?: string | null,"condition_out"?: string,"due_back"?: string | null,"holder_name"?: string | null,"id"?: string,"location"?: string | null,"notes"?: string | null,"profile_id"?: string | null,"received_by"?: string | null,"returned_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "asset_assignments_asset_id_fkey"
+      columns: ["asset_id"]
+isOneToOne: false
+      referencedRelation: "assets"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "asset_assignments_assigned_by_fkey"
+      columns: ["assigned_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "asset_assignments_batch_id_fkey"
+      columns: ["batch_id"]
+isOneToOne: false
+      referencedRelation: "batches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "asset_assignments_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "asset_assignments_received_by_fkey"
+      columns: ["received_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"asset_maintenance": {
+                  Row: {
+                    "asset_id": string,"cost": number | null,"id": string,"issue": string,"opened_at": string,"opened_by": string | null,"resolution": string | null,"resolved_at": string | null,"status": string,"vendor": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "asset_id": string,"cost"?: number | null,"id"?: string,"issue": string,"opened_at"?: string,"opened_by"?: string | null,"resolution"?: string | null,"resolved_at"?: string | null,"status"?: string,"vendor"?: string | null
+                  }
+                  Update: {
+                    "asset_id"?: string,"cost"?: number | null,"id"?: string,"issue"?: string,"opened_at"?: string,"opened_by"?: string | null,"resolution"?: string | null,"resolved_at"?: string | null,"status"?: string,"vendor"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "asset_maintenance_asset_id_fkey"
+      columns: ["asset_id"]
+isOneToOne: false
+      referencedRelation: "assets"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "asset_maintenance_opened_by_fkey"
+      columns: ["opened_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"assets": {
+                  Row: {
+                    "asset_tag": string | null,"brand_model": string | null,"category": string,"condition": string,"created_at": string,"created_by": string | null,"id": string,"invoice_ref": string | null,"location": string | null,"name": string,"notes": string | null,"purchase_date": string | null,"purchase_price": number | null,"serial_number": string | null,"status": string,"supplier": string | null,"updated_at": string,"warranty_until": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "asset_tag"?: string | null,"brand_model"?: string | null,"category": string,"condition"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"invoice_ref"?: string | null,"location"?: string | null,"name": string,"notes"?: string | null,"purchase_date"?: string | null,"purchase_price"?: number | null,"serial_number"?: string | null,"status"?: string,"supplier"?: string | null,"updated_at"?: string,"warranty_until"?: string | null
+                  }
+                  Update: {
+                    "asset_tag"?: string | null,"brand_model"?: string | null,"category"?: string,"condition"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"invoice_ref"?: string | null,"location"?: string | null,"name"?: string,"notes"?: string | null,"purchase_date"?: string | null,"purchase_price"?: number | null,"serial_number"?: string | null,"status"?: string,"supplier"?: string | null,"updated_at"?: string,"warranty_until"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "assets_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"assignments": {
                   Row: {
                     "assigned_on": string,"attachment_paths": (string)[],"batch_id": string,"course_id": string,"created_at": string,"created_by": string | null,"deadline": string,"description": string | null,"id": string,"instructions": string | null,"is_required": boolean,"late_policy": string,"max_marks": number,"module_id": string | null,"status": string,"submission_types": (string)[],"title": string,"updated_at": string,"assignment_final_deadline": string | null
@@ -1955,6 +2045,64 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"staff_leave": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"end_date": string,"id": string,"kind": string,"reason": string,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"start_date": string,"status": string,"trainer_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"end_date": string,"id"?: string,"kind": string,"reason": string,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"start_date": string,"status"?: string,"trainer_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"end_date"?: string,"id"?: string,"kind"?: string,"reason"?: string,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"start_date"?: string,"status"?: string,"trainer_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_leave_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "staff_leave_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "staff_leave_trainer_id_fkey"
+      columns: ["trainer_id"]
+isOneToOne: false
+      referencedRelation: "trainers"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"staff_profiles": {
+                  Row: {
+                    "admin_notes": string | null,"bio": string | null,"created_at": string,"employment_type": string | null,"experience_years": number | null,"joining_date": string | null,"max_weekly_hours": number | null,"qualifications": string | null,"skills": (string)[],"trainer_id": string,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "admin_notes"?: string | null,"bio"?: string | null,"created_at"?: string,"employment_type"?: string | null,"experience_years"?: number | null,"joining_date"?: string | null,"max_weekly_hours"?: number | null,"qualifications"?: string | null,"skills"?: (string)[],"trainer_id": string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "admin_notes"?: string | null,"bio"?: string | null,"created_at"?: string,"employment_type"?: string | null,"experience_years"?: number | null,"joining_date"?: string | null,"max_weekly_hours"?: number | null,"qualifications"?: string | null,"skills"?: (string)[],"trainer_id"?: string,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "staff_profiles_trainer_id_fkey"
+      columns: ["trainer_id"]
+isOneToOne: true
+      referencedRelation: "trainers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "staff_profiles_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"student_documents": {
                   Row: {
                     "created_at": string,"doc_type": string,"file_name": string,"file_path": string,"id": string,"mime_type": string,"size_bytes": number,"student_id": string,"uploaded_by": string | null,"verified": boolean
@@ -2285,6 +2433,15 @@ isOneToOne: false
 "assert_admin":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"asset_maintenance_close":
+{ Args: { "p_condition": string,"p_cost": number,"p_id": string,"p_resolution": string }; Returns: undefined
+                           },
+"asset_maintenance_open":
+{ Args: { "p_asset": string,"p_issue": string,"p_vendor": string }; Returns: string
+                           },
+"assign_asset":
+{ Args: { "p_asset": string,"p_batch": string,"p_due": string,"p_location": string,"p_notes": string,"p_profile": string }; Returns: string
+                           },
 "assignment_final_deadline":
 { Args: { "a": Omit<Database["public"]['Tables']["assignments"]['Row'], Database["public"]['Tables']["assignments"]['ComputedFields']> }; Returns: string
                            },
@@ -2421,6 +2578,11 @@ isOneToOne: false
                            },
 "mark_notifications_read":
 { Args: { "p_ids"?: (string)[] }; Returns: undefined
+                           },
+"my_assets":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "asset_tag": string,"assigned_at": string,"brand_model": string,"category": string,"condition_in": string,"condition_out": string,"due_back": string,"name": string,"returned_at": string,"serial_number": string
+            }[]
                            },
 "my_batch_ids":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
@@ -2591,6 +2753,9 @@ isOneToOne: false
 "results_visible":
 { Args: { "a": Omit<Database["public"]['Tables']["exam_attempts"]['Row'], Database["public"]['Tables']["exam_attempts"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["exams"]['Row'], Database["public"]['Tables']["exams"]['ComputedFields']> }; Returns: boolean
                            },
+"return_asset":
+{ Args: { "p_asset": string,"p_condition": string,"p_notes": string }; Returns: undefined
+                           },
 "review_attendance_correction":
 { Args: { "p_approve": boolean,"p_note"?: string,"p_request": string }; Returns: undefined
                            },
@@ -2652,6 +2817,11 @@ isOneToOne: false
 "session_reminders_internal":
 { Args: { "p_minutes"?: number }; Returns: number
                            },
+"sessions_during_leave":
+{ Args: { "p_leave": string }; Returns: {
+              "batch_code": string,"session_id": string,"starts_at": string,"status": string,"title": string
+            }[]
+                           },
 "set_exam_feedback":
 { Args: { "p_attempt": string,"p_feedback": string }; Returns: undefined
                            },
@@ -2663,6 +2833,11 @@ isOneToOne: false
                            },
 "staff_mark_attendance":
 { Args: { "p_entries": Json,"p_reason"?: string,"p_session": string }; Returns: number
+                           },
+"staff_workload":
+{ Args: { "p_week_start"?: string }; Returns: {
+              "batches": number,"classes_week": number,"full_name": string,"hours_week": number,"leave_days_upcoming": number,"max_weekly_hours": number,"reviews_waiting": number,"status": string,"tickets_open": number,"trainer_code": string,"trainer_id": string
+            }[]
                            },
 "start_exam_attempt":
 { Args: { "p_exam": string }; Returns: string

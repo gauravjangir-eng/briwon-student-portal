@@ -1,6 +1,6 @@
 import {
   Award, BarChart3, Coins, BookOpen, Briefcase, CalendarDays, CalendarCheck, ClipboardCheck, ClipboardList, FileText, FolderKanban,
-  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Wallet, Layers, Plane, IdCard, Building2, Gift, MailCheck, Smartphone, UsersRound, Eye, Inbox, CalendarRange, CalendarOff, Clock, LifeBuoy, CalendarHeart, FileQuestion, ShieldAlert, Workflow, Library, UserSquare,
+  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Wallet, Layers, Plane, IdCard, Building2, Gift, MailCheck, Smartphone, UsersRound, Eye, Inbox, CalendarRange, CalendarOff, Clock, LifeBuoy, CalendarHeart, FileQuestion, ShieldAlert, Workflow, Library, UserSquare, Boxes, BriefcaseBusiness,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/auth";
@@ -28,6 +28,7 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/students", label: "Student Records", icon: UserCog },
       { href: "/admin/students/new", label: "Admission Form", icon: UserPlus },
       { href: "/admin/trainers", label: "Mentor Records", icon: IdCard },
+      { href: "/admin/staff", label: "Staff & Leave", icon: BriefcaseBusiness },
       { href: "/admin/referrals", label: "Referrals", icon: Gift },
     ] },
     { title: "Academics", items: [
@@ -55,6 +56,7 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/announcements", label: "Notice Board", icon: Megaphone },
       { href: "/events", label: "Events", icon: CalendarHeart },
       { href: "/support", label: "Support Helpdesk", icon: LifeBuoy },
+      { href: "/admin/assets", label: "Assets", icon: Boxes },
       { href: "/admin/reports/daily", label: "Daily Report", icon: CalendarDays },
       { href: "/admin/reports", label: "Reports", icon: BarChart3 },
       { href: "/admin/audit", label: "Audit Log", icon: History },
@@ -70,6 +72,7 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/academics/sessions", label: "Sessions & attendance", icon: CalendarCheck },
       { href: "/calendar", label: "Calendar", icon: CalendarRange },
       { href: "/academics/availability", label: "My availability", icon: Clock },
+      { href: "/trainer/staff", label: "My leave & profile", icon: BriefcaseBusiness },
       { href: "/academics/leave", label: "Leave & corrections", icon: ClipboardCheck },
       { href: "/academics/assignments", label: "Assignments", icon: ClipboardList },
       { href: "/academics/projects", label: "Projects", icon: FolderKanban },

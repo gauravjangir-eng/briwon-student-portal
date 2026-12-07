@@ -10,7 +10,7 @@ Legend: **Completed** (built and tested) · **Partial** (works, a named part is 
 | --- | --- |
 | Completed | roles + RLS, admissions, courses/modules/batches, **lessons + progress (new)**, attendance, assignments, projects, assessments, analytics, manual fees, **installments (new)**, certificates incl. **decline (new)**, internships, placements, Briwon AI (rule-based), notifications incl. **new-lesson (new)**, announcements, settings, audit log, storage, points, referrals, device lock |
 | Partial | email notifications (only access/invite emails use Gmail SMTP; reminders are in-app only) |
-| Pending | Content-Security-Policy header; advanced modules G, H, I, N; production backup status unverified (see “Advanced modules” below) |
+| Pending | Content-Security-Policy header; advanced modules I, N; production backup status unverified (see “Advanced modules” below) |
 | Needs real data | lesson content for the 4 courses, course fees per student, academy facts the AI leaves blank (laptop, language, refund policy), company/placement records |
 | Needs user approval | run the SAFE SQL in production, merge the PR, Gmail SMTP credentials (optional), MFA for admins, merge AI knowledge PR #51 |
 | Blocked | none |
@@ -30,7 +30,11 @@ Full plan, schema changes and status per module: [ERP_MODULES.md](./ERP_MODULES.
 | L. Backup & recovery | **Documented, production unverified** | [BACKUP_AND_RECOVERY.md](./BACKUP_AND_RECOVERY.md): plan capabilities from the Supabase docs (Free has no automatic backups; Pro 7 days; PITR paid add-on; Storage files never in DB backups), verification checklist, read-only `scripts/backup/db-dump.sh` + `storage-backup.mjs` (tested locally), restore runbook (new project first, never in place without approval). Production backup status must be checked in the dashboard. |
 | E. Digital library | **Completed** | files (private bucket `library-files`, 10 MB) or links; 8 categories, tags, search; course / module / batch mapping; mentor uploads need admin approval; version history; every open logged and counted; students see only published items for their own course/batch. Starts empty: no content was invented. |
 | F. Student portfolio | **Completed** | student-written page at `/p/<name>`; private by default; public only after the student ticks consent AND an admin approves; any change goes back to review; student can withdraw at once; admin can hide with a reason; e-mail/phone refused; public page shows only chosen skills, approved certificates (with verify link) and projects (approved Briwon projects marked). |
-| G. Staff management, H. Inventory, I. Advanced reports, N. Gamification | Pending | points, audit log and reports already exist and will be extended, not rebuilt |
+| G. Staff (mentor) management | **Completed** | HR details in a separate admin-only table (employment, joining date, experience, max weekly hours, admin notes; mentor edits only bio/skills/qualifications), leave requests with admin approval (approved leave blocks new classes for that mentor; existing classes listed to reassign), workload per mentor (batches, classes/hours this week vs limit, reviews waiting, open tickets, leave). Students have no access. |
+| H. Inventory & assets | **Completed** | asset register with server tags AST-YYYY-NNNN, category, serial (unique), location, condition, status; assign to a person/batch/room and receive back with condition; repairs (status follows records); history and audit log. Purchase price, date, warranty and supplier are optional and shown as "Not recorded" until entered from the bill. Holders see their own equipment on Account (no prices). |
+| I. Advanced reports, N. Gamification | Pending | reports and points already exist and will be extended, not rebuilt |
+
+Tests for G, H: unit 2, database 7 (`tests/integration/staff-assets.test.ts`), browser 12/12 (`staff-assets/e2e-staff-assets.cjs`). Full suite 351/351 on a fresh database with the G+H SAFE file applied twice.
 
 Tests for E, F: unit 3, database 11 (`tests/integration/library-portfolio.test.ts`), browser 17/17 (`library-portfolio/e2e-library-portfolio.cjs`). Full suite 342/342 on a fresh database with the E+F SAFE file applied twice.
 

@@ -204,3 +204,55 @@ export const portfolioItemSchema = z.object({
   project_submission_id: uuid.optional(),
   is_visible: z.string().optional().transform((v) => v === "on"),
 });
+
+// ---------- G. Staff ----------
+export const EMPLOYMENT_TYPES = ["full_time", "part_time", "visiting", "intern"] as const;
+export const LEAVE_KINDS = ["casual", "sick", "personal", "training", "other"] as const;
+const optNum = (min: number, max: number, msg: string) => z.coerce.number(msg).min(min, msg).max(max, msg).optional();
+export const staffProfileSchema = z.object({
+  trainer_id: uuid,
+  employment_type: z.enum(EMPLOYMENT_TYPES).optional(),
+  joining_date: date.optional(),
+  qualifications: z.string().max(1000).optional(),
+  experience_years: optNum(0, 60, "0 to 60 years"),
+  skills: z.string().max(800).optional(),
+  bio: z.string().max(1500).optional(),
+  max_weekly_hours: optNum(1, 80, "1 to 80 hours"),
+  admin_notes: z.string().max(2000).optional(),
+});
+export const leaveSchema = z.object({
+  trainer_id: uuid.optional(),
+  kind: z.enum(LEAVE_KINDS, "Choose the type"),
+  start_date: date,
+  end_date: date,
+  reason: z.string().min(3, "Write a short reason").max(1000),
+}).refine((v) => v.end_date >= v.start_date, { path: ["end_date"], message: "End date is before the start date" })
+  .refine((v) => (Date.parse(v.end_date) - Date.parse(v.start_date)) / 86400000 <= 60, { path: ["end_date"], message: "At most 60 days at a time" });
+
+// ---------- H. Inventory ----------
+export const ASSET_CATEGORIES = ["laptop", "desktop", "projector", "display", "network", "furniture", "software_license", "peripheral", "other"] as const;
+export const ASSET_CONDITIONS = ["new", "good", "fair", "poor", "damaged"] as const;
+export const assetSchema = z.object({
+  id: uuid.optional(),
+  name: z.string().min(2, "At least 2 characters").max(150),
+  category: z.enum(ASSET_CATEGORIES, "Choose a category"),
+  brand_model: z.string().max(150).optional(),
+  serial_number: z.string().max(100).optional(),
+  location: z.string().max(150).optional(),
+  condition: z.enum(ASSET_CONDITIONS).default("good"),
+  status: z.enum(["available", "lost", "retired"]).optional(),
+  purchase_date: date.optional(),
+  purchase_price: z.coerce.number("Enter an amount").min(0, "Cannot be negative").max(10_000_000).optional(),
+  warranty_until: date.optional(),
+  supplier: z.string().max(150).optional(),
+  invoice_ref: z.string().max(100).optional(),
+  notes: z.string().max(2000).optional(),
+}).refine((v) => !v.warranty_until || !v.purchase_date || v.warranty_until >= v.purchase_date, { path: ["warranty_until"], message: "Warranty ends before the purchase date" });
+export const assignSchema = z.object({
+  asset_id: uuid,
+  profile_id: uuid.optional(),
+  batch_id: uuid.optional(),
+  location: z.string().max(150).optional(),
+  due_back: date.optional(),
+  notes: z.string().max(1000).optional(),
+}).refine((v) => v.profile_id || v.batch_id || v.location, { path: ["profile_id"], message: "Choose a person, a batch or a room" });
