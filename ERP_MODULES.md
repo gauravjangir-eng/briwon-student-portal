@@ -52,8 +52,20 @@ Schema (`20261208000300_notices_events.sql`):
 
 Pages: `/announcements` (Notice board: categories, schedule, New badge), `/events`.
 
+## C. Online examination system — Completed
+
+Schema (`20261209000100_online_exams.sql`): `exam_questions_bank`, `exams`, `exam_paper`, `exam_attempts`, `exam_answers`. Existing **Assessments** (offline marks) are unchanged; online exams are a separate, additive feature.
+- Question bank per course: MCQ (2–8 options, one or more correct; all-or-nothing marking) and written questions; draft → approved → retired. Only mentors of the course and admins can read or write it; students never can.
+- Exam per batch, course test or module test: duration, open/close window, attempts allowed (1–10), pass %, optional shuffle, results "auto" (shown once marked) or "manual" (mentor releases). Publishing needs at least one question and notifies the batch. Once a student starts, questions, duration and opening time are locked.
+- Server-side timing: `start_exam_attempt` fixes `deadline_at = min(start + duration, closes_at)`; `save_exam_answer` refuses after the deadline (15 s network grace); attempts left open are submitted by pg_cron every minute, or when the student reopens the exam.
+- Students work only through RPCs that never return correct answers; marks stay hidden until results are visible.
+- MCQ marked on submit; written answers marked by the batch mentor (0..question marks, feedback), each grading audit-logged; totals and pass/fail computed in SQL.
+- **No proctoring, tab-switch detection or cheating prevention** is implemented or claimed.
+
+Pages: mentor `/academics/exams`, `/academics/exams/bank`, `/academics/exams/[id]`, `/academics/exams/attempts/[id]`; student `/student/exams`, `/student/exams/[id]` (timer on the server clock, auto-save, result with per-question feedback).
+
 ## Not done yet (next PRs)
-C, E, F, G, H, I, J, L, M, N. Nothing in this round sends SMS, WhatsApp or email; all reminders are in-app.
+E, F, G, H, I, J, L, M, N. Nothing in this round sends SMS, WhatsApp or email; all reminders are in-app.
 
 ## Rollback
 Each migration ends with manual rollback notes. Nothing existing was dropped, so rolling back only removes the new objects.

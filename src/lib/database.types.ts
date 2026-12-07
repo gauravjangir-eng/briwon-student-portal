@@ -765,6 +765,160 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"exam_answers": {
+                  Row: {
+                    "answer_text": string | null,"attempt_id": string,"auto_marks": number | null,"awarded_marks": number | null,"graded_at": string | null,"graded_by": string | null,"grader_feedback": string | null,"question_id": string,"saved_at": string,"selected_options": (number)[] | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answer_text"?: string | null,"attempt_id": string,"auto_marks"?: number | null,"awarded_marks"?: number | null,"graded_at"?: string | null,"graded_by"?: string | null,"grader_feedback"?: string | null,"question_id": string,"saved_at"?: string,"selected_options"?: (number)[] | null
+                  }
+                  Update: {
+                    "answer_text"?: string | null,"attempt_id"?: string,"auto_marks"?: number | null,"awarded_marks"?: number | null,"graded_at"?: string | null,"graded_by"?: string | null,"grader_feedback"?: string | null,"question_id"?: string,"saved_at"?: string,"selected_options"?: (number)[] | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "exam_answers_attempt_id_fkey"
+      columns: ["attempt_id"]
+isOneToOne: false
+      referencedRelation: "exam_attempts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "exam_answers_graded_by_fkey"
+      columns: ["graded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "exam_answers_question_id_fkey"
+      columns: ["question_id"]
+isOneToOne: false
+      referencedRelation: "exam_questions_bank"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"exam_attempts": {
+                  Row: {
+                    "attempt_no": number,"auto_submitted": boolean,"deadline_at": string,"descriptive_score": number | null,"evaluated_at": string | null,"evaluated_by": string | null,"exam_id": string,"feedback": string | null,"id": string,"max_score": number | null,"mcq_score": number | null,"question_order": (string)[],"started_at": string,"status": string,"student_id": string,"submitted_at": string | null,"total_score": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt_no": number,"auto_submitted"?: boolean,"deadline_at": string,"descriptive_score"?: number | null,"evaluated_at"?: string | null,"evaluated_by"?: string | null,"exam_id": string,"feedback"?: string | null,"id"?: string,"max_score"?: number | null,"mcq_score"?: number | null,"question_order"?: (string)[],"started_at"?: string,"status"?: string,"student_id": string,"submitted_at"?: string | null,"total_score"?: number | null
+                  }
+                  Update: {
+                    "attempt_no"?: number,"auto_submitted"?: boolean,"deadline_at"?: string,"descriptive_score"?: number | null,"evaluated_at"?: string | null,"evaluated_by"?: string | null,"exam_id"?: string,"feedback"?: string | null,"id"?: string,"max_score"?: number | null,"mcq_score"?: number | null,"question_order"?: (string)[],"started_at"?: string,"status"?: string,"student_id"?: string,"submitted_at"?: string | null,"total_score"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "exam_attempts_evaluated_by_fkey"
+      columns: ["evaluated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "exam_attempts_exam_id_fkey"
+      columns: ["exam_id"]
+isOneToOne: false
+      referencedRelation: "exams"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "exam_attempts_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"exam_paper": {
+                  Row: {
+                    "exam_id": string,"marks": number,"position": number,"question_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "exam_id": string,"marks": number,"position"?: number,"question_id": string
+                  }
+                  Update: {
+                    "exam_id"?: string,"marks"?: number,"position"?: number,"question_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "exam_paper_exam_id_fkey"
+      columns: ["exam_id"]
+isOneToOne: false
+      referencedRelation: "exams"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "exam_paper_question_id_fkey"
+      columns: ["question_id"]
+isOneToOne: false
+      referencedRelation: "exam_questions_bank"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"exam_questions_bank": {
+                  Row: {
+                    "correct_options": (number)[] | null,"course_id": string,"created_at": string,"created_by": string | null,"explanation": string | null,"id": string,"kind": string,"marks": number,"module_id": string | null,"options": Json | null,"prompt": string,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "correct_options"?: (number)[] | null,"course_id": string,"created_at"?: string,"created_by"?: string | null,"explanation"?: string | null,"id"?: string,"kind": string,"marks"?: number,"module_id"?: string | null,"options"?: Json | null,"prompt": string,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "correct_options"?: (number)[] | null,"course_id"?: string,"created_at"?: string,"created_by"?: string | null,"explanation"?: string | null,"id"?: string,"kind"?: string,"marks"?: number,"module_id"?: string | null,"options"?: Json | null,"prompt"?: string,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "exam_questions_bank_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "exam_questions_bank_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "exam_questions_bank_module_id_fkey"
+      columns: ["module_id"]
+isOneToOne: false
+      referencedRelation: "modules"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"exams": {
+                  Row: {
+                    "batch_id": string,"closes_at": string,"created_at": string,"created_by": string | null,"duration_min": number,"id": string,"instructions": string | null,"max_attempts": number,"module_id": string | null,"opens_at": string,"pass_pct": number,"results_mode": string,"results_released_at": string | null,"shuffle_questions": boolean,"status": string,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "batch_id": string,"closes_at": string,"created_at"?: string,"created_by"?: string | null,"duration_min": number,"id"?: string,"instructions"?: string | null,"max_attempts"?: number,"module_id"?: string | null,"opens_at": string,"pass_pct"?: number,"results_mode"?: string,"results_released_at"?: string | null,"shuffle_questions"?: boolean,"status"?: string,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "batch_id"?: string,"closes_at"?: string,"created_at"?: string,"created_by"?: string | null,"duration_min"?: number,"id"?: string,"instructions"?: string | null,"max_attempts"?: number,"module_id"?: string | null,"opens_at"?: string,"pass_pct"?: number,"results_mode"?: string,"results_released_at"?: string | null,"shuffle_questions"?: boolean,"status"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "exams_batch_id_fkey"
+      columns: ["batch_id"]
+isOneToOne: false
+      referencedRelation: "batches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "exams_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "exams_module_id_fkey"
+      columns: ["module_id"]
+isOneToOne: false
+      referencedRelation: "modules"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"fee_installments": {
                   Row: {
                     "amount": number,"created_at": string,"created_by": string | null,"due_date": string,"fee_id": string,"id": string,"label": string | null,"notes": string | null,"position": number,"updated_at": string
@@ -1884,6 +2038,9 @@ isOneToOne: false
 "can_manage_batch":
 { Args: { "p_batch": string }; Returns: boolean
                            },
+"can_manage_course":
+{ Args: { "p_course": string }; Returns: boolean
+                           },
 "can_mentor_internship":
 { Args: { "p_internship": string }; Returns: boolean
                            },
@@ -1910,6 +2067,9 @@ isOneToOne: false
 "claim_device":
 { Args: { "p_device": string,"p_label"?: string,"p_request"?: boolean }; Returns: string
                            },
+"close_expired_exam_attempts_internal":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "decide_device_request":
 { Args: { "p_approve": boolean,"p_request": string }; Returns: undefined
                            },
@@ -1921,14 +2081,26 @@ isOneToOne: false
               "event_id": string,"registered": number
             }[]
                            },
+"exam_attempt_paper":
+{ Args: { "p_attempt": string }; Returns: Json
+                           },
+"exam_recompute":
+{ Args: { "p_attempt": string }; Returns: undefined
+                           },
 "fee_paid_total":
 { Args: { "p_fee": string }; Returns: number
                            },
 "fee_status":
 { Args: { "p_due": string,"p_paid": number,"p_total": number,"p_waived": number }; Returns: string
                            },
+"finish_exam_attempt_internal":
+{ Args: { "p_attempt": string,"p_auto": boolean }; Returns: undefined
+                           },
 "generate_batch_sessions":
 { Args: { "p_batch": string,"p_from"?: string,"p_to"?: string }; Returns: number
+                           },
+"grade_exam_answer":
+{ Args: { "p_attempt": string,"p_feedback"?: string,"p_marks": number,"p_question": string }; Returns: undefined
                            },
 "haversine_m":
 { Args: { "lat1": number,"lat2": number,"lon1": number,"lon2": number }; Returns: number
@@ -1979,6 +2151,14 @@ isOneToOne: false
                            },
 "my_enrolled_batch_ids":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
+"my_exam_attempts":
+{ Args: { "p_exam"?: string }; Returns: {
+              "attempt_id": string,"attempt_no": number,"auto_submitted": boolean,"deadline_at": string,"exam_id": string,"feedback": string,"max_score": number,"passed": boolean,"results_visible": boolean,"started_at": string,"status": string,"submitted_at": string,"total_score": number
+            }[]
+                           },
+"my_exam_result":
+{ Args: { "p_attempt": string }; Returns: Json
                            },
 "my_placements":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -2105,6 +2285,9 @@ isOneToOne: false
 "reject_certificate":
 { Args: { "p_enrollment": string,"p_reason": string }; Returns: undefined
                            },
+"release_exam_results":
+{ Args: { "p_exam": string }; Returns: number
+                           },
 "remove_admin":
 { Args: { "p_profile": string }; Returns: undefined
                            },
@@ -2113,6 +2296,9 @@ isOneToOne: false
                            },
 "restore_admin":
 { Args: { "p_profile": string }; Returns: undefined
+                           },
+"results_visible":
+{ Args: { "a": Omit<Database["public"]['Tables']["exam_attempts"]['Row'], Database["public"]['Tables']["exam_attempts"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["exams"]['Row'], Database["public"]['Tables']["exams"]['ComputedFields']> }; Returns: boolean
                            },
 "review_attendance_correction":
 { Args: { "p_approve": boolean,"p_note"?: string,"p_request": string }; Returns: undefined
@@ -2135,6 +2321,9 @@ isOneToOne: false
 "run_points_jobs":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"save_exam_answer":
+{ Args: { "p_attempt": string,"p_question": string,"p_selected"?: (number)[],"p_text"?: string }; Returns: string
+                           },
 "send_announcement_notifications":
 { Args: { "a": Omit<Database["public"]['Tables']["announcements"]['Row'], Database["public"]['Tables']["announcements"]['ComputedFields']> }; Returns: undefined
                            },
@@ -2144,11 +2333,17 @@ isOneToOne: false
 "session_reminders_internal":
 { Args: { "p_minutes"?: number }; Returns: number
                            },
+"set_exam_feedback":
+{ Args: { "p_attempt": string,"p_feedback": string }; Returns: undefined
+                           },
 "staff_can_see_ticket":
 { Args: { "p_ticket": string }; Returns: boolean
                            },
 "staff_mark_attendance":
 { Args: { "p_entries": Json,"p_reason"?: string,"p_session": string }; Returns: number
+                           },
+"start_exam_attempt":
+{ Args: { "p_exam": string }; Returns: string
                            },
 "student_check_in":
 { Args: { "p_accuracy": number,"p_lat": number,"p_lng": number,"p_session": string }; Returns: Json
@@ -2161,6 +2356,9 @@ isOneToOne: false
                            },
 "submit_assignment":
 { Args: { "p_assignment": string,"p_file_path": string,"p_text": string,"p_url": string }; Returns: Json
+                           },
+"submit_exam_attempt":
+{ Args: { "p_attempt": string }; Returns: string
                            },
 "submit_project":
 { Args: { "p_file_path": string,"p_notes": string,"p_project": string,"p_url": string }; Returns: string

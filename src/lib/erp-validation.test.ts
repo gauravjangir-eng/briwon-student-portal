@@ -63,3 +63,36 @@ describe("events", () => {
     expect(isFutureAcademyTime("2026-12-07", "11:00", now)).toBe(false);
   });
 });
+
+import { examSchema, parseCorrect, parseOptions, questionSchema, secondsLeft } from "./erp-validation";
+
+describe("exams", () => {
+  it("reads options one per line and correct answers as 1-based numbers", () => {
+    expect(parseOptions(" A \n\nB\r\nC ")).toEqual(["A", "B", "C"]);
+    expect(parseCorrect("1, 3", 3)).toEqual([0, 2]);
+    expect(parseCorrect("3,1,3", 3)).toEqual([0, 2]);
+    expect(parseCorrect("4", 3)).toBeNull();
+    expect(parseCorrect("", 3)).toBeNull();
+    expect(parseCorrect("x", 3)).toBeNull();
+  });
+  it("validates MCQ and written questions", () => {
+    const base = { course_id: "c0000000-0000-4000-8000-000000000001", prompt: "What is SEO?", marks: "2" };
+    expect(questionSchema.safeParse({ ...base, kind: "mcq", options: "A\nB", correct: "2" }).success).toBe(true);
+    expect(questionSchema.safeParse({ ...base, kind: "mcq", options: "only one", correct: "1" }).success).toBe(false);
+    expect(questionSchema.safeParse({ ...base, kind: "mcq", options: "A\nB", correct: "3" }).success).toBe(false);
+    expect(questionSchema.safeParse({ ...base, kind: "descriptive" }).success).toBe(true);
+    expect(questionSchema.safeParse({ ...base, kind: "descriptive", marks: "0" }).success).toBe(false);
+  });
+  it("needs the exam to close after it opens", () => {
+    const e = { title: "Quiz 1", batch_id: "b0000000-0000-4000-8000-000000000001", duration_min: "30", open_date: "2026-12-10", open_time: "10:00", close_date: "2026-12-10", close_time: "12:00" };
+    expect(examSchema.safeParse(e).success).toBe(true);
+    expect(examSchema.safeParse({ ...e, close_time: "09:00" }).success).toBe(false);
+    expect(examSchema.safeParse({ ...e, duration_min: "2" }).success).toBe(false);
+  });
+  it("counts down on the server clock even when the device clock is wrong", () => {
+    const loaded = Date.parse("2026-12-07T10:00:00Z"); // device clock
+    // server is 5 minutes ahead of the device; deadline is 10 server-minutes away
+    expect(secondsLeft("2026-12-07T10:15:00Z", "2026-12-07T10:05:00Z", loaded, loaded)).toBe(600);
+    expect(secondsLeft("2026-12-07T10:15:00Z", "2026-12-07T10:05:00Z", loaded, loaded + 700_000)).toBe(0);
+  });
+});

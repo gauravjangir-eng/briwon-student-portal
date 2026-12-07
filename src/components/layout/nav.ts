@@ -1,6 +1,6 @@
 import {
   Award, BarChart3, Coins, BookOpen, Briefcase, CalendarDays, CalendarCheck, ClipboardCheck, ClipboardList, FileText, FolderKanban,
-  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Wallet, Layers, Plane, IdCard, Building2, Gift, MailCheck, Smartphone, UsersRound, Eye, Inbox, CalendarRange, CalendarOff, Clock, LifeBuoy, CalendarHeart,
+  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Wallet, Layers, Plane, IdCard, Building2, Gift, MailCheck, Smartphone, UsersRound, Eye, Inbox, CalendarRange, CalendarOff, Clock, LifeBuoy, CalendarHeart, FileQuestion,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/auth";
@@ -41,6 +41,7 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/academics/assignments", label: "Assignments", icon: ClipboardList },
       { href: "/academics/projects", label: "Projects", icon: FolderKanban },
       { href: "/academics/assessments", label: "Assessments", icon: FileText },
+      { href: "/academics/exams", label: "Online Exams", icon: FileQuestion },
     ] },
     { title: "Fees & Outcomes", items: [
       { href: "/admin/fees", label: "Fees", icon: Wallet },
@@ -69,6 +70,7 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/academics/assignments", label: "Assignments", icon: ClipboardList },
       { href: "/academics/projects", label: "Projects", icon: FolderKanban },
       { href: "/academics/assessments", label: "Assessments", icon: FileText },
+      { href: "/academics/exams", label: "Online exams", icon: FileQuestion },
       { href: "/trainer/certificates", label: "Certificate progress", icon: Award },
       { href: "/academics/points", label: "Student points", icon: Coins },
     ] },
@@ -95,6 +97,7 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/student/assignments", label: "Assignments", icon: ClipboardList },
       { href: "/student/projects", label: "Projects", icon: FolderKanban },
       { href: "/student/assessments", label: "Assessments", icon: FileText },
+      { href: "/student/exams", label: "Online exams", icon: FileQuestion },
       { href: "/student/certificate", label: "Certificate", icon: GraduationCap },
     ] },
     { title: "My records", items: [

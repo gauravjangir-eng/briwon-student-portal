@@ -102,3 +102,55 @@ export function shiftMonth(month: string, delta: number) {
 export function academyDay(iso: string) {
   return new Date(new Date(iso).getTime() + 330 * 60_000).toISOString().slice(0, 10);
 }
+
+// ---------- C. Exams ----------
+/** "Option A\nOption B\n…" → trimmed non-empty lines (2–8). */
+export function parseOptions(text: string | undefined) {
+  return (text ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+}
+/** "1, 3" (1-based, as typed by a mentor) → [0, 2]; null when invalid for `count` options. */
+export function parseCorrect(text: string | undefined, count: number): number[] | null {
+  const parts = (text ?? "").split(/[\s,]+/).filter(Boolean);
+  if (!parts.length) return null;
+  const nums = parts.map(Number);
+  if (nums.some((n) => !Number.isInteger(n) || n < 1 || n > count)) return null;
+  return [...new Set(nums.map((n) => n - 1))].sort((a, b) => a - b);
+}
+
+export const questionSchema = z.object({
+  course_id: uuid,
+  module_id: uuid.optional(),
+  kind: z.enum(["mcq", "descriptive"]),
+  prompt: z.string().min(5, "Write the question").max(4000),
+  options: z.string().max(4000).optional(),
+  correct: z.string().max(40).optional(),
+  marks: z.coerce.number().positive("Marks must be more than 0").max(100),
+  explanation: z.string().max(2000).optional(),
+  approve: z.string().optional().transform((v) => v === "on"),
+}).superRefine((v, ctx) => {
+  if (v.kind !== "mcq") return;
+  const opts = parseOptions(v.options);
+  if (opts.length < 2 || opts.length > 8) ctx.addIssue({ code: "custom", path: ["options"], message: "Write 2 to 8 options, one per line" });
+  else if (!parseCorrect(v.correct, opts.length)) ctx.addIssue({ code: "custom", path: ["correct"], message: `Enter the correct option number(s), 1–${opts.length}` });
+});
+
+export const examSchema = z.object({
+  id: uuid.optional(),
+  title: z.string().min(3).max(150),
+  instructions: z.string().max(5000).optional(),
+  batch_id: uuid,
+  module_id: uuid.optional(),
+  duration_min: z.coerce.number().int().min(5, "At least 5 minutes").max(600),
+  open_date: date, open_time: time,
+  close_date: date, close_time: time,
+  max_attempts: z.coerce.number().int().min(1).max(10).default(1),
+  pass_pct: z.coerce.number().min(0).max(100).default(40),
+  shuffle_questions: z.string().optional().transform((v) => v === "on"),
+  results_mode: z.enum(["auto", "manual"]).default("auto"),
+}).refine((v) => `${v.close_date}T${v.close_time}` > `${v.open_date}T${v.open_time}`, { message: "Must close after it opens", path: ["close_date"] });
+
+/** Seconds left on the server clock, corrected for the difference between browser and server clocks. */
+export function secondsLeft(deadlineIso: string, serverNowIso: string, loadedAtMs: number, nowMs: number) {
+  const skew = new Date(serverNowIso).getTime() - loadedAtMs;
+  return Math.max(0, Math.floor((new Date(deadlineIso).getTime() - (nowMs + skew)) / 1000));
+}
