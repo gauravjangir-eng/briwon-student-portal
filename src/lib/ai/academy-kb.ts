@@ -256,7 +256,7 @@ Batch start dates and daily timings: please ask the Academy counsellor.`,
   {
     slug: "digital-marketing",
     title: "What is Digital Marketing?",
-    keywords: ["digital marketing", "online marketing", "internet marketing", "marketing kya hai", "dm", "email marketing", "affiliate marketing", "youtube marketing", "ecommerce marketing", "e-commerce marketing", "whatsapp marketing"],
+    keywords: ["digital marketing", "online marketing", "internet marketing", "digital marketing kya hai", "dm", "youtube marketing", "whatsapp marketing"],
     audience: "all",
     related: ["seo", "performance-marketing", "social-media", "courses"],
     answer: `**Digital Marketing** is growing a business's visibility, leads, customers and sales through online channels such as search engines, social media, ads, websites and email.
@@ -279,7 +279,7 @@ AI is part of the curriculum: students learn to use tools like **ChatGPT and Goo
   {
     slug: "seo",
     title: "What is SEO?",
-    keywords: ["seo", "search engine optimization", "search engine optimisation", "google ranking", "rank on google", "keyword research", "on page", "off page", "technical seo", "backlink", "search console"],
+    keywords: ["seo", "search engine optimization", "search engine optimisation", "google ranking", "rank on google", "keyword research", "backlink", "search console"],
     audience: "all",
     related: ["local-seo", "geo", "aeo"],
     answer: `**SEO (Search Engine Optimization)** makes a website visible on search engines like Google without paying for ads (organic results).
@@ -344,7 +344,7 @@ Topics:
   {
     slug: "performance-marketing",
     title: "What is Performance Marketing?",
-    keywords: ["performance marketing", "paid ads", "google ads", "meta ads", "facebook ads", "instagram ads", "ppc", "advertising", "ads", "roas", "cost per lead", "cpl", "campaign", "lead generation"],
+    keywords: ["performance marketing", "paid ads", "ppc", "advertising", "ads", "roas", "cost per lead", "cpl", "campaign", "lead generation"],
     audience: "all",
     related: ["digital-marketing", "analytics"],
     answer: `**Performance Marketing** means planning, running and optimizing paid ad campaigns for measurable results (leads, sales).
@@ -371,7 +371,7 @@ At Briwon Academy it is part of the Digital Marketing curriculum, along with Con
   {
     slug: "analytics",
     title: "What is GA4, GTM and conversion tracking?",
-    keywords: ["analytics", "ga4", "google analytics", "gtm", "google tag manager", "tag manager", "conversion tracking", "tracking", "measurement", "looker studio", "clarity", "reporting"],
+    keywords: ["analytics", "conversion tracking", "tracking", "measurement", "looker studio", "clarity", "reporting"],
     audience: "all",
     related: ["performance-marketing"],
     answer: `Briwon Academy teaches website and marketing analytics so you can measure what works:

@@ -5,6 +5,7 @@ import { metricsSummary } from "@/lib/dashboard";
 import { attendanceSummary, currentEnrollment, eligibilityFor, pointsFor } from "@/lib/queries";
 import { academyLocalToIso, formatCurrency, formatDate, formatDateTime, formatTime, humanize, pct, todayInAcademy } from "@/lib/utils";
 import { ACADEMY_CONTACT, BUILTIN_KB, type KbAudience, type KbEntry } from "./academy-kb";
+import { DM_NOTES_KB } from "./dm-notes";
 import { asksDailyReport, guessCommand, attendanceDate, detectAction, draftTrainerQuestion, parseAdmission, parseAnnouncement, parseLeaveRequest, parseLeaveReview, parsePayment, parsePointsCommand, planAttendance } from "./commands";
 import { findPage } from "./navigate";
 import { asksPortalRecord, nameCandidates, namesPerson, webAnswer } from "./web-answer";
@@ -45,7 +46,7 @@ export async function loadKnowledge(supabase: Supabase): Promise<KbEntry[]> {
   const saved = (data ?? []).map((r) => ({
     slug: r.slug, title: r.title, keywords: r.keywords ?? [], answer: r.answer, audience: r.audience as KbAudience, isActive: r.is_active,
   }));
-  return mergeEntries([...BUILTIN_KB, ...GUIDE], saved);
+  return mergeEntries([...BUILTIN_KB, ...GUIDE, ...DM_NOTES_KB], saved);
 }
 
 /**
