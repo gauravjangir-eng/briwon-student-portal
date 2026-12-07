@@ -10,7 +10,7 @@ Legend: **Completed** (built and tested) · **Partial** (works, a named part is 
 | --- | --- |
 | Completed | roles + RLS, admissions, courses/modules/batches, **lessons + progress (new)**, attendance, assignments, projects, assessments, analytics, manual fees, **installments (new)**, certificates incl. **decline (new)**, internships, placements, Briwon AI (rule-based), notifications incl. **new-lesson (new)**, announcements, settings, audit log, storage, points, referrals, device lock |
 | Partial | email notifications (only access/invite emails use Gmail SMTP; reminders are in-app only) |
-| Pending | Content-Security-Policy header; advanced modules E, F, G, H, I, N; production backup status unverified (see “Advanced modules” below) |
+| Pending | Content-Security-Policy header; advanced modules G, H, I, N; production backup status unverified (see “Advanced modules” below) |
 | Needs real data | lesson content for the 4 courses, course fees per student, academy facts the AI leaves blank (laptop, language, refund policy), company/placement records |
 | Needs user approval | run the SAFE SQL in production, merge the PR, Gmail SMTP credentials (optional), MFA for admins, merge AI knowledge PR #51 |
 | Blocked | none |
@@ -28,8 +28,11 @@ Full plan, schema changes and status per module: [ERP_MODULES.md](./ERP_MODULES.
 | M. Security monitoring | **Completed** | sign-in success/failure/blocked/logout/password-change events (email hashed with a server salt, IP hashed, never passwords or tokens), suspicious-activity alert to admins (5 failures per account or 10 per network in 15 min, max once an hour), scrubbed app-error log, pg_cron job health, admin can view and end a user's sessions, users see their own sign-in activity and can sign out on all devices. Logs kept 180 days (errors 90). |
 | J. Workflow automation | **Completed** | 8 in-app workflows (admission follow-up, assignment deadline, class reminder, pending reviews, fee due, certificate eligibility, internship weekly report, support follow-up); admin on/off, interval and settings; pg_cron every 15 min; duplicate prevention per reminder; run log; retry with back-off, admins alerted after repeated failures. Only "Class reminder" starts on. Email/SMS/WhatsApp stay off until a provider is configured and approved. |
 | L. Backup & recovery | **Documented, production unverified** | [BACKUP_AND_RECOVERY.md](./BACKUP_AND_RECOVERY.md): plan capabilities from the Supabase docs (Free has no automatic backups; Pro 7 days; PITR paid add-on; Storage files never in DB backups), verification checklist, read-only `scripts/backup/db-dump.sh` + `storage-backup.mjs` (tested locally), restore runbook (new project first, never in place without approval). Production backup status must be checked in the dashboard. |
-| E. Digital library, F. Portfolio | Pending | |
+| E. Digital library | **Completed** | files (private bucket `library-files`, 10 MB) or links; 8 categories, tags, search; course / module / batch mapping; mentor uploads need admin approval; version history; every open logged and counted; students see only published items for their own course/batch. Starts empty: no content was invented. |
+| F. Student portfolio | **Completed** | student-written page at `/p/<name>`; private by default; public only after the student ticks consent AND an admin approves; any change goes back to review; student can withdraw at once; admin can hide with a reason; e-mail/phone refused; public page shows only chosen skills, approved certificates (with verify link) and projects (approved Briwon projects marked). |
 | G. Staff management, H. Inventory, I. Advanced reports, N. Gamification | Pending | points, audit log and reports already exist and will be extended, not rebuilt |
+
+Tests for E, F: unit 3, database 11 (`tests/integration/library-portfolio.test.ts`), browser 17/17 (`library-portfolio/e2e-library-portfolio.cjs`). Full suite 342/342 on a fresh database with the E+F SAFE file applied twice.
 
 Tests for M, J: unit 2 (`src/lib/scrub.test.ts`), database 8 (`tests/integration/security-workflows.test.ts`), browser 14/14 (`security-workflows/e2e-security-workflows.cjs`). Full suite 328/328 on a fresh database with the M+J SAFE file applied (twice, to prove it is re-runnable).
 

@@ -154,3 +154,53 @@ export function secondsLeft(deadlineIso: string, serverNowIso: string, loadedAtM
   const skew = new Date(serverNowIso).getTime() - loadedAtMs;
   return Math.max(0, Math.floor((new Date(deadlineIso).getTime() - (nowMs + skew)) / 1000));
 }
+
+// ---------- E. Digital library ----------
+export const LIBRARY_CATEGORIES = ["notes", "ebook", "slides", "template", "reference", "video", "practice", "other"] as const;
+export const LIBRARY_FILE_TYPES = ["pdf", "docx", "doc", "pptx", "ppt", "zip", "txt", "png", "jpg", "webp"];
+/** "a, b ,B" → ["a","b"]: lower-case, unique, at most 10 tags of 1–30 characters. */
+export function parseTags(text: string | undefined): string[] {
+  return [...new Set((text ?? "").split(",").map((t) => t.trim().toLowerCase()).filter((t) => t.length >= 1 && t.length <= 30))].slice(0, 10);
+}
+export const libraryItemSchema = z.object({
+  id: uuid,
+  title: z.string().min(2, "At least 2 characters").max(150),
+  description: z.string().max(2000).optional(),
+  category: z.enum(LIBRARY_CATEGORIES, "Choose a category"),
+  course_id: uuid.optional(),
+  module_id: uuid.optional(),
+  batch_id: uuid.optional(),
+  tags: z.string().max(400).optional(),
+  source: z.enum(["file", "link"], "Choose file or link"),
+  url: z.url("Enter a full link starting with https://").refine((v) => /^https?:\/\//i.test(v), "Enter a full link starting with https://").optional(),
+  submit: z.enum(["draft", "pending_approval", "published"]).default("draft"),
+}).superRefine((v, ctx) => {
+  if (v.source === "link" && !v.url) ctx.addIssue({ code: "custom", path: ["url"], message: "Enter the link" });
+  if ((v.module_id || v.batch_id) && !v.course_id) ctx.addIssue({ code: "custom", path: ["course_id"], message: "Choose the course first" });
+});
+
+// ---------- F. Portfolio ----------
+const CONTACT = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
+/** Same rule as the database: no e-mail addresses or phone-like numbers in public text. */
+export function hasContactDetails(text: string | undefined | null) {
+  const t = text ?? "";
+  return CONTACT.test(t) || /\+?\d{10,}/.test(t.replace(/[\s().-]/g, ""));
+}
+const publicText = (max: number) => z.string().max(max).refine((v) => !hasContactDetails(v), "Remove e-mail addresses and phone numbers: this text can be public");
+export const portfolioSchema = z.object({
+  slug: z.string().min(3, "At least 3 characters").max(40).transform((v) => v.toLowerCase()).refine((v) => /^[a-z0-9](?:[a-z0-9-]{1,38})[a-z0-9]$/.test(v), "Use lower-case letters, numbers and dashes"),
+  display_name: publicText(80).refine((v) => v.trim().length >= 2, "At least 2 characters"),
+  headline: publicText(120).optional(),
+  about: publicText(1500).optional(),
+  show_skills: z.string().optional().transform((v) => v === "on"),
+  show_certificates: z.string().optional().transform((v) => v === "on"),
+  show_projects: z.string().optional().transform((v) => v === "on"),
+});
+export const portfolioItemSchema = z.object({
+  id: uuid.optional(),
+  title: publicText(120).refine((v) => v.trim().length >= 2, "At least 2 characters"),
+  description: publicText(1000).optional(),
+  link: httpsUrl.optional(),
+  project_submission_id: uuid.optional(),
+  is_visible: z.string().optional().transform((v) => v === "on"),
+});

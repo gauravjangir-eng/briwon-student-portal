@@ -96,3 +96,26 @@ describe("exams", () => {
     expect(secondsLeft("2026-12-07T10:15:00Z", "2026-12-07T10:05:00Z", loaded, loaded + 700_000)).toBe(0);
   });
 });
+
+describe("E/F validation", () => {
+  it("parses tags", async () => {
+    const { parseTags } = await import("./erp-validation");
+    expect(parseTags(" HTML, css ,html,, ")).toEqual(["html", "css"]);
+    expect(parseTags(Array.from({ length: 15 }, (_, i) => `t${i}`).join(","))).toHaveLength(10);
+  });
+  it("library link items need a link; module needs a course", async () => {
+    const { libraryItemSchema } = await import("./erp-validation");
+    const id = "11111111-1111-4111-8111-111111111111";
+    expect(libraryItemSchema.safeParse({ id, title: "Notes", category: "notes", source: "link" }).success).toBe(false);
+    expect(libraryItemSchema.safeParse({ id, title: "Notes", category: "notes", source: "link", url: "https://x.org" }).success).toBe(true);
+    expect(libraryItemSchema.safeParse({ id, title: "Notes", category: "notes", source: "file", module_id: id }).success).toBe(false);
+  });
+  it("finds contact details in public text", async () => {
+    const { hasContactDetails, portfolioSchema } = await import("./erp-validation");
+    expect(hasContactDetails("mail a.b@gmail.com")).toBe(true);
+    expect(hasContactDetails("call +91 98765-43210")).toBe(true);
+    expect(hasContactDetails("Built 3 projects in 2024-2025")).toBe(false);
+    expect(portfolioSchema.safeParse({ slug: "Aarav-S", display_name: "Aarav" }).data?.slug).toBe("aarav-s");
+    expect(portfolioSchema.safeParse({ slug: "-bad", display_name: "Aarav" }).success).toBe(false);
+  });
+});

@@ -88,8 +88,28 @@ Page: `/admin/workflows`.
 ## L. Backup & recovery — Documented
 See [BACKUP_AND_RECOVERY.md](./BACKUP_AND_RECOVERY.md). No code in the app changes; two read-only scripts in `scripts/backup/`. No restore was run.
 
+## E. Digital library — Completed
+
+Schema (`20261211000100_digital_library.sql`): `library_items`, `library_item_versions`, `library_downloads`, private bucket `library-files` (`<item_id>/<file>`, 10 MB, same file types as the rest of the portal). Reuses: courses, modules, batches, `my_taught_course_ids`, `my_enrolled_batch_ids`; new helper `my_enrolled_course_ids`. Existing `module_resources` (course links) stay as they are.
+- Item = file or https link; category, tags (max 10), course (or all courses), optional module and batch (checked to belong to the course).
+- Status draft → pending_approval → published → archived. Mentors can only save drafts or send for approval, only for courses they teach; admins publish, send back with a note, archive. Uploader is notified.
+- New file version keeps the old file and a history row (staff only). Students never see drafts, archived items or old versions.
+- Opening goes through `/api/library/<id>` → `record_library_download()` (checks access, logs, counts) → 60-second signed URL created with the user's own session, so Storage policies check again. Admins and the uploader see who opened it.
+- Storage: read only the current file of an item you can see (staff: also older versions and their own fresh uploads); upload only staff, into an item folder.
+Pages: `/library` (search, category, course, tag, status filters), `/library/[id]`.
+
+## F. Student portfolio — Completed
+
+Schema (`20261211000200_student_portfolio.sql`): `portfolios` (one per student), `portfolio_items`. Reuses students.skills, approved certificates and approved project submissions.
+- Private by default. Public only when the student ticks consent (`set_portfolio_visibility('request', true)`, records `consent_at`) AND an admin approves (`review_portfolio`). Staff cannot consent for a student; a check constraint refuses a public status without consent.
+- Any content change on a public page sends it back to review. The student can withdraw at any time (instantly private, consent cleared). Admin can hide with a reason, or allow again.
+- E-mail addresses and phone numbers are refused in all public text (database + form).
+- Public page `/p/<slug>` reads only `public_portfolio(slug)`: display name, headline, about, chosen skills, approved certificates (course, number, date, grade, verify link), visible items (approved Briwon projects marked). Never e-mail, phone, address, date of birth, student code, fees, attendance, marks, resume or photo.
+- Mentors can read portfolios of students they teach; other students cannot.
+Pages: `/student/portfolio`, `/admin/portfolios`, public `/p/[slug]`.
+
 ## Not done yet (next PRs)
-E, F, G, H, I, N. Nothing in this round sends SMS, WhatsApp or email; all reminders are in-app.
+G, H, I, N. Nothing in this round sends SMS, WhatsApp or email; all reminders are in-app.
 
 ## Rollback
 Each migration ends with manual rollback notes. Nothing existing was dropped, so rolling back only removes the new objects.

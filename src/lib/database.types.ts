@@ -1297,6 +1297,102 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"library_downloads": {
+                  Row: {
+                    "created_at": string,"id": number,"item_id": string,"profile_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: never,"item_id": string,"profile_id": string,"version": number
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: never,"item_id"?: string,"profile_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "library_downloads_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "library_items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "library_downloads_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"library_item_versions": {
+                  Row: {
+                    "change_note": string | null,"created_at": string,"file_name": string | null,"file_path": string,"file_size": number | null,"id": string,"item_id": string,"mime_type": string | null,"uploaded_by": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "change_note"?: string | null,"created_at"?: string,"file_name"?: string | null,"file_path": string,"file_size"?: number | null,"id"?: string,"item_id": string,"mime_type"?: string | null,"uploaded_by"?: string | null,"version": number
+                  }
+                  Update: {
+                    "change_note"?: string | null,"created_at"?: string,"file_name"?: string | null,"file_path"?: string,"file_size"?: number | null,"id"?: string,"item_id"?: string,"mime_type"?: string | null,"uploaded_by"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "library_item_versions_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "library_items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "library_item_versions_uploaded_by_fkey"
+      columns: ["uploaded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"library_items": {
+                  Row: {
+                    "approved_at": string | null,"approved_by": string | null,"batch_id": string | null,"category": string,"course_id": string | null,"created_at": string,"description": string | null,"download_count": number,"file_name": string | null,"file_path": string | null,"file_size": number | null,"id": string,"mime_type": string | null,"module_id": string | null,"published_at": string | null,"review_note": string | null,"source": string,"status": string,"tags": (string)[],"title": string,"updated_at": string,"uploaded_by": string | null,"uploaded_by_name": string | null,"url": string | null,"version": number,"can_edit_library_item": boolean | null,"can_see_library_item": boolean | null
+                  }
+                  ComputedFields: "can_edit_library_item" | "can_see_library_item"
+                  Insert: {
+                    "approved_at"?: string | null,"approved_by"?: string | null,"batch_id"?: string | null,"category"?: string,"course_id"?: string | null,"created_at"?: string,"description"?: string | null,"download_count"?: number,"file_name"?: string | null,"file_path"?: string | null,"file_size"?: number | null,"id"?: string,"mime_type"?: string | null,"module_id"?: string | null,"published_at"?: string | null,"review_note"?: string | null,"source": string,"status"?: string,"tags"?: (string)[],"title": string,"updated_at"?: string,"uploaded_by"?: string | null,"uploaded_by_name"?: string | null,"url"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "approved_at"?: string | null,"approved_by"?: string | null,"batch_id"?: string | null,"category"?: string,"course_id"?: string | null,"created_at"?: string,"description"?: string | null,"download_count"?: number,"file_name"?: string | null,"file_path"?: string | null,"file_size"?: number | null,"id"?: string,"mime_type"?: string | null,"module_id"?: string | null,"published_at"?: string | null,"review_note"?: string | null,"source"?: string,"status"?: string,"tags"?: (string)[],"title"?: string,"updated_at"?: string,"uploaded_by"?: string | null,"uploaded_by_name"?: string | null,"url"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "library_items_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "library_items_batch_id_fkey"
+      columns: ["batch_id"]
+isOneToOne: false
+      referencedRelation: "batches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "library_items_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "library_items_module_id_fkey"
+      columns: ["module_id"]
+isOneToOne: false
+      referencedRelation: "modules"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "library_items_uploaded_by_fkey"
+      columns: ["uploaded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"mock_interviews": {
                   Row: {
                     "conducted_by": string,"created_at": string,"feedback": string,"held_on": string,"id": string,"improvements": string | null,"kind": string,"score": number | null,"strengths": string | null,"student_id": string,"updated_at": string
@@ -1573,6 +1669,58 @@ isOneToOne: false
       foreignKeyName: "points_transactions_student_id_fkey"
       columns: ["student_id"]
 isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"portfolio_items": {
+                  Row: {
+                    "created_at": string,"description": string | null,"id": string,"is_visible": boolean,"link": string | null,"project_submission_id": string | null,"sort_order": number,"student_id": string,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"description"?: string | null,"id"?: string,"is_visible"?: boolean,"link"?: string | null,"project_submission_id"?: string | null,"sort_order"?: number,"student_id": string,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"description"?: string | null,"id"?: string,"is_visible"?: boolean,"link"?: string | null,"project_submission_id"?: string | null,"sort_order"?: number,"student_id"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "portfolio_items_project_submission_id_fkey"
+      columns: ["project_submission_id"]
+isOneToOne: false
+      referencedRelation: "project_submissions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "portfolio_items_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "portfolios"
+      referencedColumns: ["student_id"]
+    }
+                  ]
+                },"portfolios": {
+                  Row: {
+                    "about": string | null,"consent_at": string | null,"consent_version": string | null,"created_at": string,"display_name": string,"headline": string | null,"published_at": string | null,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"show_certificates": boolean,"show_projects": boolean,"show_skills": boolean,"slug": string,"status": string,"student_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "about"?: string | null,"consent_at"?: string | null,"consent_version"?: string | null,"created_at"?: string,"display_name": string,"headline"?: string | null,"published_at"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"show_certificates"?: boolean,"show_projects"?: boolean,"show_skills"?: boolean,"slug": string,"status"?: string,"student_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "about"?: string | null,"consent_at"?: string | null,"consent_version"?: string | null,"created_at"?: string,"display_name"?: string,"headline"?: string | null,"published_at"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"show_certificates"?: boolean,"show_projects"?: boolean,"show_skills"?: boolean,"slug"?: string,"status"?: string,"student_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "portfolios_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "portfolios_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: true
       referencedRelation: "students"
       referencedColumns: ["id"]
     }
@@ -2112,6 +2260,9 @@ isOneToOne: false
             "academy_network_match":
 { Args: { "p_ip": string }; Returns: Json
                            },
+"add_library_version":
+{ Args: { "p_item": string,"p_mime": string,"p_name": string,"p_note": string,"p_path": string,"p_size": number }; Returns: number
+                           },
 "admin_account_status":
 { Args: Record<PropertyKey, never>; Returns: {
               "email_confirmed_at": string,"invited_at": string,"last_sign_in_at": string,"profile_id": string
@@ -2143,6 +2294,9 @@ isOneToOne: false
 "attendance_summary":
 { Args: { "p_batch": string,"p_student": string }; Returns: Json
                            },
+"can_edit_library_item":
+{ Args: { "i": Omit<Database["public"]['Tables']["library_items"]['Row'], Database["public"]['Tables']["library_items"]['ComputedFields']> }; Returns: boolean
+                           },
 "can_manage_batch":
 { Args: { "p_batch": string }; Returns: boolean
                            },
@@ -2151,6 +2305,9 @@ isOneToOne: false
                            },
 "can_mentor_internship":
 { Args: { "p_internship": string }; Returns: boolean
+                           },
+"can_see_library_item":
+{ Args: { "i": Omit<Database["public"]['Tables']["library_items"]['Row'], Database["public"]['Tables']["library_items"]['ComputedFields']> }; Returns: boolean
                            },
 "can_see_ticket":
 { Args: { "p_ticket": string }; Returns: boolean
@@ -2209,6 +2366,9 @@ isOneToOne: false
                            },
 "grade_exam_answer":
 { Args: { "p_attempt": string,"p_feedback"?: string,"p_marks": number,"p_question": string }; Returns: undefined
+                           },
+"has_contact_details":
+{ Args: { "p": string }; Returns: boolean
                            },
 "haversine_m":
 { Args: { "lat1": number,"lat2": number,"lon1": number,"lon2": number }; Returns: number
@@ -2269,6 +2429,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
 "my_enrolled_batch_ids":
+{ Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
+"my_enrolled_course_ids":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
 "my_exam_attempts":
@@ -2395,11 +2558,17 @@ isOneToOne: false
 "profile_id_for_email":
 { Args: { "p_email": string }; Returns: string
                            },
+"public_portfolio":
+{ Args: { "p_slug": string }; Returns: Json
+                           },
 "publish_scheduled_announcements_internal":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "record_assessment_result":
 { Args: { "p_assessment": string,"p_feedback": string,"p_score": number,"p_student": string }; Returns: undefined
+                           },
+"record_library_download":
+{ Args: { "p_item": string }; Returns: Json
                            },
 "register_for_event":
 { Args: { "p_cancel"?: boolean,"p_event": string }; Returns: string
@@ -2424,6 +2593,9 @@ isOneToOne: false
                            },
 "review_attendance_correction":
 { Args: { "p_approve": boolean,"p_note"?: string,"p_request": string }; Returns: undefined
+                           },
+"review_portfolio":
+{ Args: { "p_decision": string,"p_note"?: string,"p_student": string }; Returns: string
                            },
 "review_project":
 { Args: { "p_decision": string,"p_feedback": string,"p_marks": number,"p_presentation_at"?: string,"p_presentation_status"?: string,"p_submission": string }; Returns: undefined
@@ -2482,6 +2654,9 @@ isOneToOne: false
                            },
 "set_exam_feedback":
 { Args: { "p_attempt": string,"p_feedback": string }; Returns: undefined
+                           },
+"set_portfolio_visibility":
+{ Args: { "p_action": string,"p_consent"?: boolean }; Returns: string
                            },
 "staff_can_see_ticket":
 { Args: { "p_ticket": string }; Returns: boolean
