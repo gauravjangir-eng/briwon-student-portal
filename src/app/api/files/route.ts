@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/auth";
 
-const BUCKETS = new Set(["student-files", "course-files", "admin-files"]);
+const BUCKETS = new Set(["student-files", "course-files", "admin-files", "support-files"]);
 
 /** Issues a 60-second signed URL after storage RLS confirms the caller may read the file. */
 export async function GET(request: NextRequest) {

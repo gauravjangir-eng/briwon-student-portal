@@ -10,10 +10,26 @@ Legend: **Completed** (built and tested) · **Partial** (works, a named part is 
 | --- | --- |
 | Completed | roles + RLS, admissions, courses/modules/batches, **lessons + progress (new)**, attendance, assignments, projects, assessments, analytics, manual fees, **installments (new)**, certificates incl. **decline (new)**, internships, placements, Briwon AI (rule-based), notifications incl. **new-lesson (new)**, announcements, settings, audit log, storage, points, referrals, device lock |
 | Partial | email notifications (only access/invite emails use Gmail SMTP; reminders are in-app only) |
-| Pending | Content-Security-Policy header |
+| Pending | Content-Security-Policy header; advanced modules C, E, F, G, H, I, J, L, M, N (see “Advanced modules” below) |
 | Needs real data | lesson content for the 4 courses, course fees per student, academy facts the AI leaves blank (laptop, language, refund policy), company/placement records |
 | Needs user approval | run the SAFE SQL in production, merge the PR, Gmail SMTP credentials (optional), MFA for admins, merge AI knowledge PR #51 |
 | Blocked | none |
+
+## Advanced modules (B–N), round of 8 Dec 2026
+
+Full plan, schema changes and status per module: [ERP_MODULES.md](./ERP_MODULES.md).
+
+| Module | Status | Notes |
+| --- | --- | --- |
+| B. Timetable & scheduling | **Completed** | holidays, mentor availability, conflict guard (mentor + room + holiday), reschedule / cancel reasons + history, calendar for all roles, in-app reminders ~1 h before class (pg_cron). Sessions were already linked to attendance. |
+| D. Support helpdesk | **Completed** | tickets TKT-YYYY-NNNN, 6 categories, priority, assignment, statuses, replies + attachments (private bucket), staff-only notes, resolution note, history; students see only their own, mentors only assigned or Academic/Attendance tickets of their students |
+| K. Notice board & events | **Completed** | notice categories, scheduled publishing (pg_cron), read/unread + "seen by" counts; events (workshop/seminar/event/holiday) draft → published → cancelled, optional registration with seats and deadline |
+| C. Online exams | Pending | next PR |
+| M. Security monitoring, J. Workflow automation, L. Backup & recovery | Pending | after exams |
+| E. Digital library, F. Portfolio | Pending | |
+| G. Staff management, H. Inventory, I. Advanced reports, N. Gamification | Pending | points, audit log and reports already exist and will be extended, not rebuilt |
+
+Tests for B, D, K: unit 10 (`src/lib/erp-validation.test.ts`), database 14 (`tests/integration/erp-modules-b-d-k.test.ts`), browser 15/15 (`erp-modules-b-d-k/e2e-b-d-k.cjs` in the project files). Full DB suite 71/71 on a database where the production SAFE file was applied over existing data.
 
 ## Details: what exists and how it works
 

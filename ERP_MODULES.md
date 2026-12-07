@@ -1,0 +1,59 @@
+# Advanced ERP modules (B–N)
+
+Requested 7 Dec 2026. Built in priority order, one reviewed PR per group, on top of PR #52. Every database change is an additive migration that is also shipped as a single `step1-SAFE` SQL file for production (run by the academy in the Supabase SQL editor) plus a `step2-check-READONLY` file.
+
+Priority order: **B, D, K** (daily operations) → **C** exams → **M, J, L** (security, automation, backups) → **E, F** (library, portfolio) → **G, H, I, N** (staff, inventory, reports, gamification).
+
+## Audit: what already existed and is reused
+
+| Area | Existing | Reused for |
+| --- | --- | --- |
+| `class_sessions` (batch, mentor, start/end, location, meeting link, status) + `attendance.session_id` | yes | B: timetable is these sessions; attendance stays linked |
+| Cancel / reschedule notifications (`sessions_notify`) | yes | B keeps them and adds reasons + history |
+| `announcements` (audience, batch, pin, expiry) + notify trigger | yes | K: notice board, now with categories, scheduling, read tracking |
+| `notifications`, `audit_logs`, `audit_trigger()` | yes | all modules |
+| `points_*` tables, rules, history, requests | yes | N will extend, not rebuild |
+| `trainers` (Mentor), `batch_trainers`, `leave_requests` (students) | yes | G will extend |
+| Reports + CSV export (`/api/export/[report]`) | yes (admin) | I will extend |
+| Private storage buckets + `/api/files` signed URLs | yes | D adds `support-files` |
+
+## B. Timetable and scheduling — Completed
+
+Schema (`20261208000100_timetable_holidays.sql`):
+- `holidays` (date, name, batch or whole academy). Admin writes; everyone reads the holidays that apply to them.
+- `trainer_availability` (mentor, weekday, from, to). A mentor edits only their own; admins edit all; students cannot read it.
+- `class_sessions` + `cancel_reason`, `reschedule_reason`, `reminder_sent_at`.
+- `session_changes`: one row per reschedule, cancel, restore, mentor change or room change (who, when, old/new time, reason). Visible to the batch and its staff.
+- Trigger `class_sessions_guard`: refuses a class on a holiday, a mentor double-booking and a room double-booking (same room name, ignoring case and spaces; "online / zoom / meet / teams" are not rooms). Runs only when a class is created or its time, mentor, room or status changes, so existing rows are untouched.
+- `generate_batch_sessions` now skips holidays and clashes instead of failing.
+- `cancel_sessions_for_holiday(holiday)` (admin, explicit).
+- `session_reminders_internal()` every 15 min (pg_cron): one in-app reminder per class about an hour before, to the batch and the mentor.
+
+Pages: **Calendar** (`/calendar`, all roles; month grid on desktop, agenda list on mobile), **Holidays** (`/admin/holidays`), **Mentor availability** (`/academics/availability`), session page shows change history, cancel asks for a reason, restore re-checks clashes, warns when a class is outside the mentor's hours.
+
+## D. Support helpdesk — Completed
+
+Schema (`20261208000200_helpdesk.sql`): `support_tickets`, `support_ticket_messages`, `support_ticket_events`, private bucket `support-files/<ticket_id>/…`.
+- Anyone signed in raises a ticket for themselves (category Academic / Technical / Attendance / Fees / Account / Other, priority; "Urgent" is staff-only). Status, assignment and resolution cannot be set at creation.
+- Access: requester sees own ticket; admins see all; a mentor sees tickets assigned to them and Academic / Attendance tickets from students they teach. Fees / Account stay with admins unless assigned.
+- Staff-only notes are invisible to the requester (also hidden from the requester's history).
+- `update_support_ticket()` is the only way to change status / priority / assignment (admin assigns; resolution note required to resolve; requester can only close or reopen). Every change is in the ticket history, audited, and notifies the right person. A requester reply re-opens a "waiting" or "resolved" ticket.
+- Names are stored on the ticket and message at creation, so mentors never need read access to `profiles`.
+
+Pages: `/support` (list, filters, counts) and `/support/[id]` (conversation, attachments, handling panel, history).
+
+## K. Notice board and events — Completed
+
+Schema (`20261208000300_notices_events.sql`):
+- `announcements.category` (General, Batch notice, Holiday, Workshop, Seminar, Event, Exam, Fees), `announcements.notified_at`.
+- Scheduling: a notice with a future publish time is hidden from its audience and sends no notification until then; `publish_scheduled_announcements_internal()` (pg_cron, every 10 min) sends each notice exactly once.
+- `announcement_reads`: read/unread per person; admins and authors see "seen by N".
+- `academy_events` (workshop / seminar / event / holiday; draft → published → cancelled; batch or whole academy; venue / online link) and `event_registrations` (optional, seats and deadline enforced under a row lock in `register_for_event`). Registrant names are visible only to admins; others see a seat count.
+
+Pages: `/announcements` (Notice board: categories, schedule, New badge), `/events`.
+
+## Not done yet (next PRs)
+C, E, F, G, H, I, J, L, M, N. Nothing in this round sends SMS, WhatsApp or email; all reminders are in-app.
+
+## Rollback
+Each migration ends with manual rollback notes. Nothing existing was dropped, so rolling back only removes the new objects.

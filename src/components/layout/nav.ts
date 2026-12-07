@@ -1,6 +1,6 @@
 import {
   Award, BarChart3, Coins, BookOpen, Briefcase, CalendarDays, CalendarCheck, ClipboardCheck, ClipboardList, FileText, FolderKanban,
-  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Wallet, Layers, Plane, IdCard, Building2, Gift, MailCheck, Smartphone, UsersRound, Eye, Inbox,
+  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Wallet, Layers, Plane, IdCard, Building2, Gift, MailCheck, Smartphone, UsersRound, Eye, Inbox, CalendarRange, CalendarOff, Clock, LifeBuoy, CalendarHeart,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/auth";
@@ -34,6 +34,9 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/admin/courses", label: "Courses & Modules", icon: BookOpen },
       { href: "/admin/batches", label: "Batches", icon: Layers },
       { href: "/academics/sessions", label: "Sessions & Attendance", icon: CalendarCheck },
+      { href: "/calendar", label: "Calendar", icon: CalendarRange },
+      { href: "/admin/holidays", label: "Holidays", icon: CalendarOff },
+      { href: "/academics/availability", label: "Mentor Availability", icon: Clock },
       { href: "/admin/attendance", label: "Corrections & Leave", icon: ClipboardCheck },
       { href: "/academics/assignments", label: "Assignments", icon: ClipboardList },
       { href: "/academics/projects", label: "Projects", icon: FolderKanban },
@@ -46,7 +49,9 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/admin/placements", label: "Placements", icon: Briefcase },
     ] },
     { title: "Academy", items: [
-      { href: "/announcements", label: "Announcements", icon: Megaphone },
+      { href: "/announcements", label: "Notice Board", icon: Megaphone },
+      { href: "/events", label: "Events", icon: CalendarHeart },
+      { href: "/support", label: "Support Helpdesk", icon: LifeBuoy },
       { href: "/admin/reports/daily", label: "Daily Report", icon: CalendarDays },
       { href: "/admin/reports", label: "Reports", icon: BarChart3 },
       { href: "/admin/audit", label: "Audit Log", icon: History },
@@ -58,6 +63,8 @@ export const NAV: Record<Role, NavSection[]> = {
     { title: "Teaching", items: [
       { href: "/students", label: "My students", icon: Users },
       { href: "/academics/sessions", label: "Sessions & attendance", icon: CalendarCheck },
+      { href: "/calendar", label: "Calendar", icon: CalendarRange },
+      { href: "/academics/availability", label: "My availability", icon: Clock },
       { href: "/academics/leave", label: "Leave & corrections", icon: ClipboardCheck },
       { href: "/academics/assignments", label: "Assignments", icon: ClipboardList },
       { href: "/academics/projects", label: "Projects", icon: FolderKanban },
@@ -69,13 +76,18 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/academics/internships", label: "Internships", icon: Plane },
       { href: "/trainer/placements", label: "Placements", icon: Briefcase },
     ] },
-    { items: [{ href: "/announcements", label: "Announcements", icon: Megaphone }] },
+    { items: [
+      { href: "/announcements", label: "Notice board", icon: Megaphone },
+      { href: "/events", label: "Events", icon: CalendarHeart },
+      { href: "/support", label: "Support tickets", icon: LifeBuoy },
+    ] },
   ],
   student: [
     { items: [{ href: "/student", label: "Dashboard", icon: LayoutDashboard }] },
     { title: "Attendance", highlight: true, items: [
       { href: "/student/attendance", label: "Mark attendance", icon: CalendarCheck },
       { href: "/student/timetable", label: "Timetable & check-in", icon: CalendarDays },
+      { href: "/calendar", label: "Calendar", icon: CalendarRange },
     ] },
     { title: "Points", highlight: true, items: [{ href: "/student/points", label: "My points", icon: Coins }] },
     { title: "Learning", items: [
@@ -93,7 +105,11 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/student/profile", label: "Profile & ID", icon: IdCard },
       { href: "/student/referrals", label: "Refer a friend", icon: Gift },
     ] },
-    { items: [{ href: "/announcements", label: "Announcements", icon: Megaphone }] },
+    { items: [
+      { href: "/announcements", label: "Notice board", icon: Megaphone },
+      { href: "/events", label: "Events", icon: CalendarHeart },
+      { href: "/support", label: "Help & support", icon: LifeBuoy },
+    ] },
   ],
 };
 
