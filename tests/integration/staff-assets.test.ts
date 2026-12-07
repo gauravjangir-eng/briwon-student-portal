@@ -44,27 +44,27 @@ describe.skipIf(!run)("G · staff management", () => {
   });
 
   it("a mentor requests leave for themself only; cannot approve it; overlaps refused", async () => {
-    expect((await trainer.from("staff_leave").insert({ trainer_id: T2, kind: "casual", start_date: day(10), end_date: day(10), reason: "Family" })).error).not.toBeNull();
-    const r = await trainer.from("staff_leave").insert({ trainer_id: T1, kind: "casual", start_date: day(10), end_date: day(11), reason: "Family function", status: "approved" }).select("id, status").single();
+    expect((await trainer.from("staff_leave").insert({ trainer_id: T2, kind: "casual", start_date: day(25), end_date: day(25), reason: "Family" })).error).not.toBeNull();
+    const r = await trainer.from("staff_leave").insert({ trainer_id: T1, kind: "casual", start_date: day(25), end_date: day(26), reason: "Family function", status: "approved" }).select("id, status").single();
     expect(r.error).toBeNull();
     expect(r.data!.status).toBe("pending");
     expect((await trainer.from("staff_leave").update({ status: "approved" }).eq("id", r.data!.id)).error?.message).toMatch(/only cancel/);
-    expect((await trainer.from("staff_leave").insert({ trainer_id: T1, kind: "sick", start_date: day(11), end_date: day(12), reason: "Overlap" })).error?.message).toMatch(/already have leave/);
+    expect((await trainer.from("staff_leave").insert({ trainer_id: T1, kind: "sick", start_date: day(26), end_date: day(27), reason: "Overlap" })).error?.message).toMatch(/already have leave/);
     expect((await trainer2.from("staff_leave").select("id").eq("id", r.data!.id)).data).toHaveLength(0);
   });
 
   it("admin approves; approved leave blocks new classes for that mentor and lists existing ones", async () => {
     const { data: leave } = await admin.from("staff_leave").select("id").eq("trainer_id", T1).eq("status", "pending").single();
     // an existing class on a leave day (created before approval)
-    const starts = new Date(`${day(10)}T10:00:00+05:30`).toISOString();
-    const ends = new Date(`${day(10)}T11:00:00+05:30`).toISOString();
+    const starts = new Date(`${day(25)}T10:00:00+05:30`).toISOString();
+    const ends = new Date(`${day(25)}T11:00:00+05:30`).toISOString();
     const s1 = await admin.from("class_sessions").insert({ batch_id: FSWD, trainer_id: T1, title: "TEST LEAVE existing", starts_at: starts, ends_at: ends, location: "Online" }).select("id").single();
     expect(s1.error).toBeNull();
     expect((await admin.from("staff_leave").update({ status: "rejected" }).eq("id", leave!.id)).error?.message).toMatch(/reason/);
     expect((await admin.from("staff_leave").update({ status: "approved", review_note: "Enjoy" }).eq("id", leave!.id)).error).toBeNull();
     const { data: affected } = await admin.rpc("sessions_during_leave", { p_leave: leave!.id });
     expect(affected.map((a: { title: string }) => a.title)).toContain("TEST LEAVE existing");
-    const s2 = await admin.from("class_sessions").insert({ batch_id: FSWD, trainer_id: T1, title: "TEST LEAVE new", starts_at: new Date(`${day(11)}T15:00:00+05:30`).toISOString(), ends_at: new Date(`${day(11)}T16:00:00+05:30`).toISOString(), location: "Online" });
+    const s2 = await admin.from("class_sessions").insert({ batch_id: FSWD, trainer_id: T1, title: "TEST LEAVE new", starts_at: new Date(`${day(26)}T15:00:00+05:30`).toISOString(), ends_at: new Date(`${day(26)}T16:00:00+05:30`).toISOString(), location: "Online" });
     expect(s2.error?.message).toMatch(/approved leave/);
     // the mentor is notified
     expect((await trainer.from("notifications").select("id").eq("title", "Leave approved")).data!.length).toBeGreaterThan(0);
