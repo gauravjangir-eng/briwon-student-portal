@@ -85,8 +85,11 @@ Schema (`20261210000200_workflow_automation.sql`): `workflow_rules` (8 fixed wor
 - Only "Class reminder" starts on (it replaces the earlier `briwon-session-reminders` job). Everything else starts off.
 Page: `/admin/workflows`.
 
+## L. Backup & recovery — Documented
+See [BACKUP_AND_RECOVERY.md](./BACKUP_AND_RECOVERY.md). No code in the app changes; two read-only scripts in `scripts/backup/`. No restore was run.
+
 ## Not done yet (next PRs)
-E, F, G, H, I, L, N. Nothing in this round sends SMS, WhatsApp or email; all reminders are in-app.
+E, F, G, H, I, N. Nothing in this round sends SMS, WhatsApp or email; all reminders are in-app.
 
 ## Rollback
 Each migration ends with manual rollback notes. Nothing existing was dropped, so rolling back only removes the new objects.
