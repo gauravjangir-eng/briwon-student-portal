@@ -68,16 +68,26 @@ try {
 
 // Do not hang behind a busy table on the live site; give up and retry on the next run instead.
 await client.query("set lock_timeout = '15s'; set statement_timeout = '10min';");
-await client.query(`
-  create schema if not exists supabase_migrations;
-  create table if not exists supabase_migrations.schema_migrations (
-    version text primary key,
-    statements text[],
-    name text
-  );
-`);
+// A dry run is read-only: it does not even create the history table.
+const { rows: [{ hasHistory }] } = await client.query(
+  "select to_regclass('supabase_migrations.schema_migrations') is not null as \"hasHistory\"",
+);
+if (DRY_RUN) {
+  await client.query("set default_transaction_read_only = on");
+} else if (!hasHistory) {
+  await client.query(`
+    create schema if not exists supabase_migrations;
+    create table if not exists supabase_migrations.schema_migrations (
+      version text primary key,
+      statements text[],
+      name text
+    );
+  `);
+}
 
-const { rows } = await client.query("select version from supabase_migrations.schema_migrations");
+const { rows } = hasHistory || !DRY_RUN
+  ? await client.query("select version from supabase_migrations.schema_migrations")
+  : { rows: [] };
 const recorded = new Set(rows.map((r) => r.version));
 
 // Build the plan.
