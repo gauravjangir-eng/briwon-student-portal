@@ -112,6 +112,10 @@ try {
     }
   }
   for (const [reason, where] of reasons) console.log(`Pooler retry: "${reason}" on ${where.length} host(s), e.g. ${where.slice(0, 3).join(", ")}`);
+  const wrongPassword = [...reasons.keys()].some((r) => /password authentication failed/i.test(r));
+  if (!connected && wrongPassword) {
+    fail("Supabase found the project but rejected the database password in SUPABASE_DB_URL. Put the real password in place of [YOUR-PASSWORD] (without the square brackets), or reset it in Supabase > Project Settings > Database and update the secret.");
+  }
   if (!connected) {
     fail(`Could not connect to the database: ${e.message}. Use the "Session pooler" connection string from Supabase > Connect.`);
   }
