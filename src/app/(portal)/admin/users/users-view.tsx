@@ -18,6 +18,7 @@ import { AdminAccessButton, DeviceRequestButtons, ShareAccess, ToggleActive, typ
 import { MentorForm } from "./mentor-form";
 import { InviteForm } from "./invite-form";
 import { JoinRequests } from "./join-requests";
+import { OpenPanelName } from "../panels/open-panel-button";
 
 export type SP = { tab?: string; q?: string; account?: string };
 export const USER_SECTIONS = ["requests", "admins", "mentors", "students", "invites", "devices"] as const;
@@ -257,9 +258,8 @@ export async function UsersView({ sp, tab }: { sp: SP; tab: UserSection }) {
               {rows.map((r) => (
                 <TR key={r.id}>
                   <TD>
-                    {r.kind === "student"
-                      ? <Link href={`/students/${r.id}`} className="font-semibold text-ink hover:text-brand-600">{r.name}</Link>
-                      : <p className="font-semibold">{r.name}</p>}
+                    {/* Clicking the name opens the person's panel (read-only, logged). */}
+                    <OpenPanelName kind={r.kind === "student" ? "student" : "trainer"} id={r.id} name={r.name} />
                     <p className="text-xs text-muted">{r.email}</p>
                   </TD>
                   <TD className="font-mono text-xs">{r.code ?? "—"}{r.username && <span className="block text-muted">{r.username}</span>}</TD>
