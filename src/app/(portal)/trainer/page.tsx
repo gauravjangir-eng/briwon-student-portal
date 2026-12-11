@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarCheck, ClipboardCheck, FileText, FolderKanban, Layers, Plane, Users } from "lucide-react";
+import { CalendarCheck, ClipboardCheck, ClipboardList, FileText, FolderKanban, Layers, Plane, Users, type LucideIcon } from "lucide-react";
 import { requireTrainerPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { batchOptions } from "@/lib/queries";
@@ -7,9 +7,25 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState, InfoNote, PageHeader, StatCard } from "@/components/ui/misc";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatDate, formatTime, todayInAcademy } from "@/lib/utils";
+import { ACADEMY_TZ, cn, formatDate, formatTime, todayInAcademy } from "@/lib/utils";
 
-export const metadata = { title: "Trainer dashboard" };
+export const metadata = { title: "Mentor dashboard" };
+
+function greeting() {
+  const hour = Number(new Intl.DateTimeFormat("en-IN", { hour: "numeric", hourCycle: "h23", timeZone: ACADEMY_TZ }).format(new Date()));
+  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+}
+
+function QuickAction({ href, icon: Icon, children, primary }: { href: string; icon: LucideIcon; children: React.ReactNode; primary?: boolean }) {
+  return (
+    <Link href={href} className={cn(
+      "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-2 text-[13px] font-semibold transition-colors focus-visible:outline-white sm:px-4 sm:text-sm",
+      primary ? "bg-white text-brand-800 hover:bg-brand-50" : "border border-white/20 bg-white/[0.06] text-white hover:bg-white/[0.12]",
+    )}>
+      <Icon className="hidden size-4 sm:block" aria-hidden /> {children}
+    </Link>
+  );
+}
 
 export default async function TrainerDashboard() {
   const user = await requireTrainerPage();
@@ -30,15 +46,35 @@ export default async function TrainerDashboard() {
   ]);
   const attended = (att ?? []).filter((a) => a.status === "present" || a.status === "late").length;
   const attRate = att?.length ? Math.round((attended * 100) / att.length) : 0;
+  const pendingTotal = (pendingSubs?.length ?? 0) + (pendingProjects?.length ?? 0) + (reports?.length ?? 0);
+  const todayLabel = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: ACADEMY_TZ }).format(new Date());
 
   return (
     <>
-      <PageHeader title={`Good day, ${user.fullName.split(" ")[0]}`} description="Your batches, classes and reviews at a glance." />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="relative mb-6 overflow-hidden rounded-2xl bg-brand-900 px-5 py-5 text-white shadow-card sm:px-7 sm:py-6">
+        <div className="grid-pattern pointer-events-none absolute inset-0 opacity-60" aria-hidden />
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
+          <div className="min-w-0 max-w-2xl">
+            <p className="text-sm font-medium text-brand-200">{todayLabel}</p>
+            <h1 className="mt-1 break-words text-xl font-bold text-white sm:text-2xl">{greeting()}, {user.fullName.split(" ")[0]}</h1>
+            <p className="mt-2 text-sm leading-relaxed text-brand-100">
+              {today?.length ? <>You have <span className="font-semibold text-white">{today.length} class{today.length === 1 ? "" : "es"}</span> today</> : "No classes today"}
+              {" "}and <span className="font-semibold text-white">{pendingTotal} item{pendingTotal === 1 ? "" : "s"}</span> to review.
+            </p>
+          </div>
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+            <QuickAction href={today?.[0] ? `/academics/sessions/${today[0].id}` : "/academics/sessions"} icon={CalendarCheck} primary>Mark attendance</QuickAction>
+            <QuickAction href="/academics/assignments" icon={ClipboardCheck}>Review work</QuickAction>
+            <QuickAction href="/academics/assignments?new=1" icon={ClipboardList}>New assignment</QuickAction>
+            <QuickAction href="/students" icon={Users}>My students</QuickAction>
+          </div>
+        </div>
+      </section>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Active batches" value={batches.filter((b) => b.status === "active").length} hint={batches.map((b) => `${b.code}${b.status === "active" ? "" : ` (${b.status})`}`).join(", ") || "None"} icon={Layers} />
         <StatCard label="Assigned students" value={students ?? 0} icon={Users} tone="violet" href="/students" />
         <StatCard label="Attendance (30 days)" value={`${attRate}%`} icon={CalendarCheck} tone="green" href="/academics/sessions?when=past" />
-        <StatCard label="Pending reviews" value={(pendingSubs?.length ?? 0) + (pendingProjects?.length ?? 0) + (reports?.length ?? 0)} hint={`${pendingSubs?.length ?? 0} assignments · ${pendingProjects?.length ?? 0} projects · ${reports?.length ?? 0} reports`} icon={ClipboardCheck} tone="amber" />
+        <StatCard label="Pending reviews" value={pendingTotal} hint={`${pendingSubs?.length ?? 0} assignments · ${pendingProjects?.length ?? 0} projects · ${reports?.length ?? 0} reports`} icon={ClipboardCheck} tone={pendingTotal ? "amber" : "green"} href={pendingSubs?.length ? "/academics/assignments" : pendingProjects?.length ? "/academics/projects" : "/academics/internships"} />
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card>
@@ -46,9 +82,9 @@ export default async function TrainerDashboard() {
           <CardBody className="space-y-2">
             {!today?.length && <p className="text-sm text-muted">No classes today.</p>}
             {today?.map((s) => (
-              <div key={s.id} className="flex items-center justify-between gap-3 rounded-xl border border-line p-3">
-                <div><p className="font-medium">{s.batches?.code} · {s.title}</p><p className="text-xs text-muted">{formatTime(s.starts_at)}–{formatTime(s.ends_at)} · {(s.attendance as unknown as { count: number }[])[0]?.count ?? 0} marked</p></div>
-                <div className="flex items-center gap-2"><StatusBadge status={s.status} /><Button asChild size="sm"><Link href={`/academics/sessions/${s.id}`}>Attendance</Link></Button></div>
+              <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3">
+                <div className="min-w-0 flex-1 basis-48"><p className="font-medium">{s.batches?.code} · {s.title}</p><p className="text-xs text-muted">{formatTime(s.starts_at)}–{formatTime(s.ends_at)} · {(s.attendance as unknown as { count: number }[])[0]?.count ?? 0} marked</p></div>
+                <div className="flex shrink-0 items-center gap-2"><StatusBadge status={s.status} /><Button asChild size="sm"><Link href={`/academics/sessions/${s.id}`}><CalendarCheck /> Mark attendance</Link></Button></div>
               </div>
             ))}
           </CardBody>

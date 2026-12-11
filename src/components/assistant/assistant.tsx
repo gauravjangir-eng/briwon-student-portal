@@ -291,7 +291,7 @@ export function BriwonAssistant({ firstName, role = "admin" }: { firstName: stri
     return (
       <button type="button" onClick={() => setView("open")}
         aria-label="Ask Briwon AI — free inbuilt academy assistant"
-        className="fixed bottom-5 right-5 z-40 inline-flex h-12 items-center gap-2 rounded-full bg-brand-800 px-3.5 sm:pl-4 sm:pr-5 text-sm font-semibold text-white shadow-lg shadow-brand-900/25 ring-1 ring-white/10 transition hover:bg-brand-700 focus-visible:outline-brand-400">
+        className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-40 lg:bottom-5 lg:right-5 inline-flex h-12 items-center gap-2 rounded-full bg-brand-800 px-3.5 sm:pl-4 sm:pr-5 text-sm font-semibold text-white shadow-lg shadow-brand-900/25 ring-1 ring-white/10 transition hover:bg-brand-700 focus-visible:outline-brand-400">
         <Sparkles className="size-5 text-brand-300 sm:size-[18px]" aria-hidden /> <span className="hidden sm:inline">Ask Briwon AI</span>
       </button>
     );
@@ -300,7 +300,7 @@ export function BriwonAssistant({ firstName, role = "admin" }: { firstName: stri
   if (view === "minimized") {
     return (
       <button type="button" onClick={() => setView("open")} aria-label="Open Briwon AI chat"
-        className="fixed bottom-5 right-5 z-40 flex w-72 max-w-[calc(100vw-2.5rem)] items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3 text-left shadow-xl hover:border-brand-200">
+        className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-40 lg:bottom-5 lg:right-5 flex w-72 max-w-[calc(100vw-2.5rem)] items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3 text-left shadow-xl hover:border-brand-200">
         <span className="grid size-8 place-items-center rounded-lg bg-brand-800 text-white"><Sparkles className="size-4" aria-hidden /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-ink">Briwon Academy Assistant</span>

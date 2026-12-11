@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OpenPanelIcon } from "@/app/(portal)/admin/panels/open-panel-button";
 import { Download, UserPlus, Users } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -95,10 +96,14 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
                   return (
                     <TR key={s.id}>
                       <TD>
-                        <Link href={`/students/${s.id}`} className="flex items-center gap-3 font-semibold text-ink hover:text-brand-600">
-                          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">{initials(s.full_name)}</span>
-                          <span className="min-w-0"><span className="block truncate">{s.full_name}</span><span className="block truncate text-xs font-normal text-muted">{s.email}</span></span>
-                        </Link>
+                        <div className="flex items-center gap-2">
+                          <Link href={`/students/${s.id}`} className="flex min-w-0 flex-1 items-center gap-3 font-semibold text-ink hover:text-brand-600">
+                            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">{initials(s.full_name)}</span>
+                            <span className="min-w-0"><span className="block truncate">{s.full_name}</span><span className="block truncate text-xs font-normal text-muted">{s.email}</span></span>
+                          </Link>
+                          {/* Admins: open this student's panel in one click. */}
+                          {user.role === "admin" && <OpenPanelIcon kind="student" id={s.id} name={s.full_name} />}
+                        </div>
                       </TD>
                       <TD className="font-mono text-xs">{s.student_code}</TD>
                       <TD>{en ? <><span className="block">{en.courses?.name}</span><span className="text-xs text-muted">{en.batches?.code}</span></> : "—"}</TD>

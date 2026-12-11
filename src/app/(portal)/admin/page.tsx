@@ -56,6 +56,7 @@ export default async function AdminDashboard() {
             <QuickAction href="/academics/assignments?new=1" icon={ClipboardList}>Assign Task</QuickAction>
             <QuickAction href="/academics/sessions" icon={CalendarCheck}>Manage Attendance</QuickAction>
             <QuickAction href="/admin/reports/daily" icon={CalendarClock}>Daily Report</QuickAction>
+            <QuickAction href="/admin/fees" icon={Wallet}>Fees</QuickAction>
           </div>
         </div>
       </section>
@@ -72,7 +73,7 @@ export default async function AdminDashboard() {
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Suspense fallback={<PanelSkeleton className="xl:col-span-2" />}><AdmissionsPanel supabase={supabase} /></Suspense>
-        <Suspense fallback={<PanelSkeleton />}><AlertsPanel supabase={supabase} /></Suspense>
+        <Suspense fallback={<PanelSkeleton className="order-first xl:order-none" />}><AlertsPanel supabase={supabase} /></Suspense>
       </div>
 
       <Suspense fallback={null}><LowPointsPanel supabase={supabase} /></Suspense>
@@ -186,14 +187,14 @@ async function KpiRow({ supabase }: { supabase: DB }) {
     { label: "Pending Reviews", value: reviews, hint: `${k.pendingAssignmentReviews} assignments · ${k.pendingProjectReviews} projects`, icon: ClipboardCheck, href: "/academics/assignments", tone: reviews ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-600" },
   ];
   return (
-    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-6">
       {cards.map((c) => (
-        <Link key={c.label} href={c.href} className="group rounded-2xl border border-line bg-white p-4 shadow-card transition hover:border-brand-200 hover:shadow-md sm:p-5">
+        <Link key={c.label} href={c.href} className="group rounded-2xl border border-line bg-white p-3.5 shadow-card transition hover:border-brand-200 hover:shadow-md sm:p-5">
           <div className="flex items-center justify-between">
             <span className={cn("grid size-9 place-items-center rounded-xl", c.tone)}><c.icon className="size-[18px]" aria-hidden /></span>
             <ArrowUpRight className="size-4 text-slate-300 transition group-hover:text-brand-500" aria-hidden />
           </div>
-          <p className="mt-3 font-display text-[1.65rem] font-bold leading-none text-ink tabular-nums">{c.value.toLocaleString("en-IN")}</p>
+          <p className="mt-2.5 font-display text-2xl font-bold leading-none text-ink tabular-nums sm:mt-3 sm:text-[1.65rem]">{c.value.toLocaleString("en-IN")}</p>
           <p className="mt-1.5 text-[13px] font-semibold text-ink">{c.label}</p>
           <p className="mt-0.5 truncate text-xs text-muted">{c.hint}</p>
         </Link>
@@ -229,10 +230,10 @@ async function AdmissionsPanel({ supabase }: { supabase: DB }) {
 async function AlertsPanel({ supabase }: { supabase: DB }) {
   const r = await safe(() => loadAlerts(supabase));
   const title = "Pending approvals & alerts";
-  if (!r.ok) return <Panel title={title}><SectionError what="approvals" /></Panel>;
+  if (!r.ok) return <Panel title={title} className="order-first xl:order-none"><SectionError what="approvals" /></Panel>;
   const tones = { red: "bg-red-50 text-red-700", amber: "bg-amber-50 text-amber-800", blue: "bg-brand-50 text-brand-700" };
   return (
-    <Panel title={title} description="Work waiting for an admin" bodyClassName="p-3">
+    <Panel title={title} description="Work waiting for an admin" className="order-first xl:order-none" bodyClassName="p-3">
       {r.data.length === 0 ? (
         <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
           <span className="grid size-12 place-items-center rounded-2xl bg-emerald-50 text-emerald-600"><CheckCircle2 className="size-6" aria-hidden /></span>
