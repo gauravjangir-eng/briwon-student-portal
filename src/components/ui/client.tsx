@@ -162,17 +162,17 @@ export function Dialog({ trigger, title, description, children, wide, defaultOpe
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-brand-950/40 backdrop-blur-[2px] data-[state=open]:animate-in" />
         <DialogPrimitive.Content
           className={cn(
-            "fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-line bg-white p-6 shadow-2xl",
+            "fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100vw-1.5rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-white p-4 shadow-2xl sm:w-[calc(100vw-2rem)] sm:p-6",
             wide ? "max-w-2xl" : "max-w-lg",
           )}
         >
           <div className="mb-4 flex items-start justify-between gap-4">
-            <div>
+            <div className="min-w-0">
               <DialogPrimitive.Title className="text-lg font-semibold text-ink">{title}</DialogPrimitive.Title>
               {description ? <DialogPrimitive.Description className="mt-1 text-sm text-muted">{description}</DialogPrimitive.Description>
                 : <DialogPrimitive.Description className="sr-only">{title}</DialogPrimitive.Description>}
             </div>
-            <DialogPrimitive.Close className="rounded-lg p-1 text-muted hover:bg-slate-100" aria-label="Close"><X className="size-5" /></DialogPrimitive.Close>
+            <DialogPrimitive.Close className="-m-1 shrink-0 rounded-lg p-2 text-muted hover:bg-slate-100" aria-label="Close"><X className="size-5" /></DialogPrimitive.Close>
           </div>
           <DialogCloseContext.Provider value={() => setOpen(false)}>{children}</DialogCloseContext.Provider>
         </DialogPrimitive.Content>

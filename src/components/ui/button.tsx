@@ -16,7 +16,8 @@ export const buttonVariants = cva(
         success: "bg-emerald-600 text-white hover:bg-emerald-700",
         link: "text-brand-600 underline-offset-4 hover:underline px-0",
       },
-      size: { sm: "h-8 px-3 text-xs", md: "h-10 px-4", lg: "h-12 px-6 text-base", icon: "h-9 w-9" },
+      // Phones get slightly taller small/icon buttons so they are easy to tap with a thumb.
+      size: { sm: "h-9 px-3 text-xs sm:h-8", md: "h-10 px-4", lg: "h-12 px-6 text-base", icon: "h-10 w-10 sm:h-9 sm:w-9" },
     },
     defaultVariants: { variant: "primary", size: "md" },
   },

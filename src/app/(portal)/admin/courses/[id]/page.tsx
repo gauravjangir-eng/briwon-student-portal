@@ -52,7 +52,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
           {!modules?.length ? <EmptyState title="No modules yet" description="Add modules to structure the course." /> : (
             <ol className="divide-y divide-line">
               {modules.map((m, i) => (
-                <li key={m.id} className="flex items-start gap-4 px-5 py-3">
+                <li key={m.id} className="flex flex-wrap items-start gap-3 px-4 py-3 sm:flex-nowrap sm:gap-4 sm:px-5">
                   <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-50 text-sm font-bold text-brand-700">{m.position}</span>
                   <div className="min-w-0 flex-1">
                     <p className="font-medium">{m.title}</p>{m.description && <p className="truncate text-xs text-muted">{m.description}</p>}
@@ -107,7 +107,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
                       </ActionForm>
                     </Dialog>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex w-full items-center justify-end gap-1 sm:w-auto">
                     <ActionForm action={moveModule} successToast={false}><input type="hidden" name="id" value={m.id} /><input type="hidden" name="course_id" value={c.id} /><input type="hidden" name="dir" value="up" /><SubmitButton size="icon" variant="ghost" disabled={i === 0} aria-label="Move up" pendingText=""><ArrowUp /></SubmitButton></ActionForm>
                     <ActionForm action={moveModule} successToast={false}><input type="hidden" name="id" value={m.id} /><input type="hidden" name="course_id" value={c.id} /><input type="hidden" name="dir" value="down" /><SubmitButton size="icon" variant="ghost" disabled={i === modules.length - 1} aria-label="Move down" pendingText=""><ArrowDown /></SubmitButton></ActionForm>
                     <Dialog title="Edit module" trigger={<Button size="icon" variant="ghost" aria-label="Edit module"><Pencil /></Button>}>

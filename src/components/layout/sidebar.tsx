@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, ChevronsLeft, ChevronsRight, Menu, X } from "lucide-react";
 import { NAV, SIDEBAR_COOKIE, findNavItem, type NavBadges } from "./nav";
 import { BrandLogo, BrandMark } from "./brand";
@@ -173,17 +174,20 @@ export function MobileNav({ role }: { role: Role }) {
       <button className="grid size-10 place-items-center rounded-lg border border-line bg-white text-ink hover:bg-brand-50 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
         <Menu className="size-5" />
       </button>
-      {open && (
+      {/* Rendered on <body>: the sticky header uses backdrop-blur, which turns it into the box that
+          "fixed" children are placed in, so inside it the menu was squeezed into the 64px header. */}
+      {open && createPortal(
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <div className="absolute inset-0 bg-brand-950/50" onClick={() => setOpen(false)} />
           <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-brand-900 shadow-2xl">
             <div className="flex h-16 items-center justify-between border-b border-white/[0.08] px-5">
               <BrandLogo light />
-              <button onClick={() => setOpen(false)} aria-label="Close menu" className="rounded-lg p-1.5 text-white hover:bg-white/10"><X className="size-5" /></button>
+              <button onClick={() => setOpen(false)} aria-label="Close menu" className="rounded-lg p-2 text-white hover:bg-white/10"><X className="size-5" /></button>
             </div>
-            <div className="flex-1 overflow-y-auto px-3 py-4"><NavLinks role={role} onNavigate={() => setOpen(false)} /></div>
+            <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-4"><NavLinks role={role} onNavigate={() => setOpen(false)} /></div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
