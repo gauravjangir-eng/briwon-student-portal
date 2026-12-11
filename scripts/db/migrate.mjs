@@ -53,17 +53,62 @@ const files = readdirSync(MIGRATIONS_DIR)
     return { file, version: file.slice(0, 14), name: file.slice(15, -4), sql, fns: definedFunctions(sql) };
   });
 
-const client = new pg.Client({
-  connectionString: url,
-  // Supabase requires TLS. PGSSLMODE=disable is only for testing against a local database.
-  ssl: process.env.PGSSLMODE === "disable" ? false : { rejectUnauthorized: false },
-  application_name: "briwon-auto-migrate",
-});
+const ssl = process.env.PGSSLMODE === "disable" ? false : { rejectUnauthorized: false }; // Supabase requires TLS; "disable" is only for a local test database.
+const newClient = (connectionString) =>
+  new pg.Client({ connectionString, ssl, application_name: "briwon-auto-migrate", connectionTimeoutMillis: 10000 });
 
+// Supabase's "Direct connection" host (db.<ref>.supabase.co) only has an IPv6 address, which
+// GitHub's runners cannot reach. If that is what the secret holds, try the same project
+// through Supabase's session pooler instead (same database, same password).
+function poolerCandidates(raw) {
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    return [];
+  }
+  const m = /^db\.([a-z0-9]+)\.supabase\.co$/.exec(u.hostname);
+  if (!m) return [];
+  const ref = m[1];
+  const regions = [
+    "ap-southeast-2", "ap-south-1", "ap-southeast-1", "ap-northeast-1", "ap-northeast-2",
+    "us-east-1", "us-east-2", "us-west-1", "us-west-2", "ca-central-1", "sa-east-1",
+    "eu-west-1", "eu-west-2", "eu-west-3", "eu-central-1", "eu-central-2", "eu-north-1",
+  ];
+  const out = [];
+  for (const region of regions) {
+    for (const prefix of ["aws-0", "aws-1"]) {
+      const c = new URL(raw);
+      c.hostname = `${prefix}-${region}.pooler.supabase.com`;
+      c.port = "5432";
+      c.username = `${decodeURIComponent(u.username || "postgres")}.${ref}`;
+      out.push(c.toString());
+    }
+  }
+  return out;
+}
+
+let client = newClient(url);
 try {
   await client.connect();
 } catch (e) {
-  fail(`Could not connect to the database: ${e.message}. Use the "Session pooler" connection string from Supabase > Connect.`);
+  const candidates = poolerCandidates(url);
+  let connected = false;
+  for (const candidate of candidates) {
+    const c = newClient(candidate);
+    try {
+      await c.connect();
+      client = c;
+      connected = true;
+      console.log(`Direct host not reachable from GitHub; connected through the session pooler (${new URL(candidate).hostname}).`);
+      break;
+    } catch {
+      await c.end().catch(() => {});
+    }
+  }
+  if (!connected) {
+    fail(`Could not connect to the database: ${e.message}. Use the "Session pooler" connection string from Supabase > Connect.`);
+  }
 }
 
 // Do not hang behind a busy table on the live site; give up and retry on the next run instead.
