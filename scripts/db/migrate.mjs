@@ -94,6 +94,8 @@ try {
 } catch (e) {
   const candidates = poolerCandidates(url);
   let connected = false;
+  const reasons = new Map();
+  if (!candidates.length) console.log("The connection string is not a Supabase direct-connection URL (or could not be parsed), so no pooler retry.");
   for (const candidate of candidates) {
     const c = newClient(candidate);
     try {
@@ -102,10 +104,14 @@ try {
       connected = true;
       console.log(`Direct host not reachable from GitHub; connected through the session pooler (${new URL(candidate).hostname}).`);
       break;
-    } catch {
+    } catch (err) {
+      // Error text only (never the connection string): e.g. "Tenant or user not found".
+      const region = new URL(candidate).hostname.split(".")[0];
+      reasons.set(err.message, [...(reasons.get(err.message) || []), region]);
       await c.end().catch(() => {});
     }
   }
+  for (const [reason, where] of reasons) console.log(`Pooler retry: "${reason}" on ${where.length} host(s), e.g. ${where.slice(0, 3).join(", ")}`);
   if (!connected) {
     fail(`Could not connect to the database: ${e.message}. Use the "Session pooler" connection string from Supabase > Connect.`);
   }
