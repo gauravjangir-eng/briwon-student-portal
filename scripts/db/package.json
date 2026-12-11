@@ -1,0 +1,9 @@
+{
+  "name": "briwon-db-migrate",
+  "private": true,
+  "type": "module",
+  "description": "Applies supabase/migrations to the production database. Run by .github/workflows/supabase-migrate.yml.",
+  "dependencies": {
+    "pg": "^8.16.3"
+  }
+}

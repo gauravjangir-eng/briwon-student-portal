@@ -1,0 +1,60 @@
+# Keeps the production Supabase database in step with the code, the same way Vercel keeps the
+# website in step: merge to main and it goes live, nothing to run by hand.
+#
+# - On a pull request that touches the database: a dry run that lists which SQL files will run.
+#   Nothing is changed.
+# - On merge to main: runs every new file in supabase/migrations, each in its own transaction,
+#   and records it so it never runs twice.
+# - Actions tab > "Supabase migrations" > Run workflow: manual run (dry run unless unticked).
+#
+# Needs one repository secret, SUPABASE_DB_URL: the "Session pooler" connection string from
+# Supabase > Connect, with the database password filled in. See docs/AUTO_DEPLOY.md.
+name: Supabase migrations
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+      - "scripts/db/**"
+      - ".github/workflows/supabase-migrate.yml"
+  pull_request:
+    paths:
+      - "supabase/migrations/**"
+      - "scripts/db/**"
+      - ".github/workflows/supabase-migrate.yml"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only show what would run (no changes)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    # Secrets are not given to pull requests from forks, so only run for this repository's own branches.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install database client
+        run: npm install --prefix scripts/db --no-audit --no-fund --no-package-lock
+
+      - name: ${{ (github.event_name == 'pull_request' || inputs.dry_run) && 'Show migration plan (dry run)' || 'Apply migrations to production' }}
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          DRY_RUN: ${{ (github.event_name == 'pull_request' || inputs.dry_run) && '1' || '0' }}
+        run: node scripts/db/migrate.mjs
