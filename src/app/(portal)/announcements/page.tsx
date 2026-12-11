@@ -9,18 +9,26 @@ import { Button } from "@/components/ui/button";
 import { ActionForm, ConfirmAction, Dialog, FormField, SubmitButton } from "@/components/ui/client";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { createAnnouncement, deleteAnnouncement } from "@/lib/actions/common";
-import { formatDateTime, humanize } from "@/lib/utils";
+import { formatDateTime, humanize, todayInAcademy } from "@/lib/utils";
+import { NOTICE_CATEGORIES } from "@/lib/erp-validation";
+import { MarkRead } from "./mark-read";
 
 export const metadata = { title: "Announcements" };
 
-export default async function AnnouncementsPage() {
+export default async function AnnouncementsPage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
   const user = await requireRole();
+  const sp = await searchParams;
   const supabase = await createClient();
   const staff = user.role !== "student";
-  const [{ data }, batches] = await Promise.all([
-    supabase.from("announcements").select("*, batches(code)").order("is_pinned", { ascending: false }).order("published_at", { ascending: false }).limit(50),
-    staff ? batchOptions(supabase, user) : Promise.resolve([]),
-  ]);
+  let q = supabase.from("announcements").select("*, batches(code)").order("is_pinned", { ascending: false }).order("published_at", { ascending: false }).limit(50);
+  if (sp.category && (NOTICE_CATEGORIES as readonly string[]).includes(sp.category)) q = q.eq("category", sp.category);
+  const [{ data }, batches] = await Promise.all([q, staff ? batchOptions(supabase, user) : Promise.resolve([])]);
+  const ids = (data ?? []).map((a) => a.id);
+  const { data: reads } = ids.length ? await supabase.from("announcement_reads").select("announcement_id, profile_id").in("announcement_id", ids) : { data: [] };
+  const readByMe = new Set((reads ?? []).filter((r) => r.profile_id === user.id).map((r) => r.announcement_id));
+  const readCount = (id: string) => (reads ?? []).filter((r) => r.announcement_id === id).length;
+  const now = Date.now();
+  const unseen = ids.filter((id) => !readByMe.has(id) && new Date(data!.find((a) => a.id === id)!.published_at).getTime() <= now);
   return (
     <>
       <PageHeader title="Announcements" description="News and updates from Briwon Academy."
@@ -29,6 +37,13 @@ export default async function AnnouncementsPage() {
             <ActionForm action={createAnnouncement} resetOnSuccess>
               <FormField label="Title" name="title" required><Input id="title" name="title" /></FormField>
               <FormField label="Message" name="body" required><Textarea id="body" name="body" className="min-h-32" /></FormField>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <FormField label="Type" name="category">
+                  <Select id="category" name="category" defaultValue="general">{NOTICE_CATEGORIES.map((c) => <option key={c} value={c}>{c === "batch" ? "Batch notice" : humanize(c)}</option>)}</Select>
+                </FormField>
+                <FormField label="Publish on (optional)" name="publish_date" hint="Leave empty to publish now"><Input id="publish_date" name="publish_date" type="date" min={todayInAcademy()} /></FormField>
+                <FormField label="at" name="publish_time"><Input id="publish_time" name="publish_time" type="time" /></FormField>
+              </div>
               <div className="grid gap-4 sm:grid-cols-3">
                 <FormField label="Audience" name="audience">
                   <Select id="audience" name="audience" defaultValue={user.role === "admin" ? "all" : "batch"}>
@@ -44,6 +59,11 @@ export default async function AnnouncementsPage() {
             </ActionForm>
           </Dialog>
         )} />
+      <MarkRead ids={unseen} />
+      <div className="mb-4 flex flex-wrap gap-2 text-sm">
+        <a href="/announcements" className={!sp.category ? "rounded-full bg-brand-600 px-3 py-1 font-semibold text-white" : "rounded-full border border-line px-3 py-1 hover:bg-brand-50"}>All</a>
+        {NOTICE_CATEGORIES.map((c) => <a key={c} href={`/announcements?category=${c}`} className={sp.category === c ? "rounded-full bg-brand-600 px-3 py-1 font-semibold text-white" : "rounded-full border border-line px-3 py-1 hover:bg-brand-50"}>{c === "batch" ? "Batch notices" : humanize(c)}</a>)}
+      </div>
       {!data?.length ? <Card><EmptyState icon={Megaphone} title="No announcements" /></Card> : (
         <div className="space-y-4">
           {data.map((a) => (
@@ -52,7 +72,11 @@ export default async function AnnouncementsPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="flex items-center gap-2 text-lg font-bold">{a.is_pinned && <Pin className="size-4 text-brand-400" aria-label="Pinned" />}{a.title}</h2>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">{formatDateTime(a.published_at)} <Badge tone="blue">{a.audience === "batch" ? a.batches?.code : humanize(a.audience)}</Badge></p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">{formatDateTime(a.published_at)} <Badge tone="blue">{a.audience === "batch" ? a.batches?.code : humanize(a.audience)}</Badge>
+                      {a.category !== "general" && <Badge tone="violet">{a.category === "batch" ? "Batch notice" : humanize(a.category)}</Badge>}
+                      {new Date(a.published_at).getTime() > now && <Badge tone="amber">Scheduled</Badge>}
+                      {!readByMe.has(a.id) && new Date(a.published_at).getTime() <= now && a.created_by !== user.id && <Badge tone="green">New</Badge>}
+                      {(user.role === "admin" || a.created_by === user.id) && <span>· seen by {readCount(a.id)}</span>}</p>
                   </div>
                   {(user.role === "admin" || a.created_by === user.id) && <ConfirmAction action={deleteAnnouncement} fields={{ id: a.id }} label={<Trash2 className="size-4" />} size="icon" variant="ghost" title="Delete this announcement?" confirmVariant="danger" confirmLabel="Delete" />}
                 </div>

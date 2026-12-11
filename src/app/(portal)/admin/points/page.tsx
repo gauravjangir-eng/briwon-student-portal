@@ -45,6 +45,7 @@ export default async function PointsOverviewPage() {
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline"><Link href="/academics/points">Student points</Link></Button>
             <Button asChild variant="outline"><Link href="/admin/points/rules">Points rules</Link></Button>
+            <Button asChild variant="outline"><Link href="/admin/points/badges">Badges</Link></Button>
           </div>
         } />
 

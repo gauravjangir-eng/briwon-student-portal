@@ -2,7 +2,7 @@ import "server-only";
 import type { Supa } from "@/lib/queries";
 import { UPLOADED_PREFIX, uploadPath, validateFile, validateFileMeta } from "@/lib/validation";
 
-export type Bucket = "student-files" | "course-files" | "admin-files";
+export type Bucket = "student-files" | "course-files" | "admin-files" | "support-files" | "library-files";
 export type StoredFile = { path: string; name: string; size: number; type: string };
 
 /**

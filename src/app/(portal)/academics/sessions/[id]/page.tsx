@@ -22,11 +22,13 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   const supabase = await createClient();
   const { data: s } = await supabase.from("class_sessions").select("*, batches(code, name), trainers(full_name)").eq("id", id).maybeSingle();
   if (!s) notFound();
-  const [{ data: roster }, { data: att }, { data: pending }, batches] = await Promise.all([
+  const [{ data: roster }, { data: att }, { data: pending }, batches, { data: available }, { data: changes }] = await Promise.all([
     supabase.from("enrollments").select("students(id, full_name, student_code)").eq("batch_id", s.batch_id).eq("status", "active"),
     supabase.from("attendance").select("student_id, status, source, check_in_at, distance_m, accuracy_m").eq("session_id", id),
     supabase.from("attendance_correction_requests").select("student_id, requested_status").eq("session_id", id).eq("status", "pending"),
     batchOptions(supabase, user),
+    s.trainer_id && s.status === "scheduled" ? supabase.rpc("trainer_available", { p_trainer: s.trainer_id, p_start: s.starts_at, p_end: s.ends_at }) : Promise.resolve({ data: null }),
+    supabase.from("session_changes").select("id, change, old_starts_at, new_starts_at, reason, changed_at, details").eq("session_id", id).order("changed_at", { ascending: false }).limit(20),
   ]);
   const byStudent = new Map((att ?? []).map((a) => [a.student_id, a]));
   const pendingBy = new Map((pending ?? []).map((p) => [p.student_id, p.requested_status]));
@@ -41,9 +43,11 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
         actions={<>
           <Dialog title="Edit session" trigger={<Button variant="outline"><Pencil /> Reschedule</Button>}><SessionForm batches={batches} s={s} /></Dialog>
           {s.status === "scheduled" && <ConfirmAction action={setSessionStatus} fields={{ id: s.id, status: "completed" }} size="md" label="Mark completed" title="Mark this session as completed?" description="Student check-in closes." />}
-          {s.status !== "cancelled" && <ConfirmAction action={setSessionStatus} fields={{ id: s.id, status: "cancelled" }} size="md" variant="ghost" label="Cancel session" title="Cancel this session?" description="Students in the batch will be notified. Cancelled sessions do not count towards attendance." confirmVariant="danger" />}
+          {s.status !== "cancelled" && <ConfirmAction action={setSessionStatus} fields={{ id: s.id, status: "cancelled" }} size="md" variant="ghost" label="Cancel session" title="Cancel this session?" description="Students in the batch will be notified. Cancelled sessions do not count towards attendance." confirmVariant="danger" reasonField={{ name: "reason", label: "Reason (shown to students)" }} />}
+          {s.status === "cancelled" && <ConfirmAction action={setSessionStatus} fields={{ id: s.id, status: "scheduled" }} size="md" variant="ghost" label="Restore session" title="Restore this session?" description="It is checked again for holidays and mentor / room clashes." />}
         </>} />
 
+      {available === false && <div className="mb-4"><InfoNote tone="amber">This class is outside the mentor&apos;s available hours (Mentor availability).</InfoNote></div>}
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
         {counts.map(([k, n]) => <div key={k} className="rounded-xl border border-line bg-white p-4"><p className="text-xs text-muted">{humanize(k)}</p><p className="text-2xl font-bold">{n}</p></div>)}
         <div className="rounded-xl border border-line bg-white p-4"><p className="text-xs text-muted">Not marked</p><p className="text-2xl font-bold">{students.length - (att?.length ?? 0)}</p></div>
@@ -90,6 +94,21 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
               <SubmitButton>Save attendance</SubmitButton>
             </CardBody>
           </ActionForm>
+        )}
+      </Card>
+      {s.status === "cancelled" && s.cancel_reason && <div className="mt-6"><InfoNote tone="amber">Cancelled: {s.cancel_reason}</InfoNote></div>}
+      <Card className="mt-6">
+        <CardHeader title="Change history" description="Reschedules, cancellations and room or mentor changes." />
+        {!changes?.length ? <EmptyState title="No changes" description="This session has not been rescheduled or cancelled." /> : (
+          <ul className="divide-y divide-line text-sm">
+            {changes.map((c) => (
+              <li key={c.id} className="px-5 py-3">
+                <span className="font-semibold">{humanize(c.change)}</span> <span className="text-muted">· {formatDate(c.changed_at)} {formatTime(c.changed_at)}</span>
+                {c.change === "rescheduled" && <span className="block text-muted">{formatDate(c.old_starts_at)} {formatTime(c.old_starts_at)} → {formatDate(c.new_starts_at)} {formatTime(c.new_starts_at)}</span>}
+                {c.reason && <span className="block">Reason: {c.reason}</span>}
+              </li>
+            ))}
+          </ul>
         )}
       </Card>
     </>
