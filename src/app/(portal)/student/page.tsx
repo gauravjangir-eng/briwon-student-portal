@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarCheck, ClipboardList, FolderKanban, GraduationCap, IdCard, Wallet } from "lucide-react";
+import { CalendarCheck, CalendarDays, ClipboardList, FolderKanban, GraduationCap, IdCard, Wallet } from "lucide-react";
 import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { currentEnrollment, eligibilityFor, placementsOf, pointsFor, settings } from "@/lib/queries";
@@ -9,13 +9,18 @@ import { EmptyState, InfoNote, PageHeader, Progress, StatCard } from "@/componen
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { GradeBadge } from "@/components/eligibility";
 import { Button } from "@/components/ui/button";
-import { formatCurrency, formatDateTime, formatTime, humanize, pct } from "@/lib/utils";
+import { ACADEMY_TZ, formatCurrency, formatDateTime, formatTime, humanize, pct } from "@/lib/utils";
 import { TodayAttendanceCard } from "./today-attendance";
 import { loadTodayAttendance } from "@/lib/today-attendance";
 import { courseProgress, pointsStatus } from "@/lib/points-status";
 import { ProgressBars } from "./progress-bars";
 
 export const metadata = { title: "My dashboard" };
+
+function greeting() {
+  const hour = Number(new Intl.DateTimeFormat("en-IN", { hour: "numeric", hourCycle: "h23", timeZone: ACADEMY_TZ }).format(new Date()));
+  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+}
 
 export default async function StudentDashboard() {
   const user = await requireStudentPage();
@@ -61,34 +66,36 @@ export default async function StudentDashboard() {
   const pStatus = pointsStatus(points.summary.balance, cfg.low_points_threshold ?? 10, goal);
   return (
     <>
+      <div className="brand-gradient relative mb-6 overflow-hidden rounded-2xl px-5 py-5 text-white sm:px-7 sm:py-6">
+        <div className="grid-pattern absolute inset-0" aria-hidden />
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-sm text-brand-200">{greeting()},</p>
+            <h1 className="mt-0.5 break-words text-xl font-bold sm:text-2xl">{me?.full_name}</h1>
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-brand-100 sm:text-sm">
+              <span className="rounded-md bg-white/15 px-2 py-0.5 font-mono font-semibold text-white">{me?.student_code}</span>
+              <span>{en.courses?.name} · {en.batches?.code}</span>
+            </p>
+          </div>
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+            <Button asChild variant="outline" className="border-white/25 bg-white/10 text-white hover:border-white/40 hover:bg-white/20"><Link href="/student/timetable"><CalendarDays /> Timetable</Link></Button>
+            <Button asChild variant="outline" className="border-white/25 bg-white/10 text-white hover:border-white/40 hover:bg-white/20"><Link href="/student/profile"><IdCard /> My ID card</Link></Button>
+          </div>
+        </div>
+      </div>
+
       {/* The PUNCH IN card is for the student only, never for an admin previewing this panel. */}
       {!user.preview && <TodayAttendanceCard {...today} />}
 
       <ProgressBars course={courseProgress(sessionsDone ?? 0, sessionsTotal ?? 0)} sessionsDone={sessionsDone ?? 0} sessionsTotal={sessionsTotal ?? 0}
         balance={points.summary.balance} goal={goal} status={pStatus} />
 
-      <div className="brand-gradient relative mb-6 overflow-hidden rounded-2xl p-6 text-white sm:p-8">
-        <div className="grid-pattern absolute inset-0" aria-hidden />
-        <div className="relative flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-sm text-brand-200">Welcome back</p>
-            <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{me?.full_name}</h1>
-            <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-brand-100">
-              <span className="rounded-md bg-white/15 px-2 py-0.5 font-mono font-semibold text-white">{me?.student_code}</span>
-              {en.courses?.name} · {en.batches?.code}
-            </p>
-          </div>
-          <Button asChild variant="outline" className="border-white/25 bg-white/10 text-white hover:border-white/40 hover:bg-white/20"><Link href="/student/profile"><IdCard /> My ID card</Link></Button>
-        </div>
-      </div>
-
-
       {att > 0 && elig && att < 75 && elig.metrics.attendance.total >= 4 && <div className="mb-6"><InfoNote tone="amber">Your attendance is {pct(att, 1)}. You need at least 75% to be eligible for your certificate.</InfoNote></div>}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Attendance" value={pct(att, 1)} hint={`${elig?.metrics.attendance.present ?? 0} present · ${elig?.metrics.attendance.late ?? 0} late · ${elig?.metrics.attendance.absent ?? 0} absent`} icon={CalendarCheck} tone={att >= 75 ? "green" : "amber"} href="/student/attendance" />
         <StatCard label="Assignments" value={`${doneCount}/${assignments?.length ?? 0}`} hint={`${pending.length} pending`} icon={ClipboardList} href="/student/assignments" />
-        <StatCard label="Projects" value={`${elig?.metrics.mini_projects_submitted ?? 0}/4 mini approved`} hint={elig?.metrics.capstone_pct != null ? `Capstone ${elig.metrics.capstone_pct}/100` : "Capstone pending"} icon={FolderKanban} tone="violet" href="/student/projects" />
+        <StatCard label="Projects" value={`${elig?.metrics.mini_projects_submitted ?? 0}/4`} hint={elig?.metrics.capstone_pct != null ? `Mini done · capstone ${elig.metrics.capstone_pct}` : "Mini done · capstone pending"} icon={FolderKanban} tone="violet" href="/student/projects" />
         <StatCard label="Fees" value={balance ? formatCurrency(balance) : "Cleared"} hint={fee ? humanize(fee.status) : "—"} icon={Wallet} tone={balance ? "amber" : "green"} href="/student/fees" />
       </div>
 

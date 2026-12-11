@@ -153,3 +153,36 @@ export function findNavItem(role: Role, path: string): NavItem | undefined {
 
 /** Cookie that remembers whether the desktop sidebar is collapsed. */
 export const SIDEBAR_COOKIE = "briwon_sidebar";
+
+/**
+ * Phone bottom bar: the 4 pages each role opens most, one tap away. Everything else stays in the
+ * full menu ("More" opens it). `badgeKey` shows the same counts as the side menu.
+ */
+export const BOTTOM_NAV: Record<Role, NavItem[]> = {
+  admin: [
+    { href: "/admin", label: "Home", icon: LayoutDashboard },
+    { href: "/students", label: "Students", icon: Users },
+    { href: "/academics/sessions", label: "Attendance", icon: CalendarCheck },
+    { href: "/admin/users/requests", label: "Requests", icon: Inbox, badgeKey: "joinRequests" },
+  ],
+  trainer: [
+    { href: "/trainer", label: "Home", icon: LayoutDashboard },
+    { href: "/academics/sessions", label: "Attendance", icon: CalendarCheck },
+    { href: "/academics/assignments", label: "Reviews", icon: ClipboardList },
+    { href: "/students", label: "Students", icon: Users },
+  ],
+  student: [
+    { href: "/student", label: "Home", icon: LayoutDashboard },
+    { href: "/student/attendance", label: "Attendance", icon: CalendarCheck },
+    { href: "/student/course", label: "Course", icon: BookOpen },
+    { href: "/student/points", label: "Points", icon: Coins },
+  ],
+};
+
+/** The bottom-bar entry that matches a path (the dashboard matches only itself). */
+export function findBottomItem(role: Role, path: string): NavItem | undefined {
+  const home = BOTTOM_NAV[role][0]!.href;
+  return BOTTOM_NAV[role]
+    .filter((i) => path === i.href || (i.href !== home && path.startsWith(i.href + "/")))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+}

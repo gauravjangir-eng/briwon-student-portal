@@ -11,6 +11,7 @@ import { MobileNav, PortalShell } from "@/components/layout/sidebar";
 import { SIDEBAR_COOKIE } from "@/components/layout/nav";
 import { Breadcrumbs, GlobalSearch, NotificationsMenu } from "@/components/layout/topbar";
 import { UserMenu } from "@/components/layout/user-menu";
+import { BottomNav } from "@/components/layout/bottom-nav";
 import { BriwonAssistant } from "@/components/assistant/assistant-lazy";
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
@@ -47,7 +48,7 @@ export default async function PortalLayout({ children }: { children: React.React
   return (
     <div className="min-h-dvh">
       <PortalShell role={navRole} initialCollapsed={collapsed} header={header} badges={{ joinRequests: joinRequests ?? 0 }}>
-        <main className="mx-auto w-full max-w-[1400px] px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:py-8 lg:pb-24">
+        <main className="mx-auto w-full max-w-[1400px] px-4 py-6 pb-28 sm:px-6 lg:px-8 lg:py-8 lg:pb-24">
           <div className="mb-4 md:hidden"><GlobalSearch role={navRole} /></div>
           {view && (
             <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -62,6 +63,8 @@ export default async function PortalLayout({ children }: { children: React.React
           {children}
         </main>
       </PortalShell>
+      {/* Phones and tablets: the most used pages one tap away. */}
+      <BottomNav role={navRole} badges={{ joinRequests: joinRequests ?? 0 }} />
       {/* Free inbuilt assistant for every role. Admin actions are admin-only on the server. */}
       <BriwonAssistant firstName={user.fullName.split(/\s+/)[0] ?? ""} role={user.role} />
     </div>
