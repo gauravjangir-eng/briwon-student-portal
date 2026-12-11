@@ -88,6 +88,28 @@ function poolerCandidates(raw) {
   return out;
 }
 
+// Prints the shape of the connection string with the password hidden, so a wrong secret can
+// be diagnosed from the Actions log without exposing it.
+function describeUrl(raw) {
+  const lines = [];
+  if (raw !== raw.trim()) lines.push("- WARNING: the secret has spaces or a line break at the start or end");
+  let u;
+  try {
+    u = new URL(raw.trim());
+  } catch {
+    return [...lines, "- The secret is not a valid URL (often a password with @ # / ? : characters that are not URL-encoded)"];
+  }
+  const pw = decodeURIComponent(u.password || "");
+  const user = decodeURIComponent(u.username || "");
+  lines.push(`- scheme: ${u.protocol.replace(":", "")}`);
+  lines.push(`- host: ${u.hostname}${/^db\.[a-z0-9]+\.supabase\.co$/.test(u.hostname) ? "  <- Direct connection (IPv6 only, GitHub cannot reach it)" : /pooler\.supabase\.com$/.test(u.hostname) ? "  (pooler, good)" : !/supabase\.(co|com)$/.test(u.hostname) ? "  <- not a Supabase host; the password probably contains @ # / ? that must be URL-encoded" : ""}`);
+  lines.push(`- port: ${u.port || "(none, defaults to 5432)"}${u.port === "6543" ? "  <- Transaction pooler; use the Session pooler (5432)" : ""}`);
+  lines.push(`- username: ${user.replace(/^(postgres)\.([a-z0-9]{4})[a-z0-9]*$/, "$1.$2…")}${/pooler/.test(u.hostname) && !/^postgres\.[a-z0-9]+$/.test(user) ? "  <- pooler needs postgres.<project-ref>" : ""}`);
+  lines.push(`- database: ${u.pathname.replace("/", "") || "(none)"}`);
+  lines.push(`- password: ${pw.length} characters${/YOUR-PASSWORD/i.test(pw) ? "  <- still the [YOUR-PASSWORD] placeholder" : ""}${/^\[.*\]$/.test(pw) ? "  <- wrapped in [ ] brackets; remove them" : ""}${/\s/.test(pw) ? "  <- contains a space" : ""}`);
+  return lines;
+}
+
 let client = newClient(url);
 try {
   await client.connect();
@@ -112,6 +134,7 @@ try {
     }
   }
   for (const [reason, where] of reasons) console.log(`Pooler retry: "${reason}" on ${where.length} host(s), e.g. ${where.slice(0, 3).join(", ")}`);
+  console.log("Connection string shape (password hidden):\n" + describeUrl(url).join("\n"));
   const wrongPassword = [...reasons.keys()].some((r) => /password authentication failed/i.test(r));
   if (!connected && wrongPassword) {
     fail("Supabase found the project but rejected the database password in SUPABASE_DB_URL. Put the real password in place of [YOUR-PASSWORD] (without the square brackets), or reset it in Supabase > Project Settings > Database and update the secret.");
