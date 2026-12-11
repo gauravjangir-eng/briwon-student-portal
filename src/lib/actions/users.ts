@@ -224,12 +224,42 @@ export async function setAdminAccess(_: Prev, formData: FormData): Promise<Actio
   const supabase = await createClient();
   const { error } = await supabase.rpc(remove ? "remove_admin" : "restore_admin", { p_profile: parsed.data.profile_id });
   if (error) {
-    if (error.code === "PGRST202" || /function .*(remove|restore)_admin/i.test(error.message ?? "")) {
-      return fail("Removing admins needs the latest database update (20261205000400_remove_admin.sql). Run it in Supabase first.");
-    }
-    return dbError(error);
+    // PGRST202: the database function is not there yet (remove_admin.sql not run, or the API cache is old).
+    // Do the same change from the server instead, with the same rules, so it works without any SQL step.
+    if (error.code !== "PGRST202") return dbError(error);
+    if (!hasServiceRoleKey()) return fail("Removing admins needs SUPABASE_SERVICE_ROLE_KEY on the server.");
+    const res = await setAdminAccessOnServer(me.id, parsed.data.profile_id, remove);
+    if (!res.ok) return res;
   }
   return ok(remove ? "Admin removed. They are signed out and can no longer open the portal." : "Admin access restored. They can sign in again.");
+}
+
+/** Fallback for setAdminAccess when the database functions are missing: same rules, run with the service role. */
+async function setAdminAccessOnServer(myId: string, profileId: string, remove: boolean): Promise<ActionResult> {
+  const admin = createAdminClient();
+  const { data: target, error: readErr } = await admin.from("profiles").select("id, email, full_name, role, is_active").eq("id", profileId).maybeSingle();
+  if (readErr) return dbError(readErr);
+  if (!target || target.role !== "admin") return fail("This account is not an admin.");
+  if (remove) {
+    if (profileId === myId) return fail("You cannot remove yourself as admin.");
+    if (!target.is_active) return fail("This admin has already been removed.");
+    const { count, error: countErr } = await admin.from("profiles").select("id", { count: "exact", head: true })
+      .eq("role", "admin").eq("is_active", true).neq("id", profileId);
+    if (countErr) return dbError(countErr);
+    if (!count) return fail("The last admin cannot be removed.");
+  } else if (target.is_active) {
+    return fail("This admin already has access.");
+  }
+  // Only flips the flag when it still has the value we checked (no double removal).
+  const { data: changed, error } = await admin.from("profiles").update({ is_active: !remove })
+    .eq("id", profileId).eq("role", "admin").eq("is_active", remove).select("id");
+  if (error) return dbError(error);
+  if (!changed?.length) return fail("This admin was changed by someone else just now. Refresh and try again.");
+  await admin.from("audit_logs").insert({
+    actor_id: myId, action: remove ? "admin_removed" : "admin_restored", entity: "profile", entity_id: profileId,
+    details: { email: target.email, name: target.full_name },
+  });
+  return ok("");
 }
 
 /** Approve (move the account to the new device; the old one is signed out) or reject a device request. */
