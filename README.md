@@ -28,6 +28,8 @@ cp .env.example .env.local        # Windows PowerShell: Copy-Item .env.example .
 
 After pulling new migrations, run `npx supabase db reset` to rebuild the local database (this wipes local data and reloads the demo seed). Restart `npm run dev` after editing `.env.local`.
 
+**Production:** merging to `main` deploys the website (Vercel) and applies new files in `supabase/migrations/` to the live database (GitHub Actions). Do not run migrations by hand in the SQL editor. Setup and details: [docs/AUTO_DEPLOY.md](docs/AUTO_DEPLOY.md).
+
 ```bash
 npm run dev               # http://localhost:3000
 ```
