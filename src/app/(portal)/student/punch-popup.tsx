@@ -100,7 +100,7 @@ export function PunchPopup({ data }: { data: PunchPopupData }) {
 
   const continueToDashboard = async () => {
     setLeaving(true);
-    try { await dismissPunchPrompt(); } catch { /* the popup still closes; it may return on the next page load */ }
+    try { await dismissPunchPrompt(view.kind === "punch" ? view.session.id : null); } catch { /* the popup still closes; it may return on the next page load */ }
     setOpen(false);
     if (pathname !== "/student") router.push("/student");
     else router.refresh();
