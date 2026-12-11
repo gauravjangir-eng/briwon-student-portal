@@ -150,10 +150,7 @@ export const examSchema = z.object({
 }).refine((v) => `${v.close_date}T${v.close_time}` > `${v.open_date}T${v.open_time}`, { message: "Must close after it opens", path: ["close_date"] });
 
 /** Seconds left on the server clock, corrected for the difference between browser and server clocks. */
-export function secondsLeft(deadlineIso: string, serverNowIso: string, loadedAtMs: number, nowMs: number) {
-  const skew = new Date(serverNowIso).getTime() - loadedAtMs;
-  return Math.max(0, Math.floor((new Date(deadlineIso).getTime() - (nowMs + skew)) / 1000));
-}
+export { secondsLeft } from "./exam-timer";
 
 // ---------- E. Digital library ----------
 export const LIBRARY_CATEGORIES = ["notes", "ebook", "slides", "template", "reference", "video", "practice", "other"] as const;

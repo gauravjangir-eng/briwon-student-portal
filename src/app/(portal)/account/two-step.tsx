@@ -5,7 +5,11 @@ import { toast } from "sonner";
 import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
-import { createClient } from "@/lib/supabase/client";
+
+/** The Supabase browser library is loaded only when someone sets up two-step sign-in. */
+async function supabaseClient() {
+  return (await import("@/lib/supabase/client")).createClient();
+}
 
 type Setup = { factorId: string; qr: string; secret: string };
 
@@ -19,7 +23,7 @@ export function TwoStepCard({ enabled, recommended }: { enabled: boolean; recomm
 
   // Leaving half-way leaves an unverified factor behind; clear old ones before starting again.
   async function clearUnverified() {
-    const supabase = createClient();
+    const supabase = await supabaseClient();
     const { data } = await supabase.auth.mfa.listFactors();
     for (const f of data?.all ?? []) if (f.status !== "verified") await supabase.auth.mfa.unenroll({ factorId: f.id });
   }
@@ -27,7 +31,7 @@ export function TwoStepCard({ enabled, recommended }: { enabled: boolean; recomm
   async function start() {
     setBusy(true); setError("");
     await clearUnverified();
-    const { data, error } = await createClient().auth.mfa.enroll({ factorType: "totp", friendlyName: `Authenticator ${new Date().toISOString().slice(0, 10)}` });
+    const { data, error } = await (await supabaseClient()).auth.mfa.enroll({ factorType: "totp", friendlyName: `Authenticator ${new Date().toISOString().slice(0, 10)}` });
     setBusy(false);
     if (error || !data) { setError(/disabled|not enabled/i.test(error?.message ?? "") ? "Two-step sign-in is not switched on for this portal yet." : "Could not start set-up. Please try again."); return; }
     setSetup({ factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
@@ -37,7 +41,7 @@ export function TwoStepCard({ enabled, recommended }: { enabled: boolean; recomm
     e.preventDefault();
     if (!setup) return;
     setBusy(true); setError("");
-    const { error } = await createClient().auth.mfa.challengeAndVerify({ factorId: setup.factorId, code: code.trim() });
+    const { error } = await (await supabaseClient()).auth.mfa.challengeAndVerify({ factorId: setup.factorId, code: code.trim() });
     setBusy(false);
     if (error) { setError("That code did not work. Try the newest code from the app."); return; }
     toast.success("Two-step sign-in is on. You will be asked for a code each time you sign in.");
@@ -48,7 +52,7 @@ export function TwoStepCard({ enabled, recommended }: { enabled: boolean; recomm
   async function turnOff() {
     if (!window.confirm("Turn off two-step sign-in? Your account will be protected by your password only.")) return;
     setBusy(true); setError("");
-    const supabase = createClient();
+    const supabase = await supabaseClient();
     const { data } = await supabase.auth.mfa.listFactors();
     for (const f of data?.all ?? []) {
       const { error } = await supabase.auth.mfa.unenroll({ factorId: f.id });
