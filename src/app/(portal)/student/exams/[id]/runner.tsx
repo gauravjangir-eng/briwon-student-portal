@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Card, CardBody } from "@/components/ui/card";
 import { ConfirmAction } from "@/components/ui/client";
 import { saveAnswer, submitExam } from "@/lib/actions/exams";
-import { secondsLeft } from "@/lib/erp-validation";
+import { secondsLeft } from "@/lib/exam-timer";
 import { cn } from "@/lib/utils";
 
 type Q = { id: string; kind: "mcq" | "descriptive"; prompt: string; options: string[] | null; marks: number; multi: boolean; selected: number[] | null; text: string | null };

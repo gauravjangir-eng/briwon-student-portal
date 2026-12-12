@@ -1,6 +1,5 @@
 "use client";
 import { useEffect } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/env";
 import { safeNextPath, type LinkError } from "@/lib/redirects";
 
@@ -30,14 +29,19 @@ export function HashSession({ next, passive = false }: { next: string; passive?:
     if (!isSupabaseConfigured) return fail("config");
 
     const target = safeNextPath(next, "/set-password");
-    let supabase;
-    try {
-      supabase = createClient();
-    } catch {
-      return fail("config");
-    }
-    supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
-      .then(({ error }) => (error ? fail("link") : window.location.replace(target)))
+    // The Supabase browser library is loaded only when the address really carries a session,
+    // so the homepage doesn't download it for every visitor.
+    import("@/lib/supabase/client")
+      .then(({ createClient }) => {
+        let supabase;
+        try {
+          supabase = createClient();
+        } catch {
+          return fail("config");
+        }
+        return supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken })
+          .then(({ error }) => (error ? fail("link") : window.location.replace(target)));
+      })
       .catch(() => fail("link"));
   }, [next, passive]);
   return null;

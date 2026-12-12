@@ -10,8 +10,7 @@ import { Button, type ButtonProps } from "./button";
 import { Field } from "./input";
 import { cn } from "@/lib/utils";
 import type { ActionResult } from "@/lib/actions/result";
-import { createClient } from "@/lib/supabase/client";
-import { UPLOADED_PREFIX, uploadPath, validateFile } from "@/lib/validation";
+import { UPLOADED_PREFIX, uploadPath, validateFile } from "@/lib/file-rules";
 
 type Action = (prev: ActionResult | null, formData: FormData) => Promise<ActionResult>;
 
@@ -29,6 +28,9 @@ const BusyContext = React.createContext<"uploading" | "saving" | null>(null);
 export async function prepareUploads(form: HTMLFormElement): Promise<{ formData: FormData } | { error: string; field: string }> {
   const formData = new FormData(form);
   const inputs = Array.from(form.querySelectorAll<HTMLInputElement>("input[type=file][data-bucket][data-folder]"));
+  // The Supabase browser library (~70 KB gzipped) is loaded only when a form actually uploads a file,
+  // so the dozens of pages that use ActionForm don't download it on every visit.
+  let supabase: ReturnType<typeof import("@/lib/supabase/client").createClient> | null = null;
   for (const input of inputs) {
     const file = input.files?.[0];
     if (!file || file.size === 0) continue;
@@ -37,7 +39,8 @@ export async function prepareUploads(form: HTMLFormElement): Promise<{ formData:
     const folder = input.dataset.folder!.replace(/\{(\w+)\}/g, (_, k: string) => String(formData.get(k) ?? ""));
     if (!folder || folder.split("/").some((part) => !part)) return { error: "Fill in the form before adding the file.", field: input.name };
     const path = uploadPath(folder, file.name, file.type);
-    const { error } = await createClient().storage.from(input.dataset.bucket!).upload(path, file, { contentType: file.type, upsert: false });
+    supabase ??= (await import("@/lib/supabase/client")).createClient();
+    const { error } = await supabase.storage.from(input.dataset.bucket!).upload(path, file, { contentType: file.type, upsert: false });
     if (error) return { error: "Upload failed. Check your connection, or you may not have permission to upload here.", field: input.name };
     formData.set(input.name, UPLOADED_PREFIX + JSON.stringify({ path, name: file.name }));
   }
