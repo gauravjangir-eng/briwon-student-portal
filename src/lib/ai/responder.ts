@@ -5,6 +5,7 @@ import { metricsSummary } from "@/lib/dashboard";
 import { attendanceSummary, currentEnrollment, eligibilityFor, pointsFor } from "@/lib/queries";
 import { academyLocalToIso, formatCurrency, formatDate, formatDateTime, formatTime, humanize, pct, todayInAcademy } from "@/lib/utils";
 import { ACADEMY_CONTACT, BUILTIN_KB, type KbAudience, type KbEntry } from "./academy-kb";
+import { BRIWON_NOTES_KB, DM_NOTES_KB } from "./dm-notes";
 import { asksDailyReport, guessCommand, attendanceDate, detectAction, draftTrainerQuestion, parseAdmission, parseAnnouncement, parseLeaveRequest, parseLeaveReview, parsePayment, parsePointsCommand, planAttendance } from "./commands";
 import { findPage } from "./navigate";
 import { asksPortalRecord, nameCandidates, namesPerson, webAnswer } from "./web-answer";
@@ -25,9 +26,9 @@ export type Reply = { text: string; proposal?: Proposal; navigate?: string };
 
 const CONTACT = `Phone: ${ACADEMY_CONTACT.phones.join(" / ")} · Email: ${ACADEMY_CONTACT.email}`;
 
-export const NOT_AVAILABLE = `Sorry, this information is not available in the Briwon Assistant yet. I only answer from the academy's own knowledge base, so I don't want to guess.
+export const NOT_AVAILABLE = `I don't have verified information about this yet. I only answer from the academy's own knowledge base, so I don't want to guess.
 
-Please contact the Academy Admin or counsellor. ${CONTACT}`;
+Please contact the Briwon Academy Admin or your assigned Mentor for confirmation. ${CONTACT}`;
 
 const GUIDE = guideEntries(PORTAL_KNOWLEDGE);
 
@@ -45,7 +46,7 @@ export async function loadKnowledge(supabase: Supabase): Promise<KbEntry[]> {
   const saved = (data ?? []).map((r) => ({
     slug: r.slug, title: r.title, keywords: r.keywords ?? [], answer: r.answer, audience: r.audience as KbAudience, isActive: r.is_active,
   }));
-  return mergeEntries([...BUILTIN_KB, ...GUIDE], saved);
+  return mergeEntries([...BUILTIN_KB, ...GUIDE, ...BRIWON_NOTES_KB, ...DM_NOTES_KB], saved);
 }
 
 /**
