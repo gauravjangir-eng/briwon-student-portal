@@ -1,8 +1,8 @@
 import { CalendarOff, Plus } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requireTrainerPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { EmptyState, PageHeader } from "@/components/ui/misc";
+import { EmptyState, InfoNote, PageHeader } from "@/components/ui/misc";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmAction, Dialog } from "@/components/ui/client";
@@ -14,7 +14,8 @@ import { StaffProfileForm } from "../../admin/staff/profile-form";
 export const metadata = { title: "My leave & profile" };
 
 export default async function MyStaffPage() {
-  const user = await requireRole("trainer");
+  const user = await requireTrainerPage();
+  const ro = user.preview; // admin preview: look, never change
   if (!user.trainerId) return <Card><EmptyState title="No mentor record is linked to this account" /></Card>;
   const supabase = await createClient();
   const [{ data: profile }, { data: leave }] = await Promise.all([
@@ -24,7 +25,8 @@ export default async function MyStaffPage() {
   return (
     <>
       <PageHeader title="My leave & profile" description="Ask for leave and keep your teaching profile up to date. Only you and the admins see this."
-        actions={<Dialog title="Ask for leave" description="An admin approves it. Classes on those days are reassigned by the admin." trigger={<Button><Plus /> Ask for leave</Button>}><LeaveForm /></Dialog>} />
+        actions={!ro && <Dialog title="Ask for leave" description="An admin approves it. Classes on those days are reassigned by the admin." trigger={<Button><Plus /> Ask for leave</Button>}><LeaveForm /></Dialog>} />
+      {ro && <div className="mb-4"><InfoNote tone="amber">Preview: only the mentor can ask for or cancel leave here. Approve leave under Staff &amp; Leave.</InfoNote></div>}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader title="My leave" />
@@ -37,7 +39,7 @@ export default async function MyStaffPage() {
                     <p className="text-sm text-muted">{l.reason}</p>
                     {l.review_note && <p className="text-xs text-muted">Admin: {l.review_note}</p>}
                   </div>
-                  {(l.status === "pending" || l.status === "approved") && <ConfirmAction action={decideLeave} fields={{ id: l.id, status: "cancelled" }} label="Cancel" title="Cancel this leave?" confirmLabel="Cancel leave" />}
+                  {!ro && (l.status === "pending" || l.status === "approved") && <ConfirmAction action={decideLeave} fields={{ id: l.id, status: "cancelled" }} label="Cancel" title="Cancel this leave?" confirmLabel="Cancel leave" />}
                 </li>
               ))}
             </ul>
@@ -45,7 +47,7 @@ export default async function MyStaffPage() {
         </Card>
         <Card>
           <CardHeader title="Teaching profile" description="Employment details are kept by the academy." />
-          <CardBody><StaffProfileForm trainerId={user.trainerId} p={profile} admin={false} /></CardBody>
+          <CardBody><fieldset disabled={ro} className="contents"><StaffProfileForm trainerId={user.trainerId} p={profile} admin={false} /></fieldset></CardBody>
         </Card>
       </div>
     </>

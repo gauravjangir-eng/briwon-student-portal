@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { FileQuestion, Library, Plus } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { previewScope, requireViewer } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { batchOptions } from "@/lib/queries";
 import { Card } from "@/components/ui/card";
@@ -16,12 +16,14 @@ import { ExamForm } from "./exam-form";
 export const metadata = { title: "Online exams" };
 
 export default async function ExamsPage({ searchParams }: { searchParams: Promise<{ batch?: string }> }) {
-  const user = await requireRole("admin", "trainer");
+  const user = await requireViewer("admin", "trainer");
   const sp = await searchParams;
   const supabase = await createClient();
   const batches = await batchOptions(supabase, user);
   let q = supabase.from("exams").select("id, title, status, opens_at, closes_at, duration_min, results_mode, results_released_at, batches(code), modules(title), exam_paper(count), exam_attempts(count)").order("opens_at", { ascending: false }).limit(100);
   if (sp.batch) q = q.eq("batch_id", sp.batch);
+  const scope = await previewScope(user); // admin preview of a mentor: their batches only
+  if (scope) q = q.in("batch_id", scope.batchIds);
   const [{ data: exams }, { data: pending }] = await Promise.all([q, supabase.from("exam_attempts").select("exam_id").eq("status", "submitted")]);
   const toGrade = (id: string) => (pending ?? []).filter((p) => p.exam_id === id).length;
   const courseIds = [...new Set(batches.map((b) => b.course_id))];

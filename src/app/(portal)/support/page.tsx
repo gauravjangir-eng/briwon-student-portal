@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { LifeBuoy, Plus } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { previewScope, requireViewer } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { pageParams, searchTerm } from "@/lib/queries";
 import { Card } from "@/components/ui/card";
@@ -20,13 +20,15 @@ type SP = { q?: string; status?: string; category?: string; mine?: string; page?
 
 
 export default async function SupportPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const user = await requireRole();
+  const user = await requireViewer();
   const sp = await searchParams;
   const supabase = await createClient();
   const staff = user.role !== "student";
   const { page, pageSize, from, to } = pageParams(sp, 25);
   let q = supabase.from("support_tickets").select("id, ticket_no, subject, category, priority, status, last_activity_at, requester_id, requester_name, assigned_to", { count: "exact" })
     .order("last_activity_at", { ascending: false }).range(from, to);
+  const scope = await ticketPreviewFilter(user);
+  if (scope) q = q.or(scope);
   if (sp.status && (TICKET_STATUSES as readonly string[]).includes(sp.status)) q = q.eq("status", sp.status);
   else if (!sp.status) q = q.neq("status", "closed");
   if (sp.category && (TICKET_CATEGORIES as readonly string[]).includes(sp.category)) q = q.eq("category", sp.category);
@@ -36,14 +38,14 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
   if (t) q = q.or(`subject.ilike.%${t}%,ticket_no.ilike.%${t}%`);
   const [{ data: tickets, count }, { data: counts }] = await Promise.all([
     q,
-    supabase.from("support_tickets").select("status"),
+    scope ? supabase.from("support_tickets").select("status").or(scope) : supabase.from("support_tickets").select("status"),
   ]);
   const n = (s: string) => (counts ?? []).filter((c) => c.status === s).length;
 
   return (
     <>
       <PageHeader title={staff ? "Support helpdesk" : "Help & support"} description={staff ? "Tickets you are allowed to handle. Students only ever see their own tickets." : "Raise a ticket and track the reply. Only you and the academy staff handling it can see it."}
-        actions={<Dialog wide title="New support ticket" description="Staff are notified at once." trigger={<Button><Plus /> New ticket</Button>}><TicketForm staff={staff} /></Dialog>} />
+        actions={!user.preview && <Dialog wide title="New support ticket" description="Staff are notified at once." trigger={<Button><Plus /> New ticket</Button>}><TicketForm staff={staff} /></Dialog>} />
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard label="Open" value={n("open")} tone="brand" />
         <StatCard label="In progress" value={n("in_progress")} tone="violet" />
@@ -80,4 +82,16 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
       </Card>
     </>
   );
+}
+
+/**
+ * Admin preview: the tickets this student or mentor can see (same rule as the database: their own,
+ * and for a mentor, assigned to them or academic/attendance tickets of students they teach).
+ */
+async function ticketPreviewFilter(user: Awaited<ReturnType<typeof requireViewer>>) {
+  const scope = await previewScope(user);
+  if (!scope) return null;
+  if (user.role === "student") return `requester_id.eq.${user.id}`;
+  const students = scope.studentIds.join(",");
+  return `requester_id.eq.${user.id},assigned_to.eq.${user.id},and(category.in.(academic,attendance),student_id.in.(${students}))`;
 }

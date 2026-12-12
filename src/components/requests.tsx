@@ -8,8 +8,11 @@ import { ConfirmAction } from "@/components/ui/client";
 import { reviewCorrection, reviewLeave } from "@/lib/actions/academics";
 import { formatDate, formatDateTime, humanize } from "@/lib/utils";
 
-export async function LeaveRequests({ supabase }: { supabase: Supa }) {
-  const { data } = await supabase.from("leave_requests").select("*, students(full_name, student_code)").order("status").order("created_at", { ascending: false }).limit(100);
+/** `studentIds`: only these students (admin previewing a mentor's panel). */
+export async function LeaveRequests({ supabase, studentIds }: { supabase: Supa; studentIds?: string[] }) {
+  let q = supabase.from("leave_requests").select("*, students(full_name, student_code)").order("status").order("created_at", { ascending: false }).limit(100);
+  if (studentIds) q = q.in("student_id", studentIds);
+  const { data } = await q;
   return (
     <Card>
       <CardHeader title="Leave requests" description="Approve or reject student leave" />
@@ -40,10 +43,12 @@ export async function LeaveRequests({ supabase }: { supabase: Supa }) {
   );
 }
 
-export async function CorrectionRequests({ supabase, canReview }: { supabase: Supa; canReview: boolean }) {
-  const { data } = await supabase.from("attendance_correction_requests")
+export async function CorrectionRequests({ supabase, canReview, studentIds }: { supabase: Supa; canReview: boolean; studentIds?: string[] }) {
+  let q = supabase.from("attendance_correction_requests")
     .select("*, students(full_name, student_code), class_sessions(title, starts_at, batches(code))")
     .order("status").order("created_at", { ascending: false }).limit(100);
+  if (studentIds) q = q.in("student_id", studentIds);
+  const { data } = await q;
   return (
     <Card>
       <CardHeader title="Attendance correction requests" description={canReview ? "Approving applies the change and records it in the attendance history." : "Corrections are approved by an admin."} />

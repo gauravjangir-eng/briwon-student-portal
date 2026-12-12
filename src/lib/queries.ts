@@ -112,3 +112,29 @@ export function placementsOf(supabase: Supa, studentId: string, preview: boolean
   return supabase.from("placements").select("id, company, job_role, status, offer_status, applied_on, offer_details, outcome, updated_at")
     .eq("student_id", studentId).order("updated_at", { ascending: false });
 }
+
+/**
+ * Admin preview of a student's exam attempts, shaped like my_exam_attempts(): marks only once the
+ * student can see them (same rule as results_visible() in the database).
+ */
+export async function previewExamAttempts(supabase: Supa, studentId: string, examId?: string) {
+  let q = supabase.from("exam_attempts")
+    .select("id, exam_id, attempt_no, status, started_at, deadline_at, submitted_at, auto_submitted, total_score, max_score, feedback, exams(results_mode, results_released_at, pass_pct)")
+    .eq("student_id", studentId).order("started_at", { ascending: false });
+  if (examId) q = q.eq("exam_id", examId);
+  const { data, error } = await q;
+  return {
+    error,
+    data: (data ?? []).map((a) => {
+      const e = (Array.isArray(a.exams) ? a.exams[0] : a.exams) as { results_mode: string; results_released_at: string | null; pass_pct: number } | null;
+      const visible = a.status === "evaluated" && !!e && (e.results_mode === "auto" || e.results_released_at !== null);
+      return {
+        attempt_id: a.id, exam_id: a.exam_id, attempt_no: a.attempt_no, status: a.status, started_at: a.started_at, deadline_at: a.deadline_at,
+        submitted_at: a.submitted_at, auto_submitted: a.auto_submitted, results_visible: visible,
+        total_score: visible ? a.total_score : null, max_score: a.max_score,
+        passed: visible && e ? Number(a.total_score) >= Number(a.max_score) * Number(e.pass_pct) / 100 : null,
+        feedback: visible ? a.feedback : null,
+      };
+    }),
+  };
+}

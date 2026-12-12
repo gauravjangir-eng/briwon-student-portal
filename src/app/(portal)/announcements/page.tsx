@@ -1,5 +1,5 @@
 import { Megaphone, Pin, Plus, Trash2 } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { previewScope, requireViewer } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { batchOptions } from "@/lib/queries";
 import { Card, CardBody } from "@/components/ui/card";
@@ -16,11 +16,18 @@ import { MarkRead } from "./mark-read";
 export const metadata = { title: "Announcements" };
 
 export default async function AnnouncementsPage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
-  const user = await requireRole();
+  const user = await requireViewer();
   const sp = await searchParams;
   const supabase = await createClient();
   const staff = user.role !== "student";
+  const scope = await previewScope(user);
   let q = supabase.from("announcements").select("*, batches(code)").order("is_pinned", { ascending: false }).order("published_at", { ascending: false }).limit(50);
+  if (scope) { // admin preview: the notices this student or mentor can see (same rule as the database)
+    const nowIso = new Date().toISOString();
+    const group = user.role === "student" ? "students" : "trainers";
+    q = q.lte("published_at", nowIso).or(`expires_at.is.null,expires_at.gt.${nowIso}`)
+      .or(`audience.eq.all,audience.eq.${group},and(audience.eq.batch,batch_id.in.(${scope.batchIds.join(",")})),created_by.eq.${user.id}`);
+  }
   if (sp.category && (NOTICE_CATEGORIES as readonly string[]).includes(sp.category)) q = q.eq("category", sp.category);
   const [{ data }, batches] = await Promise.all([q, staff ? batchOptions(supabase, user) : Promise.resolve([])]);
   const ids = (data ?? []).map((a) => a.id);
@@ -32,7 +39,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
   return (
     <>
       <PageHeader title="Announcements" description="News and updates from Briwon Academy."
-        actions={staff && (
+        actions={staff && !user.preview && (
           <Dialog wide title="New announcement" description="Everyone in the audience receives an in-app notification." trigger={<Button><Plus /> New announcement</Button>}>
             <ActionForm action={createAnnouncement} resetOnSuccess>
               <FormField label="Title" name="title" required><Input id="title" name="title" /></FormField>
@@ -59,7 +66,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
             </ActionForm>
           </Dialog>
         )} />
-      <MarkRead ids={unseen} />
+      {!user.preview && <MarkRead ids={unseen} />}
       <div className="mb-4 flex flex-wrap gap-2 text-sm">
         <a href="/announcements" className={!sp.category ? "rounded-full bg-brand-600 px-3 py-1 font-semibold text-white" : "rounded-full border border-line px-3 py-1 hover:bg-brand-50"}>All</a>
         {NOTICE_CATEGORIES.map((c) => <a key={c} href={`/announcements?category=${c}`} className={sp.category === c ? "rounded-full bg-brand-600 px-3 py-1 font-semibold text-white" : "rounded-full border border-line px-3 py-1 hover:bg-brand-50"}>{c === "batch" ? "Batch notices" : humanize(c)}</a>)}
@@ -78,7 +85,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
                       {!readByMe.has(a.id) && new Date(a.published_at).getTime() <= now && a.created_by !== user.id && <Badge tone="green">New</Badge>}
                       {(user.role === "admin" || a.created_by === user.id) && <span>· seen by {readCount(a.id)}</span>}</p>
                   </div>
-                  {(user.role === "admin" || a.created_by === user.id) && <ConfirmAction action={deleteAnnouncement} fields={{ id: a.id }} label={<Trash2 className="size-4" />} size="icon" variant="ghost" title="Delete this announcement?" confirmVariant="danger" confirmLabel="Delete" />}
+                  {!user.preview && (user.role === "admin" || a.created_by === user.id) && <ConfirmAction action={deleteAnnouncement} fields={{ id: a.id }} label={<Trash2 className="size-4" />} size="icon" variant="ghost" title="Delete this announcement?" confirmVariant="danger" confirmLabel="Delete" />}
                 </div>
                 <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{a.body}</p>
               </CardBody>

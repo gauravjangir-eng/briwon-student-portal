@@ -14,6 +14,9 @@ export const metadata: Metadata = {
   title: { default: "Briwon Academy Portal", template: "%s · Briwon Academy" },
   description: "Student management and learning portal for Briwon Academy.",
   robots: { index: false, follow: false },
+  // Home-screen app (see manifest.ts): iPhone icon and full-screen launch.
+  appleWebApp: { capable: true, title: "Briwon", statusBarStyle: "default" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = { themeColor: "#244879", width: "device-width", initialScale: 1 };

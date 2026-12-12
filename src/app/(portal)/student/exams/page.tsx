@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FileQuestion } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { previewScope, requireViewer } from "@/lib/auth";
+import { previewExamAttempts } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState, InfoNote, PageHeader } from "@/components/ui/misc";
@@ -10,11 +11,15 @@ import { formatDateTime } from "@/lib/utils";
 export const metadata = { title: "My exams" };
 
 export default async function MyExamsPage() {
-  await requireRole("student");
+  const user = await requireViewer("student");
   const supabase = await createClient();
+  // Admin preview: RLS shows an admin every exam, so keep to this student's batches and read their attempts.
+  const scope = await previewScope(user);
+  let eq = supabase.from("exams").select("id, title, opens_at, closes_at, duration_min, max_attempts, status, modules(title)").neq("status", "draft").order("opens_at", { ascending: false }).limit(100);
+  if (scope) eq = eq.in("batch_id", scope.batchIds);
   const [{ data: exams }, { data: attempts }] = await Promise.all([
-    supabase.from("exams").select("id, title, opens_at, closes_at, duration_min, max_attempts, status, modules(title)").neq("status", "draft").order("opens_at", { ascending: false }).limit(100),
-    supabase.rpc("my_exam_attempts"),
+    eq,
+    scope ? previewExamAttempts(supabase, user.studentId!) : supabase.rpc("my_exam_attempts"),
   ]);
   const now = Date.now();
   return (

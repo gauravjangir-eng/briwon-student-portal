@@ -1,5 +1,5 @@
 import { CalendarHeart, MapPin, Plus, Users, Video } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { previewScope, requireViewer } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { batchOptions } from "@/lib/queries";
 import { Card, CardBody } from "@/components/ui/card";
@@ -15,12 +15,14 @@ import { formatDate, formatDateTime, formatTime, humanize, todayInAcademy } from
 export const metadata = { title: "Events" };
 
 export default async function EventsPage({ searchParams }: { searchParams: Promise<{ past?: string }> }) {
-  const user = await requireRole();
+  const user = await requireViewer();
   const sp = await searchParams;
   const supabase = await createClient();
   const isAdmin = user.role === "admin";
   const now = new Date().toISOString();
   let q = supabase.from("academy_events").select("*, batches(code)").limit(100);
+  const scope = await previewScope(user); // admin preview: published events for their batches only
+  if (scope) q = q.neq("status", "draft").or(`batch_id.is.null,batch_id.in.(${scope.batchIds.join(",")})`);
   q = sp.past ? q.lt("ends_at", now).order("starts_at", { ascending: false }) : q.gte("ends_at", now).order("starts_at");
   const [{ data: events }, batches] = await Promise.all([q, isAdmin ? batchOptions(supabase, user) : Promise.resolve([])]);
   const ids = (events ?? []).map((e) => e.id);
@@ -88,7 +90,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
                     <p className="mt-3 flex items-center gap-1 text-sm"><Users className="size-4" />{taken} registered{e.capacity ? ` of ${e.capacity} seats` : ""}{e.registration_deadline && <span className="text-muted"> · closes {formatDateTime(e.registration_deadline)}</span>}</p>
                   )}
                   <div className="mt-4 flex flex-wrap gap-2">
-                    {e.status === "published" && e.registration_required && (registered
+                    {e.status === "published" && e.registration_required && !user.preview && (registered
                       ? <ConfirmAction action={registerForEvent} fields={{ id: e.id, cancel: "1" }} label="Cancel my registration" title="Cancel your registration?" size="md" />
                       : !closed && !full ? <ConfirmAction action={registerForEvent} fields={{ id: e.id, cancel: "0" }} label="Register" title={`Register for ${e.title}?`} size="md" variant="primary" confirmLabel="Register" />
                       : <Badge>{full ? "Full" : "Registration closed"}</Badge>)}

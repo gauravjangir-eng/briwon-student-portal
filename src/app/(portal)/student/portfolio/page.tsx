@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Eye, Plus, Sparkles } from "lucide-react";
-import { requireStudent } from "@/lib/auth";
+import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -18,7 +18,8 @@ const STATUS: Record<string, [string, "gray" | "amber" | "green" | "red"]> = {
 };
 
 export default async function MyPortfolioPage() {
-  const user = await requireStudent();
+  const user = await requireStudentPage();
+  const ro = user.preview; // admin preview: look, never change
   const supabase = await createClient();
   const [{ data: p }, { data: items }, { data: subs }, { data: student }] = await Promise.all([
     supabase.from("portfolios").select("*").eq("student_id", user.studentId).maybeSingle(),
@@ -48,12 +49,14 @@ export default async function MyPortfolioPage() {
     <>
       <PageHeader title="My portfolio" description="A public page you can share with employers. Nothing is public until you agree and the academy checks it."
         actions={p?.status === "published" && publicUrl ? <a href={`/p/${p.slug}`} target="_blank" rel="noopener"><Button variant="outline"><Eye /> View public page</Button></a> : null} />
+      {ro && <div className="mb-4"><InfoNote tone="amber">Preview: the forms are locked. Only the student can change their portfolio; review it under Portfolios.</InfoNote></div>}
       <div className="mb-4"><InfoNote>Your public page shows only what you write here, the skills you choose to show, your approved certificates and the projects you add. It never shows your e-mail, phone, address, date of birth, fees, attendance, marks or resume.</InfoNote></div>
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="About me" />
           <CardBody>
             <ActionForm action={savePortfolio} onSuccessClose={false}>
+              <fieldset disabled={ro} className="contents">
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField label="Name to show" name="display_name" required><Input id="display_name" name="display_name" maxLength={80} defaultValue={p?.display_name ?? student?.full_name ?? ""} /></FormField>
                 <FormField label="Web address" name="slug" required hint={`${env.siteUrl.replace(/^https?:\/\//, "")}/p/…`}><Input id="slug" name="slug" maxLength={40} defaultValue={p?.slug ?? suggested} /></FormField>
@@ -65,7 +68,8 @@ export default async function MyPortfolioPage() {
                 <label className="flex items-center gap-2"><input type="checkbox" name="show_certificates" defaultChecked={p?.show_certificates ?? true} className="size-4 accent-brand-700" /> Show approved certificates</label>
                 <label className="flex items-center gap-2"><input type="checkbox" name="show_projects" defaultChecked={p?.show_projects ?? true} className="size-4 accent-brand-700" /> Show projects</label>
               </div>
-              <div className="flex justify-end"><SubmitButton>{p ? "Save" : "Create portfolio"}</SubmitButton></div>
+              {!ro && <div className="flex justify-end"><SubmitButton>{p ? "Save" : "Create portfolio"}</SubmitButton></div>}
+              </fieldset>
             </ActionForm>
           </CardBody>
         </Card>
@@ -74,6 +78,8 @@ export default async function MyPortfolioPage() {
           <CardBody className="space-y-3 text-sm">
             {!p ? <p className="text-muted">Save “About me” first.</p> : p.status === "hidden" ? (
               <p>The academy hid this page{p.review_note ? `: ${p.review_note}` : "."} Contact support to discuss it.</p>
+            ) : p.status === "private" && ro ? (
+              <p className="text-muted">Private. Only the student can ask to make it public.</p>
             ) : p.status === "private" ? (
               <>
                 {p.review_note && <InfoNote tone="amber">Needs changes: {p.review_note}</InfoNote>}
@@ -88,7 +94,7 @@ export default async function MyPortfolioPage() {
               <>
                 <p>{p.status === "published" ? <>Public at <a className="break-all font-semibold text-brand-700 underline" href={`/p/${p.slug}`} target="_blank" rel="noopener">{publicUrl}</a></> : "The academy is checking your page. It becomes public after that."}</p>
                 {p.consent_at && <p className="text-xs text-muted">You agreed on {new Date(p.consent_at).toLocaleDateString("en-IN")}.</p>}
-                <ConfirmAction action={setPortfolioVisibility} fields={{ action: "withdraw" }} label="Make private" title="Make your portfolio private?" description="The public page stops working immediately. Your content is kept." confirmLabel="Make private" />
+                {!ro && <ConfirmAction action={setPortfolioVisibility} fields={{ action: "withdraw" }} label="Make private" title="Make your portfolio private?" description="The public page stops working immediately. Your content is kept." confirmLabel="Make private" />}
               </>
             )}
             <p className="text-xs text-muted">Changing anything on a public page sends it for a quick check again.</p>
@@ -96,7 +102,7 @@ export default async function MyPortfolioPage() {
         </Card>
       </div>
       <Card className="mt-4">
-        <CardHeader title="Projects and work" action={p && (
+        <CardHeader title="Projects and work" action={p && !ro && (
           <Dialog title="Add a project" trigger={<Button size="sm"><Plus /> Add</Button>}>{itemForm()}</Dialog>
         )} />
         {!items?.length ? <EmptyState icon={Sparkles} title="No projects yet" description={p ? "Add the work you are proud of." : "Create your portfolio first."} /> : (
@@ -108,10 +114,10 @@ export default async function MyPortfolioPage() {
                   {it.description && <p className="mt-1 text-sm text-muted">{it.description}</p>}
                   {it.link && <Link href={it.link} target="_blank" rel="noopener" className="text-sm text-brand-700 hover:underline">{it.link}</Link>}
                 </div>
-                <div className="flex gap-2">
+                {!ro && <div className="flex gap-2">
                   <Dialog title="Edit project" trigger={<Button size="sm" variant="outline">Edit</Button>}>{itemForm(it)}</Dialog>
                   <ConfirmAction action={deletePortfolioItem} fields={{ id: it.id }} label="Remove" title="Remove this project?" confirmVariant="danger" confirmLabel="Remove" />
-                </div>
+                </div>}
               </li>
             ))}
           </ul>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { OpenPanelIcon } from "@/app/(portal)/admin/panels/open-panel-button";
 import { Download, UserPlus, Users } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { previewScope, requireViewer } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { batchOptions, courseOptions, pageParams, searchTerm } from "@/lib/queries";
 import { Card } from "@/components/ui/card";
@@ -19,7 +19,7 @@ export const metadata = { title: "Students" };
 type SP = { q?: string; status?: string; course?: string; batch?: string; page?: string; archived?: string };
 
 export default async function StudentsPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const user = await requireRole("admin", "trainer");
+  const user = await requireViewer("admin", "trainer");
   const sp = await searchParams;
   const supabase = await createClient();
   const { page, pageSize, from, to } = pageParams(sp);
@@ -33,6 +33,8 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     .range(from, to);
   q = sp.archived === "1" ? q.not("archived_at", "is", null) : q.is("archived_at", null);
   if (sp.status) q = q.eq("status", sp.status);
+  const scope = await previewScope(user); // admin preview of a mentor: the students they teach
+  if (scope) q = q.in("id", scope.studentIds);
   if (sp.course) q = q.eq("enrollments.course_id", sp.course);
   if (sp.batch) q = q.eq("enrollments.batch_id", sp.batch);
   const t = searchTerm(sp.q);

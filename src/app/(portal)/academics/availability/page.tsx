@@ -1,5 +1,5 @@
 import { Clock, Plus, Trash2 } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requireViewer } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, InfoNote, PageHeader } from "@/components/ui/misc";
@@ -13,7 +13,7 @@ import { WEEKDAYS } from "@/lib/erp-validation";
 export const metadata = { title: "Mentor availability" };
 
 export default async function AvailabilityPage({ searchParams }: { searchParams: Promise<{ trainer?: string }> }) {
-  const user = await requireRole("admin", "trainer");
+  const user = await requireViewer("admin", "trainer");
   const sp = await searchParams;
   const supabase = await createClient();
   const isAdmin = user.role === "admin";
