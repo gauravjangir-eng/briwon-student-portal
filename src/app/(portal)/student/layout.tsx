@@ -3,7 +3,7 @@ import { requireStudentPage } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { currentEnrollment, settings } from "@/lib/queries";
 import { loadTodayAttendance } from "@/lib/today-attendance";
-import { PUNCH_PROMPT_COOKIE } from "@/lib/punch";
+import { PUNCH_PROMPT_COOKIE, PUNCH_SKIP_COOKIE, shouldAutoPrompt } from "@/lib/punch";
 import { PunchPopup, type PunchPopupData } from "./punch-popup";
 
 // Role check for the whole section. It runs before the page streams, so a wrong-role
@@ -11,11 +11,16 @@ import { PunchPopup, type PunchPopupData } from "./punch-popup";
 // Each page still checks its own access as well.
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const user = await requireStudentPage();
-  // Right after a student signs in: the attendance punch popup comes first, over whatever page they land on.
+  // The attendance punch popup comes first, over whatever page the student lands on:
+  //  - right after signing in, always (it shows today's status even when there is nothing to punch), and
+  //  - whenever they open the portal while a class is open for check-in that they have not punched in to,
+  //    even if they stayed signed in from an earlier day (unless they already closed it for that class).
   // Never for an admin previewing the student panel (they are not the student), never for mentors.
-  const prompt = !user.preview && user.role === "student" && (await cookies()).get(PUNCH_PROMPT_COOKIE)?.value === "1";
-  const data = prompt ? await loadPunchPopup(user.studentId) : null;
-  return <>{children}{data && <PunchPopup data={data} />}</>;
+  if (user.preview || user.role !== "student") return <>{children}</>;
+  const jar = await cookies();
+  const data = await loadPunchPopup(user.studentId);
+  const show = jar.get(PUNCH_PROMPT_COOKIE)?.value === "1" || shouldAutoPrompt(data.sessions, jar.get(PUNCH_SKIP_COOKIE)?.value);
+  return <>{children}{show && <PunchPopup data={data} />}</>;
 }
 
 async function loadPunchPopup(studentId: string): Promise<PunchPopupData> {

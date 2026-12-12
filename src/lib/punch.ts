@@ -3,6 +3,22 @@ import type { TodaySession } from "@/app/(portal)/student/today-attendance";
 /** Set when a student signs in; the attendance punch popup shows until they press "Continue to Dashboard". */
 export const PUNCH_PROMPT_COOKIE = "briwon_punch_prompt";
 
+/**
+ * The class whose popup the student closed with "Continue to Dashboard" without punching in.
+ * The popup does not open by itself again for that class; it does for the next one.
+ */
+export const PUNCH_SKIP_COOKIE = "briwon_punch_skip";
+
+/**
+ * Whenever a student opens the portal (even if they stayed signed in from an earlier day) and a class
+ * is open for check-in that they have not punched in to yet, the popup opens by itself.
+ * Not again for a class they already closed the popup for.
+ */
+export function shouldAutoPrompt(sessions: TodaySession[], skippedSessionId: string | null | undefined): boolean {
+  const view = punchViewFor(sessions);
+  return view.kind === "punch" && view.session.id !== skippedSessionId;
+}
+
 export type PunchView =
   /** Check-in is open for this class and the student has not punched in yet */
   | { kind: "punch"; session: TodaySession }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { punchViewFor } from "./punch";
+import { punchViewFor, shouldAutoPrompt } from "./punch";
 import type { TodaySession } from "@/app/(portal)/student/today-attendance";
 
 const s = (id: string, window: TodaySession["window"], mine: TodaySession["mine"] = null): TodaySession => ({
@@ -35,5 +35,22 @@ describe("punchViewFor", () => {
   });
   it("class over and not marked: closed", () => {
     expect(punchViewFor([s("a", "ended")]).kind).toBe("closed");
+  });
+});
+
+describe("shouldAutoPrompt (popup on opening the portal)", () => {
+  it("class open and not punched: popup opens", () => {
+    expect(shouldAutoPrompt([s("a", "open")], undefined)).toBe(true);
+  });
+  it("already punched in: no popup", () => {
+    expect(shouldAutoPrompt([s("a", "open", { status: "present", check_in_at: null })], undefined)).toBe(false);
+  });
+  it("no class open right now: no popup", () => {
+    expect(shouldAutoPrompt([s("a", "upcoming")], undefined)).toBe(false);
+    expect(shouldAutoPrompt([], undefined)).toBe(false);
+  });
+  it("closed for this class: not again for it, but yes for the next class", () => {
+    expect(shouldAutoPrompt([s("a", "open")], "a")).toBe(false);
+    expect(shouldAutoPrompt([s("a", "ended"), s("b", "open")], "a")).toBe(true);
   });
 });

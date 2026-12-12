@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { requireStudent } from "@/lib/auth";
 import { cookies, headers } from "next/headers";
-import { PUNCH_PROMPT_COOKIE } from "@/lib/punch";
+import { PUNCH_PROMPT_COOKIE, PUNCH_SKIP_COOKIE } from "@/lib/punch";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { clientIpFromHeaders } from "@/lib/network";
@@ -65,9 +65,16 @@ async function existingPunch(studentId: string, sessionId: string, message: stri
   return { ok: false, message, data: { code: "duplicate", status: saved?.status ?? null, check_in_at: saved?.check_in_at ?? null } };
 }
 
-/** "Continue to Dashboard" in the punch popup: stop showing it until the next sign-in. */
-export async function dismissPunchPrompt(): Promise<void> {
-  (await cookies()).delete(PUNCH_PROMPT_COOKIE);
+/**
+ * "Continue to Dashboard" in the punch popup: stop showing it until the next sign-in, and do not open it
+ * by itself again for the class it was offering (sessionId). It still opens for the next class.
+ */
+export async function dismissPunchPrompt(sessionId?: string | null): Promise<void> {
+  const jar = await cookies();
+  jar.delete(PUNCH_PROMPT_COOKIE);
+  if (sessionId && z.guid().safeParse(sessionId).success) {
+    jar.set(PUNCH_SKIP_COOKIE, sessionId, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 18 * 3600 });
+  }
 }
 
 export async function submitAssignment(_: Prev, formData: FormData): Promise<ActionResult> {
