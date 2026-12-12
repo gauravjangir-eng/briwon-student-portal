@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { CheckCircle2, XCircle } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { previewScope, requireViewer } from "@/lib/auth";
+import { previewExamAttempts } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { DescriptionList, InfoNote, PageHeader } from "@/components/ui/misc";
@@ -14,13 +15,17 @@ export const metadata = { title: "Exam" };
 type ResultQ = { prompt: string; kind: string; options: string[] | null; correct: number[] | null; selected: number[] | null; text: string | null; marks: number; scored: number; feedback: string | null; explanation: string | null };
 
 export default async function StudentExamPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ attempt?: string }> }) {
-  await requireRole("student");
+  const user = await requireViewer("student");
   const { id } = await params;
   const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const supabase = await createClient();
-  const { data: e } = await supabase.from("exams").select("id, title, instructions, opens_at, closes_at, duration_min, max_attempts, pass_pct, status, modules(title)").eq("id", id).maybeSingle();
+  const scope = await previewScope(user);
+  let eq = supabase.from("exams").select("id, title, instructions, opens_at, closes_at, duration_min, max_attempts, pass_pct, status, modules(title)").eq("id", id).neq("status", "draft");
+  if (scope) eq = eq.in("batch_id", scope.batchIds);
+  const { data: e } = await eq.maybeSingle();
   if (!e) notFound();
+  if (scope) return <PreviewExam exam={e} attempts={(await previewExamAttempts(supabase, user.studentId!, id)).data} />;
   let { data: attempts } = await supabase.rpc("my_exam_attempts", { p_exam: id });
   const expired = (attempts ?? []).find((a) => a.status === "in_progress" && new Date(a.deadline_at).getTime() + 15_000 <= Date.now());
   if (expired) { // time ran out while the page was closed: submit it now with the saved answers
@@ -86,6 +91,39 @@ export default async function StudentExamPage({ params, searchParams }: { params
               </CardBody>
             </Card>
           )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Admin preview: the exam as the student sees it, with their attempts and scores. Nothing can be started. */
+function PreviewExam({ exam: e, attempts }: {
+  exam: { title: string; instructions: string | null; opens_at: string; closes_at: string; duration_min: number; max_attempts: number; pass_pct: number; modules: { title: string } | null };
+  attempts: { attempt_id: string; attempt_no: number; status: string; submitted_at: string | null; auto_submitted: boolean; results_visible: boolean; total_score: number | null; max_score: number | null; passed: boolean | null }[];
+}) {
+  return (
+    <>
+      <PageHeader back={{ href: "/student/exams", label: "My exams" }} title={e.title} description={e.modules?.title ?? "Course test"} />
+      <div className="mb-4"><InfoNote>Preview: only the student can start this exam. Full answers are on the exam&apos;s marking page under Online Exams.</InfoNote></div>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card>
+          <CardHeader title="About this exam" />
+          <CardBody>
+            <DescriptionList cols={1} items={[["Duration", `${e.duration_min} minutes`], ["Opens", formatDateTime(e.opens_at)], ["Closes", formatDateTime(e.closes_at)], ["Attempts", `${attempts.length} of ${e.max_attempts} used`], ["Pass mark", `${e.pass_pct}%`]]} />
+            {e.instructions && <p className="mt-3 whitespace-pre-wrap text-sm">{e.instructions}</p>}
+          </CardBody>
+        </Card>
+        <div className="space-y-4 lg:col-span-2">
+          {!attempts.length && <Card><CardBody className="text-sm text-muted">No attempts yet.</CardBody></Card>}
+          {attempts.map((a) => (
+            <Card key={a.attempt_id}>
+              <CardBody className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span>Attempt {a.attempt_no} · {a.status === "in_progress" ? "in progress" : `submitted ${a.submitted_at ? formatDateTime(a.submitted_at) : "—"}`}{a.auto_submitted && <Badge tone="amber" className="ml-2">Time ran out</Badge>}</span>
+                {a.results_visible ? <Badge tone={a.passed ? "green" : "red"}>{a.total_score} / {a.max_score} · {a.passed ? "Passed" : "Not passed"}</Badge> : a.status === "in_progress" ? <Badge tone="amber">In progress</Badge> : <Badge tone="violet">Waiting for marks</Badge>}
+              </CardBody>
+            </Card>
+          ))}
         </div>
       </div>
     </>

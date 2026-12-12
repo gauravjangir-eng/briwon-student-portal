@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Plane, Plus } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requireViewer } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Card } from "@/components/ui/card";
 import { EmptyState, PageHeader, Progress } from "@/components/ui/misc";
@@ -15,11 +15,13 @@ import { formatDate } from "@/lib/utils";
 export const metadata = { title: "Internships" };
 
 export default async function InternshipsPage() {
-  const user = await requireRole("admin", "trainer");
+  const user = await requireViewer("admin", "trainer");
   const supabase = await createClient();
   const isAdmin = user.role === "admin";
   const [{ data }, students, trainers] = await Promise.all([
-    supabase.from("internships").select("*, students(full_name, student_code), trainers(full_name), internship_reports(status)").order("start_date", { ascending: false }),
+    // Admin preview of a mentor: the internships they mentor.
+    user.preview ? supabase.from("internships").select("*, students(full_name, student_code), trainers(full_name), internship_reports(status)").eq("mentor_id", user.trainerId ?? "00000000-0000-0000-0000-000000000000").order("start_date", { ascending: false })
+      : supabase.from("internships").select("*, students(full_name, student_code), trainers(full_name), internship_reports(status)").order("start_date", { ascending: false }),
     isAdmin ? supabase.from("students").select("id, full_name, student_code").is("archived_at", null).order("full_name") : Promise.resolve({ data: [] }),
     isAdmin ? supabase.from("trainers").select("id, full_name").eq("status", "active").order("full_name") : Promise.resolve({ data: [] }),
   ]);

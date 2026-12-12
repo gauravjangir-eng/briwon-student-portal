@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Coins } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { previewScope, requireViewer } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { pageParams, pointsFor, searchTerm } from "@/lib/queries";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -16,7 +16,7 @@ export const metadata = { title: "Student points" };
 type SP = { q?: string; page?: string; student?: string };
 
 export default async function PointsPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const user = await requireRole("admin", "trainer");
+  const user = await requireViewer("admin", "trainer");
   const isAdmin = user.role === "admin";
   const sp = await searchParams;
   const supabase = await createClient();
@@ -24,12 +24,14 @@ export default async function PointsPage({ searchParams }: { searchParams: Promi
 
   // Students the user may see (RLS: admin all, trainer their batches)
   let q = supabase.from("students").select("id, full_name, student_code", { count: "exact" }).is("archived_at", null).order("full_name").range(from, to);
+  const scope = await previewScope(user); // admin preview of a mentor: the students they teach
+  if (scope) q = q.in("id", scope.studentIds);
   const term = searchTerm(sp.q);
   if (term) q = q.or(`full_name.ilike.%${term}%,student_code.ilike.%${term}%`);
   const [{ data: students, count }, { data: rule }, { data: myRequests }] = await Promise.all([
     q,
     supabase.from("points_rules").select("points, enabled").eq("key", "behaviour_bonus").single(),
-    isAdmin ? Promise.resolve({ data: [] }) : supabase.from("points_requests").select("id, points, reason, status, review_note, created_at, students(full_name)").order("created_at", { ascending: false }).limit(10),
+    isAdmin ? Promise.resolve({ data: [] }) : supabase.from("points_requests").select("id, points, reason, status, review_note, created_at, students(full_name)").eq("requested_by", user.id).order("created_at", { ascending: false }).limit(10),
   ]);
   const ids = (students ?? []).map((s) => s.id);
   const { data: sums } = ids.length ? await supabase.from("student_points_summary").select("student_id, balance, earned, deducted").in("student_id", ids) : { data: [] };

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { ExternalLink, FileText, Library, Plus } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { previewScope, requireViewer } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { pageParams, searchTerm } from "@/lib/queries";
 import { Card } from "@/components/ui/card";
@@ -18,7 +18,7 @@ import { libraryOptions } from "./options";
 export const metadata = { title: "Library" };
 
 export default async function LibraryPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const user = await requireRole();
+  const user = await requireViewer();
   const sp = await searchParams;
   const supabase = await createClient();
   const staff = user.role !== "student";
@@ -26,6 +26,12 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
   const { from, to, page, pageSize } = pageParams(sp, 24);
 
   let q = supabase.from("library_items").select("id, title, description, category, source, status, tags, version, download_count, updated_at, course_id, courses(code), modules(title), batches(code), uploaded_by_name", { count: "exact" });
+  const scope = await previewScope(user);
+  if (scope) { // admin preview: what this student or mentor may open (same rule as can_see_library_item)
+    const courses = scope.courseIds.join(","), batchIds = scope.batchIds.join(",");
+    if (user.role === "student") q = q.eq("status", "published").or(`course_id.is.null,course_id.in.(${courses})`).or(`batch_id.is.null,batch_id.in.(${batchIds})`);
+    else q = q.or(`uploaded_by.eq.${user.id},and(status.eq.published,or(course_id.is.null,course_id.in.(${courses})))`);
+  }
   const term = searchTerm(sp.q);
   if (term) q = q.or(`title.ilike.%${term}%,description.ilike.%${term}%`);
   if (sp.category && (LIBRARY_CATEGORIES as readonly string[]).includes(sp.category)) q = q.eq("category", sp.category);
@@ -35,14 +41,14 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
   else if (staff && !sp.status) q = q.neq("status", "archived");
   const [{ data: items, count }, opts, { count: pending }] = await Promise.all([
     q.order("updated_at", { ascending: false }).range(from, to),
-    staff ? libraryOptions(supabase, user) : supabase.from("courses").select("id, code, name").then(({ data }) => ({ courses: (data ?? []).map((c) => ({ id: c.id, label: `${c.code} · ${c.name}` })), modules: [], batches: [] })),
+    staff ? libraryOptions(supabase, user) : (scope ? supabase.from("courses").select("id, code, name").in("id", scope.courseIds) : supabase.from("courses").select("id, code, name")).then(({ data }) => ({ courses: (data ?? []).map((c) => ({ id: c.id, label: `${c.code} · ${c.name}` })), modules: [], batches: [] })),
     isAdmin ? supabase.from("library_items").select("id", { count: "exact", head: true }).eq("status", "pending_approval") : Promise.resolve({ count: 0 }),
   ]);
 
   return (
     <>
       <PageHeader title="Library" description={staff ? "Notes, e-books, slides, templates and links for your courses. Files are private: only people allowed to see an item can open it, and every open is logged." : "Notes, e-books, slides, templates and links for your course."}
-        actions={staff && (
+        actions={staff && !user.preview && (
           <Dialog wide title="Add to library" description={isAdmin ? "Publish now, or save a draft." : "An admin approves items before students can see them."} trigger={<Button><Plus /> Add item</Button>}>
             <LibraryItemForm id={randomUUID()} isAdmin={isAdmin} {...opts} />
           </Dialog>

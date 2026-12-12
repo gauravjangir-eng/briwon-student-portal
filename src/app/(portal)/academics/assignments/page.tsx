@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ClipboardList, Plus } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { previewScope, requireViewer } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { batchOptions } from "@/lib/queries";
 import { Card } from "@/components/ui/card";
@@ -16,7 +16,7 @@ import { AssignmentForm } from "./assignment-form";
 export const metadata = { title: "Assignments" };
 
 export default async function AssignmentsPage({ searchParams }: { searchParams: Promise<{ q?: string; batch?: string; status?: string; new?: string }> }) {
-  const user = await requireRole("admin", "trainer");
+  const user = await requireViewer("admin", "trainer");
   const sp = await searchParams;
   const supabase = await createClient();
   const batches = await batchOptions(supabase, user);
@@ -25,6 +25,8 @@ export default async function AssignmentsPage({ searchParams }: { searchParams: 
 
   let q = supabase.from("assignments").select("id, title, deadline, max_marks, is_required, status, batch_id, batches(code), submissions(status)").order("deadline", { ascending: false });
   if (sp.batch) q = q.eq("batch_id", sp.batch);
+  const scope = await previewScope(user); // admin preview of a mentor: their batches only
+  if (scope) q = q.in("batch_id", scope.batchIds);
   if (sp.status) q = q.eq("status", sp.status);
   if (sp.q) q = q.ilike("title", `%${sp.q.replace(/[%,()]/g, "")}%`);
   const { data } = await q;

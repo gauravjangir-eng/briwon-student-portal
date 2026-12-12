@@ -113,7 +113,7 @@ export async function requireStudent() {
 
 /** Cookie holding "student:<id>" or "trainer:<id>" while an admin previews that panel. */
 export const PANEL_VIEW_COOKIE = "briwon_panel_view";
-export type PanelView = { kind: "student" | "trainer"; id: string; name: string; code: string | null };
+export type PanelView = { kind: "student" | "trainer"; id: string; name: string; code: string | null; profileId: string | null };
 
 /**
  * The panel an admin is previewing, or null. Only ever honoured for a signed-in admin, and only for
@@ -129,11 +129,11 @@ export const getPanelView = cache(async (): Promise<PanelView | null> => {
   const id = m[2]!;
   const supabase = await createClient();
   if (kind === "student") {
-    const { data } = await supabase.from("students").select("full_name, student_code").eq("id", id).maybeSingle();
-    return data ? { kind, id, name: data.full_name, code: data.student_code } : null;
+    const { data } = await supabase.from("students").select("full_name, student_code, profile_id").eq("id", id).maybeSingle();
+    return data ? { kind, id, name: data.full_name, code: data.student_code, profileId: data.profile_id } : null;
   }
-  const { data } = await supabase.from("trainers").select("full_name, trainer_code").eq("id", id).maybeSingle();
-  return data ? { kind, id, name: data.full_name, code: data.trainer_code } : null;
+  const { data } = await supabase.from("trainers").select("full_name, trainer_code, profile_id").eq("id", id).maybeSingle();
+  return data ? { kind, id, name: data.full_name, code: data.trainer_code, profileId: data.profile_id } : null;
 });
 
 /** Student pages: the signed-in student, or the student an admin is previewing (read-only). */
@@ -148,4 +148,57 @@ export async function requireTrainerPage(): Promise<CurrentUser & { preview: boo
   const view = await getPanelView();
   if (view?.kind === "trainer") return { ...(await requireRole("admin")), fullName: view.name, trainerId: view.id, preview: true };
   return { ...(await requireRole("trainer")), preview: false };
+}
+
+/** Profile id used while previewing someone who has no login yet: matches nobody's rows. */
+const NO_PROFILE = "00000000-0000-0000-0000-000000000000";
+
+export type Viewer = CurrentUser & { preview: boolean };
+
+/**
+ * Pages shared by several roles (notice board, calendar, library, support, academics …).
+ * Normally the signed-in user. While an admin previews a student's or mentor's panel, it is that
+ * person instead: their role, ids and profile id, so the page shows their view. Data the database
+ * would only filter for them (RLS lets an admin read everything) must be filtered by the page with
+ * `previewScope`. Server actions keep their own role checks, so the preview stays read-only.
+ */
+export async function requireViewer(...roles: Role[]): Promise<Viewer> {
+  const view = await getPanelView();
+  if (!view) return { ...(await requireRole(...roles)), preview: false };
+  const admin = await requireRole("admin");
+  if (roles.length && !roles.includes(view.kind)) redirect(homeFor(view.kind));
+  return {
+    ...admin,
+    id: view.profileId ?? NO_PROFILE,
+    role: view.kind,
+    fullName: view.name,
+    studentId: view.kind === "student" ? view.id : null,
+    trainerId: view.kind === "trainer" ? view.id : null,
+    preview: true,
+  };
+}
+
+/**
+ * The batches the previewed person belongs to (student: active or completed enrollments; mentor:
+ * assigned batches), or null when not previewing (the database already filters for the real user).
+ */
+export async function previewScope(user: Viewer): Promise<{ batchIds: string[]; courseIds: string[]; studentIds: string[] } | null> {
+  if (!user.preview) return null;
+  const supabase = await createClient();
+  const none = "00000000-0000-0000-0000-000000000000";
+  const { data } = user.role === "student"
+    ? await supabase.from("enrollments").select("batch_id, batches(course_id)").eq("student_id", user.studentId ?? none).in("status", ["active", "completed"])
+    : await supabase.from("batch_trainers").select("batch_id, batches(course_id)").eq("trainer_id", user.trainerId ?? none);
+  const rows = (data ?? []) as { batch_id: string; batches: { course_id: string } | { course_id: string }[] | null }[];
+  const course = (b: (typeof rows)[number]["batches"]) => (Array.isArray(b) ? b[0]?.course_id : b?.course_id);
+  const batchIds = [...new Set(rows.map((r) => r.batch_id))].concat(none);
+  // Mentor: the students they teach (anyone enrolled in one of their batches); student: themselves.
+  const { data: taught } = user.role === "trainer"
+    ? await supabase.from("enrollments").select("student_id").in("batch_id", batchIds)
+    : { data: [{ student_id: user.studentId ?? none }] };
+  return {
+    batchIds,
+    courseIds: [...new Set(rows.map((r) => course(r.batches)).filter((c): c is string => !!c))].concat(none),
+    studentIds: [...new Set((taught ?? []).map((t) => t.student_id))].concat(none),
+  };
 }

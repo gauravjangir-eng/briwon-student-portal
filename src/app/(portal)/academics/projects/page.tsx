@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { FolderKanban, Plus } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { previewScope, requireViewer } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { batchOptions, batchTrainers } from "@/lib/queries";
 import { Card } from "@/components/ui/card";
@@ -16,13 +16,15 @@ import { ProjectForm } from "./project-form";
 export const metadata = { title: "Projects" };
 
 export default async function ProjectsPage({ searchParams }: { searchParams: Promise<{ batch?: string }> }) {
-  const user = await requireRole("admin", "trainer");
+  const user = await requireViewer("admin", "trainer");
   const sp = await searchParams;
   const supabase = await createClient();
   const batches = await batchOptions(supabase, user);
   const mentors = await batchTrainers(supabase, batches.map((b) => b.id));
   let q = supabase.from("projects").select("*, batches(code), project_submissions(status, presentation_status)").order("batch_id").order("kind", { ascending: false }).order("sequence");
   if (sp.batch) q = q.eq("batch_id", sp.batch);
+  const scope = await previewScope(user); // admin preview of a mentor: their batches only
+  if (scope) q = q.in("batch_id", scope.batchIds);
   const { data } = await q;
   return (
     <>

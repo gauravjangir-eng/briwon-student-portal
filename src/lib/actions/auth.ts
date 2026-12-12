@@ -15,6 +15,8 @@ import { currentDevice } from "@/lib/device-server";
 import { generatePassword } from "@/lib/generated-password";
 import { sendResetEmail } from "@/lib/invites";
 import { logSecurityEvent } from "@/lib/security-log";
+import { loginLocked } from "@/lib/login-lock";
+import { LOCKED_MESSAGE } from "@/lib/login-lock-rule";
 
 const NOT_CONFIGURED = "The portal is not connected to Supabase yet. Please contact the academy office.";
 
@@ -58,6 +60,9 @@ export async function signIn(_: ActionResult | null, formData: FormData): Promis
     if (who.error === BAD_LOGIN) await logSecurityEvent("login_failed", { login: parsed.data.login, details: { reason: "unknown login" } });
     return fail(who.error);
   }
+  // Too many wrong passwords for this account: pause it (stops password guessing). Not even tried,
+  // so a correct guess during the pause is not revealed either.
+  if (await loginLocked(who.email)) return fail(LOCKED_MESSAGE);
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email: who.email, password: parsed.data.password });
   if (error || !data.user) {

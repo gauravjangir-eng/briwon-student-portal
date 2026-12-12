@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { Download, ExternalLink, Upload } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requireViewer } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { DescriptionList, EmptyState, InfoNote, PageHeader } from "@/components/ui/misc";
@@ -19,7 +19,7 @@ export const metadata = { title: "Library item" };
 const kb = (n: number | null) => (n == null ? "—" : n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 export default async function LibraryItemPage({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requireRole();
+  const user = await requireViewer();
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const supabase = await createClient();

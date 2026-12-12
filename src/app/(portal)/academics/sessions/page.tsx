@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CalendarCheck, Plus } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { requireViewer } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { batchOptions, pageParams } from "@/lib/queries";
 import { Card } from "@/components/ui/card";
@@ -18,7 +18,7 @@ export const metadata = { title: "Sessions & attendance" };
 type SP = { batch?: string; when?: string; page?: string; date?: string };
 
 export default async function SessionsPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const user = await requireRole("admin", "trainer");
+  const user = await requireViewer("admin", "trainer");
   const sp = await searchParams;
   const supabase = await createClient();
   const batches = await batchOptions(supabase, user);

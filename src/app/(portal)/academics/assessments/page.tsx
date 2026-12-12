@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { FileText, Plus } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { previewScope, requireViewer } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { batchOptions, settings } from "@/lib/queries";
 import { Card } from "@/components/ui/card";
@@ -15,11 +15,14 @@ import { AssessmentForm } from "./assessment-form";
 export const metadata = { title: "Assessments" };
 
 export default async function AssessmentsPage() {
-  const user = await requireRole("admin", "trainer");
+  const user = await requireViewer("admin", "trainer");
   const supabase = await createClient();
   const [batches, st, { data }] = await Promise.all([
     batchOptions(supabase, user), settings(supabase),
-    supabase.from("assessments").select("*, batches(code), trainers(full_name), assessment_results(score)").order("assessment_date", { ascending: false }),
+    previewScope(user).then((scope) => { // admin preview of a mentor: their batches only
+      const q = supabase.from("assessments").select("*, batches(code), trainers(full_name), assessment_results(score)").order("assessment_date", { ascending: false });
+      return scope ? q.in("batch_id", scope.batchIds) : q;
+    }),
   ]);
   return (
     <>

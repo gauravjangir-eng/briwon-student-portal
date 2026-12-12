@@ -1,4 +1,5 @@
 import "server-only";
+import { logSecurityEvent } from "@/lib/security-log";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
@@ -174,6 +175,8 @@ export async function createLoginNow(email: string, fullName: string, who: Who =
       console.error("[login now] update", upErr.code ?? upErr.name);
       return fail("Could not set the password on the existing account. Please try again.");
     }
+    // A new password from the admin also lifts a "too many wrong passwords" pause (see login-lock.ts).
+    await logSecurityEvent("password_changed", { profileId: profile.id, details: { by: "admin" } });
     userId = profile.id;
   } else {
     console.error("[login now] create", error?.code ?? error?.name);

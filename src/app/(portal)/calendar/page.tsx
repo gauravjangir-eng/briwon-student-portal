@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { previewScope, requireViewer } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { batchOptions } from "@/lib/queries";
 import { Card, CardBody } from "@/components/ui/card";
@@ -15,7 +15,7 @@ type SP = { month?: string; batch?: string };
 type Item = { id: string; day: string; label: string; time?: string; tone: "class" | "cancelled" | "holiday" | "event"; href?: string };
 
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const user = await requireRole();
+  const user = await requireViewer();
   const sp = await searchParams;
   const supabase = await createClient();
   const today = todayInAcademy();
@@ -24,16 +24,20 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const from = new Date(`${days[0]}T00:00:00+05:30`).toISOString();
   const to = new Date(`${days[41]}T23:59:59+05:30`).toISOString();
   const staff = user.role !== "student";
-  const batches = staff ? await batchOptions(supabase, user) : [];
+  const [batches, scope] = await Promise.all([staff ? batchOptions(supabase, user) : Promise.resolve([]), previewScope(user)]);
+  const inScope = scope ? `batch_id.is.null,batch_id.in.(${scope.batchIds.join(",")})` : null; // admin preview: their batches only
 
   let sq = supabase.from("class_sessions").select("id, title, starts_at, ends_at, status, location, batches(code)").gte("starts_at", from).lte("starts_at", to).order("starts_at").limit(1000);
   if (sp.batch) sq = sq.eq("batch_id", sp.batch);
   else if (user.role === "trainer") sq = sq.in("batch_id", batches.map((b) => b.id).concat("00000000-0000-0000-0000-000000000000"));
+  if (scope) sq = sq.in("batch_id", scope.batchIds);
   let hq = supabase.from("holidays").select("id, holiday_date, name, batch_id, batches(code)").gte("holiday_date", days[0]!).lte("holiday_date", days[41]!);
   if (sp.batch) hq = hq.or(`batch_id.is.null,batch_id.eq.${sp.batch}`);
+  if (inScope) hq = hq.or(inScope);
+  let evq = supabase.from("academy_events").select("id, title, kind, starts_at, status").neq("status", "draft").gte("starts_at", from).lte("starts_at", to).order("starts_at");
+  if (inScope) evq = evq.or(inScope);
   const [{ data: sessions }, { data: holidays }, { data: events }] = await Promise.all([
-    sq, hq,
-    supabase.from("academy_events").select("id, title, kind, starts_at, status").neq("status", "draft").gte("starts_at", from).lte("starts_at", to).order("starts_at"),
+    sq, hq, evq,
   ]);
 
   const items: Item[] = [
