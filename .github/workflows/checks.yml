@@ -38,3 +38,27 @@ jobs:
         env:
           # No Supabase keys here: the build works without them (the real ones live only in Vercel).
           NEXT_TELEMETRY_DISABLED: "1"
+
+  database-security:
+    # Builds a throw-away copy of the database from supabase/migrations on the runner and runs the
+    # security tests in tests/integration (who can see or change what: students, mentors, admins,
+    # signed-out visitors). Never touches the production database.
+    name: Database security tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start a local Supabase from the migrations
+        run: npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,inbucket
+      - name: Run the database security tests
+        run: |
+          eval "$(npx supabase status -o env | grep -E '^(ANON_KEY|SERVICE_ROLE_KEY)=')"
+          SUPABASE_TEST_ANON_KEY="$ANON_KEY" SUPABASE_TEST_SERVICE_KEY="$SERVICE_ROLE_KEY" SUPABASE_TEST_DISPOSABLE_DB=1 npm run test:integration
+      - name: Stop Supabase
+        if: always()
+        run: npx supabase stop --no-backup

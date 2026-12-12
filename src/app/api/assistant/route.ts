@@ -19,7 +19,8 @@ const Body = z.object({
   path: z.string().max(300).default("/"),
 });
 
-// Simple per-instance limit: 40 questions per person per 5 minutes.
+// 40 questions per person per 5 minutes. The database count (assistant_rate_check) holds across every
+// server instance; this in-memory count is the fallback if the database check is unavailable.
 const WINDOW_MS = 5 * 60 * 1000;
 const LIMIT = 40;
 const hits = new Map<string, number[]>();
@@ -54,10 +55,13 @@ export async function POST(request: NextRequest) {
   try { body = Body.parse(await request.json()); } catch { return fail("bad_request", "That message could not be read. Please try again.", 400); }
   const last = body.messages.at(-1)!;
   if (last.role !== "user") return fail("bad_request", "The last message must be a question.", 400);
-  if (rateLimited(user.id)) return fail("rate_limited", "You're asking very quickly. Please wait a minute and try again.", 429);
+  const supabase = await createClient();
+  const { data: allowed, error: limitError } = await supabase.rpc("assistant_rate_check");
+  const limited = limitError ? rateLimited(user.id) : allowed === false;
+  if (limited) return fail("rate_limited", "You're asking very quickly. Please wait a minute and try again.", 429);
 
   try {
-    const reply = await respond({ text: last.content, user, supabase: await createClient() });
+    const reply = await respond({ text: last.content, user, supabase });
     // Same format the chat panel already reads: the answer text, then an optional action card.
     // A page to open comes after "\u0000NAV" (only portal paths; the panel checks it again).
     const nav = reply.navigate && reply.navigate.startsWith("/") && !reply.navigate.startsWith("//") ? `\u0000NAV${reply.navigate}` : "";

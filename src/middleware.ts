@@ -20,6 +20,8 @@ function contentSecurityPolicy(nonce: string) {
     `img-src 'self' data: blob: ${supabase}`,
     "font-src 'self' data:",
     `connect-src 'self' ${supabase} ${supabaseWs}${dev ? " ws: http://localhost:* http://127.0.0.1:*" : ""}`,
+    // Lesson videos: only the players embeddableVideo() (lib/lms.ts) builds links for.
+    "frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://drive.google.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

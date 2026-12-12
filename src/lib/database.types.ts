@@ -447,6 +447,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"assistant_requests": {
+                  Row: {
+                    "created_at": string,"id": number,"profile_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: never,"profile_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: never,"profile_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "assistant_requests_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"attendance": {
                   Row: {
                     "accuracy_m": number | null,"check_in_at": string | null,"client_ip": unknown,"created_at": string,"distance_m": number | null,"id": string,"latitude": number | null,"longitude": number | null,"marked_by": string | null,"session_id": string,"source": string,"status": string,"student_id": string,"updated_at": string
@@ -2516,6 +2536,9 @@ isOneToOne: false
                            },
 "assignment_final_deadline":
 { Args: { "a": Omit<Database["public"]['Tables']["assignments"]['Row'], Database["public"]['Tables']["assignments"]['ComputedFields']> }; Returns: string
+                           },
+"assistant_rate_check":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "attendance_status_for":
 { Args: { "p_late_until": number,"p_minutes_after_start": number,"p_present_until": number }; Returns: string
