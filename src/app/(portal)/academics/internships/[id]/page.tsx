@@ -111,7 +111,7 @@ export default async function InternshipDetail({ params }: { params: Promise<{ i
                     <ActionForm action={reviewInternshipReport} className="mt-3 space-y-2">
                       <input type="hidden" name="id" value={r.id} />
                       <Textarea name="mentor_comment" placeholder="Comment for the student" className="min-h-16" aria-label="Mentor comment" />
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <Select name="status" className="w-auto" aria-label="Decision"><option value="approved">Approve</option><option value="revision_required">Request revision</option></Select>
                         <SubmitButton size="md">Submit review</SubmitButton>
                       </div>
