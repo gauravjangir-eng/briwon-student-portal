@@ -1,6 +1,7 @@
 "use server";
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
+import { clientIpFromHeaders } from "@/lib/network";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
@@ -33,7 +34,8 @@ export async function verifyCertificate(_: VerifyState, formData: FormData): Pro
 
   const number = parsed.data.number.toUpperCase();
   const h = await headers();
-  const ip = (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "unknown").trim();
+  // Same trusted reading as sign-in and the join form (Vercel sets x-real-ip; the browser cannot).
+  const ip = clientIpFromHeaders(h) ?? "unknown";
   const ipHash = createHash("sha256").update(`briwon-verify:${ip}`).digest("hex");
   const supabase = createAdminClient();
 

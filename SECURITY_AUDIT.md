@@ -42,3 +42,15 @@ No critical or high issues found. RLS is on for **63 / 63** tables, the service-
 3. **Content-Security-Policy**: add once the final domain and the video hosts in use are confirmed (YouTube, Vimeo, Google Drive would be listed in `frame-src`).
 4. **Backups**: use a Supabase plan with daily backups before storing real student data; test a restore once.
 5. **Rotate any key** that was ever pasted into chat or committed elsewhere (Supabase → Project Settings → API Keys). Never paste keys into chat.
+
+## Round 2 (12 Dec 2026)
+Checked on a local Supabase built from all migrations; production was only read, never changed. 110 / 110 database security tests passed before the fixes, 114 / 114 after. `npm audit --omit=dev`: 0 vulnerabilities. No secrets in the repository.
+
+Fixed in this round:
+- **Lesson videos and CSP**: the Content-Security-Policy had no `frame-src`, so YouTube / Vimeo / Drive lesson players were blocked. Only those three players are now allowed.
+- **Signed-out visitors (`anon`)**: tables added after 27 Nov had picked up Supabase's default grants to `anon` (RLS still returned nothing). All table and function access for `anon` is removed except `verify_certificate` and `public_portfolio`, and future tables/functions no longer get it by default (`20261215000100`). Tested in `tests/integration/anon-lockdown.test.ts`.
+- **Rate limits**: the referral and certificate-number forms now read the visitor's IP the same trusted way as sign-in and the join form. Briwon AI's limit (40 questions / 5 minutes) is counted in the database (`assistant_rate_check`), so it holds across all server instances.
+- **Join form**: gives the same answer whether or not the email already has a login, so it cannot be used to find out who is on the portal.
+- **CI**: the database security tests now run on every pull request (job "Database security tests").
+
+Still needs Parth (settings, not code): make the GitHub repository private, protect `main` with required checks, turn on Dependabot security updates, Supabase leaked-password protection and minimum password length 8, MFA for every admin, rotate any key ever pasted in chat.

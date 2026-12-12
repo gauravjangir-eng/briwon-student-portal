@@ -20,6 +20,7 @@ type Prev = ActionResult | null;
 const PER_IP = { max: 5, minutes: 60 };
 const ALL_PER_HOUR = 60;
 const ROLE_LABEL = { student: "Student", mentor: "Mentor", admin: "Admin" } as const;
+const JOIN_RECEIVED = "Request received! The Briwon team will check it and send you your username and password. Already have a login? Sign in, or use Forgot password.";
 
 /**
  * Public form behind the shareable /join link: the person asks for access as a student, mentor or
@@ -49,7 +50,9 @@ export async function submitJoinRequest(_: Prev, formData: FormData): Promise<Ac
 
   // Someone who already has a login is told to sign in instead (without saying whose account it is).
   const { data: profile } = await supabase.from("profiles").select("id").eq("email", v.email).maybeSingle();
-  if (profile) return fail("This email already has a portal login. Sign in, or use Forgot password.", { email: ["Already has a login"] });
+  // Same answer whether or not the email has a login, so the form cannot be used to find out who
+  // is on the portal. Nothing is stored for an email that already has a login.
+  if (profile) return ok(JOIN_RECEIVED);
 
   let courseId: string | null = null;
   if (v.course_id) {
@@ -61,7 +64,7 @@ export async function submitJoinRequest(_: Prev, formData: FormData): Promise<Ac
     full_name: v.full_name, email: v.email, phone: v.phone, requested_role: v.requested_role,
     course_id: courseId, message: v.message ?? null, ip_hash: ipHash,
   });
-  if (error?.code === "23505") return ok("Your request is already with the Briwon team. You will get your login once it is approved.");
+  if (error?.code === "23505") return ok(JOIN_RECEIVED);
   if (error) return dbError(error);
 
   // Tell the admins (best effort).
@@ -73,7 +76,7 @@ export async function submitJoinRequest(_: Prev, formData: FormData): Promise<Ac
       link: "/admin/users/requests",
     })));
   }
-  return ok("Request sent! The Briwon team will approve it and send you your username and password.");
+  return ok(JOIN_RECEIVED);
 }
 
 /**
