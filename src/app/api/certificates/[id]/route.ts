@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/utils";
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+  if (user.mfaSetupRequired) return NextResponse.json({ error: "Set up two-step sign-in on your Account page first" }, { status: 403 });
   const { id } = await params;
   const supabase = await createClient();
   // Only an admin or the certificate's own student may download it, and only once approved.

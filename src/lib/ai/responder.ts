@@ -6,11 +6,12 @@ import { attendanceSummary, currentEnrollment, eligibilityFor, pointsFor } from 
 import { academyLocalToIso, formatCurrency, formatDate, formatDateTime, formatTime, humanize, pct, todayInAcademy } from "@/lib/utils";
 import { ACADEMY_CONTACT, BUILTIN_KB, type KbAudience, type KbEntry } from "./academy-kb";
 import { BRIWON_NOTES_KB, DM_NOTES_KB } from "./dm-notes";
-import { asksDailyReport, guessCommand, attendanceDate, detectAction, draftTrainerQuestion, parseAdmission, parseAnnouncement, parseLeaveRequest, parseLeaveReview, parsePayment, parsePointsCommand, planAttendance } from "./commands";
+import { asksAbsentToday, asksDailyReport, guessCommand, attendanceDate, detectAction, draftTrainerQuestion, parseAdmission, parseAnnouncement, parseLeaveRequest, parseLeaveReview, parsePayment, parsePointsCommand, planAttendance } from "./commands";
 import { findPage } from "./navigate";
 import { asksPortalRecord, nameCandidates, namesPerson, webAnswer } from "./web-answer";
 import { createAdminClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { dailyReportText, loadDailyReport, shiftDay } from "@/lib/daily-report";
+import { loadStudentReport } from "@/lib/student-report";
 import { settings } from "@/lib/queries";
 import { sharedCache } from "@/lib/shared-cache";
 import { PORTAL_KNOWLEDGE } from "./knowledge";
@@ -64,6 +65,9 @@ export async function respond(args: { text: string; user: CurrentUser; supabase:
   if (/\b(api key|secret|token|service role|other students?'? (password|marks|fees|details))\b/i.test(text)) {
     return { text: "I can't share passwords, keys or other people's details. Ask me about the academy or the portal instead." };
   }
+
+  // "Aaj kaun absent hai": a question about today, asked before any command is guessed from "absent".
+  if (role === "admin" && asksAbsentToday(text)) return absentToday(supabase);
 
   const action = detectAction(text);
 
@@ -345,6 +349,27 @@ async function adminAction(supabase: Supabase, kind: NonNullable<ReturnType<type
     case "record_payment": return payment(supabase, text);
     case "review_leave": return leaveReview(supabase, text);
     case "request_leave": return { text: "Leave requests come from students. To approve or reject them, say **Sab pending leave approve karo** or open [Corrections & Leave](/admin/attendance)." };
+  }
+}
+
+// ---------------------------------------------------------------- absent today (admin)
+
+async function absentToday(supabase: Supabase): Promise<Reply> {
+  try {
+    const { entries, counts, today } = await loadStudentReport(supabase);
+    const absent = entries.filter((e) => e.row.today_status === "absent");
+    const notMarked = entries.filter((e) => e.row.today_status === "not_marked");
+    const leave = entries.filter((e) => e.row.leave_until);
+    const names = (list: typeof entries, n = 12) => list.slice(0, n).map((e) => e.row.full_name).join(", ") + (list.length > n ? ` +${list.length - n} more` : "");
+    const lines = [`**Today (${formatDate(today)}):** ${counts.present} present, ${counts.absent} absent, ${counts.notMarked} not marked yet, ${counts.leave} on leave.`, ""];
+    lines.push(absent.length ? `- **Absent:** ${absent.map((e) => `${e.row.full_name}${e.row.absent_streak >= 2 ? ` (${e.row.absent_streak} classes in a row)` : ""}`).slice(0, 12).join(", ")}${absent.length > 12 ? ` +${absent.length - 12} more` : ""}` : "- **Absent:** nobody");
+    if (notMarked.length) lines.push(`- **Not marked yet:** ${names(notMarked)}`);
+    lines.push(leave.length ? `- **On leave:** ${leave.slice(0, 12).map((e) => `${e.row.full_name} (until ${formatDate(e.row.leave_until, { day: "numeric", month: "short" })})`).join(", ")}${leave.length > 12 ? ` +${leave.length - 12} more` : ""}` : "- **On leave:** nobody");
+    if (counts.pendingLeave) lines.push(`- **Leave waiting for approval:** ${counts.pendingLeave}`);
+    lines.push("", "WhatsApp buttons and next steps: [Student Report](/admin/student-report?view=today)");
+    return { text: lines.join("\n") };
+  } catch {
+    return { text: "I couldn't load today's attendance just now. Open the [Student Report](/admin/student-report?view=today)." };
   }
 }
 

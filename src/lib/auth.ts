@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -21,6 +21,8 @@ export type CurrentUser = {
   username: string | null;
   /** An admin generated this password: ask the person to choose their own */
   mustChangePassword: boolean;
+  /** Admin without two-step sign-in while the academy requires it: only the Account page opens until it is set up */
+  mfaSetupRequired: boolean;
 };
 
 type AuthState = { user: CurrentUser | null; deviceBlocked: boolean };
@@ -75,6 +77,14 @@ const getAuthState = cache(async (): Promise<AuthState> => {
   ]);
   if (!profile || !profile.is_active) return none;
   if (device === "blocked" && profile.role !== "admin") return { user: null, deviceBlocked: true };
+  const hasMfa = aal?.nextLevel === "aal2";
+  // Admins must use two-step sign-in unless an admin turned the rule off (Security page). Read only for
+  // admins without it, from the shared settings cache, so it costs nothing on normal requests.
+  let mfaSetupRequired = false;
+  if (profile.role === "admin" && !hasMfa) {
+    const { data: s } = await supabase.from("academy_settings").select("*").eq("id", 1).maybeSingle();
+    mfaSetupRequired = (s as { require_admin_mfa?: boolean } | null)?.require_admin_mfa === true;
+  }
 
   const one = (v: { id: string } | { id: string }[] | null | undefined) => (Array.isArray(v) ? v[0]?.id : v?.id) ?? null;
   const role = profile.role as Role;
@@ -87,18 +97,32 @@ const getAuthState = cache(async (): Promise<AuthState> => {
     studentId: role === "student" ? one(profile.students) : null,
     trainerId: role === "trainer" ? one(profile.trainers) : null,
     // nextLevel is aal2 only when the user has a verified authenticator
-    hasMfa: aal?.nextLevel === "aal2",
+    hasMfa,
     username: profile.username ?? null,
     mustChangePassword: profile.must_change_password === true,
+    mfaSetupRequired,
   } };
 });
 
 export const homeFor = (role: Role) => (role === "admin" ? "/admin" : role === "trainer" ? "/trainer" : "/student");
 
+/** Pages an admin may open before setting up the required two-step sign-in. */
+export const MFA_SETUP_PATHS = ["/account", "/mfa", "/set-password"];
+export const MFA_SETUP_URL = "/account?mfa=required";
+
+/** The page being rendered (set by the middleware); for a server action, the page it was sent from. */
+async function currentPath() {
+  return (await headers()).get("x-pathname") ?? "";
+}
+
 /** Server-side guard for pages and actions. Redirects when not allowed. */
 export async function requireRole(...roles: Role[]): Promise<CurrentUser> {
   const { user, deviceBlocked } = await getAuthState();
   if (!user) redirect(deviceBlocked ? "/login?error=device" : "/login");
+  if (user.mfaSetupRequired) {
+    const path = await currentPath();
+    if (!MFA_SETUP_PATHS.some((p) => path === p || path.startsWith(p + "/"))) redirect(MFA_SETUP_URL);
+  }
   if (roles.length && !roles.includes(user.role)) redirect(homeFor(user.role));
   return user;
 }

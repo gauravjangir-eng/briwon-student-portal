@@ -5,7 +5,7 @@ import { PUNCH_PROMPT_COOKIE } from "@/lib/punch";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
-import { homeFor, getCurrentUser, type Role } from "@/lib/auth";
+import { MFA_SETUP_URL, homeFor, getCurrentUser, type Role } from "@/lib/auth";
 import { fail, ok, parseForm, type ActionResult } from "./result";
 import { passwordSchema } from "@/lib/validation";
 import { safeNextPath } from "@/lib/redirects";
@@ -102,11 +102,18 @@ export async function signIn(_: ActionResult | null, formData: FormData): Promis
   const jar = await cookies();
   if (profile.role === "student") jar.set(PUNCH_PROMPT_COOKIE, "1", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 12 * 3600 });
   else jar.delete(PUNCH_PROMPT_COOKIE);
-  await logSecurityEvent("login_success", { profileId: data.user.id, details: { role: profile.role } });
+  // Admins: the browser's (hashed) id goes with the event, so a sign-in from a new device alerts every admin.
+  const adminDevice = profile.role === "admin" ? (await currentDevice({ create: true })).hash?.slice(0, 32) : undefined;
+  await logSecurityEvent("login_success", { profileId: data.user.id, details: { role: profile.role, ...(adminDevice ? { device: adminDevice } : {}) } });
   const target = safeNextPath(parsed.data.next, homeFor(profile.role as Role));
   // Accounts with two-step sign-in go to the code page first
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") redirect(`/mfa?next=${encodeURIComponent(target)}`);
+  // Admin without two-step while the academy requires it: straight to the setup page (one redirect, not two).
+  if (profile.role === "admin" && aal?.nextLevel !== "aal2") {
+    const { data: rules } = await supabase.from("academy_settings").select("*").eq("id", 1).maybeSingle();
+    if ((rules as { require_admin_mfa?: boolean } | null)?.require_admin_mfa === true) redirect(MFA_SETUP_URL);
+  }
   redirect(target);
 }
 
@@ -119,6 +126,18 @@ export async function signOut() {
   }
   (await cookies()).delete(PUNCH_PROMPT_COOKIE);
   redirect("/login");
+}
+
+/** Admin left the portal open without using it: sign out this browser only and say why on the login page. */
+export async function idleSignOut() {
+  if (isSupabaseConfigured) {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+    await supabase.auth.signOut({ scope: "local" });
+    if (data.user) await logSecurityEvent("idle_logout", { profileId: data.user.id });
+  }
+  (await cookies()).delete(PUNCH_PROMPT_COOKIE);
+  redirect("/login?error=idle");
 }
 
 export async function requestPasswordReset(_: ActionResult | null, formData: FormData): Promise<ActionResult> {

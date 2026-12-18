@@ -42,3 +42,12 @@ No critical or high issues found. RLS is on for **63 / 63** tables, the service-
 3. **Content-Security-Policy**: add once the final domain and the video hosts in use are confirmed (YouTube, Vimeo, Google Drive would be listed in `frame-src`).
 4. **Backups**: use a Supabase plan with daily backups before storing real student data; test a restore once.
 5. **Rotate any key** that was ever pasted into chat or committed elsewhere (Supabase → Project Settings → API Keys). Never paste keys into chat.
+
+## Re-check, 18 Dec 2026 (student report round)
+Checked on a fresh local Supabase stack with every migration applied.
+- RLS is on for **96 / 96** tables (95 before plus `student_followups`, admin-only).
+- **Fixed:** signed-out visitors (`anon`) could still call ~40 portal functions directly (each checked the role inside, but some answered harmless facts such as mentor availability) and had table grants on `certificate_events`, `certificate_verification_attempts` and `points_rules` (RLS returned nothing). Migration `20261218000100` removes all `anon` table grants and `anon` execute on every portal function except the two public pages (`verify_certificate`, `public_portfolio`). Tested: anon calls now fail; the certificate check and public portfolio still work.
+- **New:** two-step sign-in is required for admins (setting on the Security page, default on). An admin without it can open only the Account page; downloads, exports and Briwon AI answer 403 until it is set up.
+- **New:** admins are signed out after 30 minutes without activity (setting; 0 = off), with a warning one minute before. Logged as `idle_logout`.
+- **New:** every admin is notified (and a security event is stored) when someone is made admin, an admin is removed / deactivated / reactivated, or an admin signs in from a browser that admin never used before.
+- Tests: `tests/integration/student-report.test.ts` (7), unit tests in `src/lib/student-report-rules.test.ts` (18).

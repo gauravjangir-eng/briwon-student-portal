@@ -41,6 +41,7 @@ export const REPORTS: ReportDef[] = [
   { key: "support-tickets", title: "Support tickets", text: "Tickets with category, priority, status, assignment and response times (no message text).", filters: ["dates"], access: { admin: "*" } },
   { key: "library-usage", title: "Library usage", text: "Library items with status, version and number of opens.", access: { admin: "*" } },
   { key: "assets", title: "Asset register", text: "Assets with tag, status, holder and condition. Purchase details appear only where entered.", access: { admin: "*" } },
+  { key: "student-report", title: "Student report", text: "Every active student: today's attendance, leave, 30-day attendance, classes missed in a row, overdue fee, points, pending assignments and the next step.", access: { admin: "*" } },
   { key: "staff-leave", title: "Mentor leave", text: "Leave requests and decisions.", filters: ["dates"], access: { admin: "*" } },
 ];
 

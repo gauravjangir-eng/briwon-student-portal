@@ -12,7 +12,7 @@ import { TwoStepCard } from "./two-step";
 
 export const metadata = { title: "Account" };
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ missing?: string }> }) {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ missing?: string; mfa?: string }> }) {
   const user = await requireRole();
   const sp = await searchParams;
   const supabase = await createClient();
@@ -21,9 +21,25 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     supabase.rpc("my_assets"),
   ]);
   const withMe = (equipment ?? []).filter((e) => !e.returned_at);
+  // ?mfa=required also counts: after sign-in the redirect here can render before the rule is re-read.
+  const mustSetUp = user.role === "admin" && !user.hasMfa && (user.mfaSetupRequired || sp.mfa === "required");
+  const twoStep = (
+    <Card id="two-step" className={mustSetUp ? "mb-6 max-w-lg ring-2 ring-amber-300" : "mt-6 max-w-lg"}>
+      <CardHeader title="Two-step sign-in" description="A code from an authenticator app on your phone, asked for after your password." />
+      <CardBody><TwoStepCard enabled={user.hasMfa} recommended={user.role === "admin"} /></CardBody>
+    </Card>
+  );
   return (
     <>
       <PageHeader title="Account & security" description={`${user.email}${user.username ? ` · username ${user.username}` : ""} · ${user.role}`} />
+      {mustSetUp && (
+        <div className="mb-6" data-testid="mfa-required">
+          <InfoNote tone="amber">
+            <b>Two-step sign-in is required for admin accounts.</b> Set it up below with an authenticator app (Google Authenticator, Microsoft Authenticator or Authy). The rest of the admin panel opens as soon as it is done. This protects student and fee data even if your password leaks.
+          </InfoNote>
+        </div>
+      )}
+      {mustSetUp && twoStep}
       {sp.missing && <div className="mb-6"><InfoNote tone="amber">Your sign-in is not linked to a student record yet, so the student pages cannot open. Ask the academy office to invite this email as a Student (Admin → User management → Invite user); it links automatically.</InfoNote></div>}
       <Card className="max-w-lg">
         <CardHeader title="Change password" description="Your password is private. Academy staff can never see it." />
@@ -40,10 +56,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           </ActionForm>
         </CardBody>
       </Card>
-      <Card className="mt-6 max-w-lg">
-        <CardHeader title="Two-step sign-in" description="A code from an authenticator app on your phone, asked for after your password." />
-        <CardBody><TwoStepCard enabled={user.hasMfa} recommended={user.role === "admin"} /></CardBody>
-      </Card>
+      {!mustSetUp && twoStep}
       <Card className="mt-6 max-w-lg">
         <CardHeader title="Recent sign-in activity" description="If you see a sign-in you do not recognise, change your password and sign out everywhere." />
         {!history?.length ? <CardBody><p className="text-sm text-muted">No activity recorded yet.</p></CardBody> : (

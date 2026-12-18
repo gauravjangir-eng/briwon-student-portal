@@ -223,7 +223,7 @@ export async function loadAlerts(supabase: DB): Promise<Alert[]> {
     { key: "nobatch", count: noBatch, label: "course(s) without an open batch: create a batch before admitting students", href: "/admin/batches?new=1", tone: "amber" },
     { key: "overdue", count: overdue.count ?? 0, label: "overdue fee account(s)", href: "/admin/fees?status=overdue", tone: "red" },
     { key: "corrections", count: corrections.count ?? 0, label: "attendance correction(s) to approve", href: "/admin/attendance", tone: "amber" },
-    { key: "leave", count: leave.count ?? 0, label: "leave request(s) to review", href: "/admin/attendance", tone: "amber" },
+    { key: "leave", count: leave.count ?? 0, label: "leave request(s) to review", href: "/admin/student-report?view=leave", tone: "amber" },
     { key: "certs", count: certs.count ?? 0, label: "certificate(s) waiting for approval", href: "/admin/certificates", tone: "amber" },
     { key: "points", count: points.count ?? 0, label: "points deduction request(s)", href: "/admin/points", tone: "amber" },
     { key: "subs", count: subs.count ?? 0, label: "assignment submission(s) to review", href: "/academics/assignments", tone: "blue" },

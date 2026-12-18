@@ -7,6 +7,7 @@ import { formatCurrency, formatDate, formatDateTime, humanize } from "@/lib/util
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+  if (user.mfaSetupRequired) return NextResponse.json({ error: "Set up two-step sign-in on your Account page first" }, { status: 403 });
   const { id } = await params;
   const supabase = await createClient();
   // RLS: admins, or the student who owns the fee record

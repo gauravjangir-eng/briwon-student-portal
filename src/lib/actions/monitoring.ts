@@ -18,6 +18,24 @@ export async function endUserSessions(_: Prev, formData: FormData): Promise<Acti
 
 const PARAM_KEYS = ["hours_waiting", "hours_before", "minutes_before", "days_waiting", "days_before", "hours_unassigned"] as const;
 
+/** Security page: two-step sign-in rule for admins and the idle sign-out time. */
+export async function saveAdminSignInRules(_: Prev, formData: FormData): Promise<ActionResult> {
+  const me = await requireRole("admin");
+  const parsed = parseForm(z.object({
+    require_admin_mfa: z.enum(["on", "off"]),
+    admin_idle_minutes: z.coerce.number().int("Whole minutes only").min(0).max(480, "At most 480 minutes (8 hours)"),
+  }), formData);
+  if (parsed.error) return parsed.error;
+  const v = parsed.data;
+  // Turning the rule on while you have no two-step yourself would lock you out of every page but Account.
+  if (v.require_admin_mfa === "on" && !me.hasMfa) return fail("Set up two-step sign-in on your own Account page first, then turn this rule on.");
+  if (v.admin_idle_minutes > 0 && v.admin_idle_minutes < 5) return fail("Use 5 minutes or more (or 0 to switch it off).", { admin_idle_minutes: ["5 or more, or 0"] });
+  const supabase = await createClient();
+  const { error } = await supabase.from("academy_settings").update({ require_admin_mfa: v.require_admin_mfa === "on", admin_idle_minutes: v.admin_idle_minutes }).eq("id", 1);
+  if (error) return dbError(error);
+  return ok("Admin sign-in rules saved.");
+}
+
 export async function saveWorkflow(_: Prev, formData: FormData): Promise<ActionResult> {
   await requireRole("admin");
   const shape = Object.fromEntries(PARAM_KEYS.map((k) => [k, z.coerce.number().int().min(1).max(720).optional()]));

@@ -20,6 +20,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       {sp.error === "device" && (
         <div className="mb-6"><InfoNote tone="amber">You were signed out on this device because your account is in use on another device. Your account works on one phone or computer at a time. Sign in again to send a request to the academy office, or ask an admin to move your account to this device.</InfoNote></div>
       )}
+      {sp.error === "idle" && (
+        <div className="mb-6"><InfoNote tone="amber">You were signed out because the portal was not used for a while. This keeps the admin panel safe on shared computers. Sign in again to continue.</InfoNote></div>
+      )}
       {linkError && (
         <div className="mb-6 space-y-3">
           <InfoNote tone="amber">{linkError}</InfoNote>
