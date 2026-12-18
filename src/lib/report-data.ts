@@ -1,6 +1,8 @@
 import "server-only";
 import type { Supa } from "@/lib/queries";
-import { searchTerm } from "@/lib/queries";
+import { searchTerm, settings } from "@/lib/queries";
+import { nextStep, reasons, TODAY_LABEL, type ReportRow } from "@/lib/student-report-rules";
+import { todayInAcademy } from "@/lib/utils";
 
 export type Row = Record<string, unknown>;
 export type ReportFilters = { batch: string | null; from: string | null; to: string | null; fromDay: string | null; toDay: string | null; q: string | null; status: string | null };
@@ -139,6 +141,23 @@ export async function reportRows(supabase: Supa, report: string, f: ReportFilter
       if (f.toDay) q = q.lte("start_date", f.toDay);
       const { data } = await q;
       rows = (data ?? []).map((l) => ({ mentor_id: l.trainers?.trainer_code, mentor: l.trainers?.full_name, type: l.kind, from: l.start_date, to: l.end_date, days: (Date.parse(l.end_date) - Date.parse(l.start_date)) / 864e5 + 1, status: l.status, reason: l.reason, decision_note: l.review_note, decided_at: l.reviewed_at, requested_at: l.created_at }));
+      break;
+    }
+    case "student-report": {
+      const today = todayInAcademy();
+      const [{ data }, set] = await Promise.all([supabase.rpc("admin_student_report", { p_day: today }), settings(supabase).catch(() => null)]);
+      const rules = { today, minAttendance: Number(set?.min_attendance_pct ?? 75), lowPoints: Number(set?.low_points_threshold ?? 10) };
+      rows = ((data ?? []) as unknown as ReportRow[]).map((r) => {
+        const rs = reasons(r, rules);
+        return {
+          student_id: r.student_code, name: r.full_name, phone: r.phone, parent: r.guardian_name, parent_phone: r.guardian_phone, batch: r.batch_codes,
+          today: TODAY_LABEL[r.today_status], on_leave_until: r.leave_until, next_leave: r.next_leave_from ? `${r.next_leave_from} to ${r.next_leave_to}` : null,
+          leave_pending: r.pending_leave_from ? `${r.pending_leave_from} to ${r.pending_leave_to}` : null, attendance_30_days: r.rate_30 == null ? null : `${r.rate_30}%`,
+          absent_30_days: r.absent_30, missed_in_a_row: r.absent_streak, last_present: r.last_present, leave_days_this_month: r.leave_days_month,
+          fee_overdue: r.fee_overdue, points: r.points, assignments_not_submitted: r.missed_assignments,
+          needs_attention: rs.map((x) => x.label).join("; ") || null, next_step: nextStep(r, rs), follow_up_on: r.followup_on, follow_up_note: r.followup_note,
+        };
+      });
       break;
     }
     default:

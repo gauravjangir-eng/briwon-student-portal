@@ -44,6 +44,7 @@ const ALIASES: Record<string, string[]> = {
   "/admin/placements": ["placements", "placement", "jobs", "job"],
   "/trainer/placements": ["placements", "placement", "jobs"],
   "/announcements": ["announcements", "announcement", "notice", "notices", "ghoshna"],
+  "/admin/student-report": ["student report", "students report", "student ki report", "absent list", "absent students", "follow up", "follow-ups"],
   "/admin/reports/daily": ["daily report", "today report", "aaj ki report", "din ki report", "daily"],
   "/admin/reports": ["reports", "report", "export", "exports", "csv", "excel"],
   "/admin/audit": ["audit", "audit log", "logs", "history"],

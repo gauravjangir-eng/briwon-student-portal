@@ -20,6 +20,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 export async function GET(request: NextRequest, { params }: { params: Promise<{ report: string }> }) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+  if (user.mfaSetupRequired) return NextResponse.json({ error: "Set up two-step sign-in on your Account page first" }, { status: 403 });
   const { report } = await params;
   const def = reportByKey(report);
   if (!def) return NextResponse.json({ error: "Unknown report" }, { status: 404 });

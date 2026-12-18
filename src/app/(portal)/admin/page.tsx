@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense, cache } from "react";
 import {
   ArrowRight, ArrowUpRight, Award, BookOpen, Briefcase, CalendarCheck, CalendarClock, CheckCircle2, ClipboardCheck, ClipboardList,
-  GraduationCap, History, Layers, MapPin, Plane, ShieldAlert, UserCheck, UserPlus, Users, UserSquare2, Video, Wallet, type LucideIcon,
+  GraduationCap, History, Layers, MapPin, Plane, ShieldAlert, UserCheck, UserPlus, UserX, Users, UserSquare2, Video, Wallet, type LucideIcon,
 } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -12,7 +12,10 @@ import {
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState, Progress } from "@/components/ui/misc";
 import { DonutChart, SimpleBarChart, TrendChart } from "@/components/charts-lazy";
-import { ACADEMY_TZ, cn, formatCurrency, formatTime, humanize } from "@/lib/utils";
+import { ACADEMY_TZ, cn, formatCurrency, formatDate, formatTime, humanize } from "@/lib/utils";
+import { loadStudentReport } from "@/lib/student-report";
+import { leaveDaysLeft } from "@/lib/student-report-rules";
+import { ContactButtons } from "@/components/student-report";
 import { RunAlertsButton } from "./run-alerts";
 import { SectionError } from "./dashboard-ui";
 
@@ -60,6 +63,9 @@ export default async function AdminDashboard() {
           </div>
         </div>
       </section>
+
+      {/* Who did not come today, who is on leave and until when: first thing the admin sees. */}
+      <Suspense fallback={<PanelSkeleton />}><AbsentTodayPanel supabase={supabase} /></Suspense>
 
       {!me.hasMfa && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -258,6 +264,84 @@ async function AlertsPanel({ supabase }: { supabase: DB }) {
 }
 
 /** Students below the low points mark (Settings → Points alerts), admitted 7+ days ago. Hidden when there are none. */
+async function AbsentTodayPanel({ supabase }: { supabase: DB }) {
+  const r = await safe(() => loadStudentReport(supabase));
+  if (!r.ok) return null; // the report migration is not applied yet: the rest of the dashboard still works
+  const { entries, counts, today } = r.data;
+  const absent = entries.filter((e) => e.row.today_status === "absent").sort((a, b) => b.row.absent_streak - a.row.absent_streak || a.row.full_name.localeCompare(b.row.full_name));
+  const notMarked = entries.filter((e) => e.row.today_status === "not_marked");
+  const onLeave = entries.filter((e) => e.row.leave_until).sort((a, b) => a.row.leave_until!.localeCompare(b.row.leave_until!));
+  const hadClass = entries.some((e) => !["no_class", "leave"].includes(e.row.today_status));
+  const alert = absent.length > 0 || notMarked.length > 0;
+  const title = !hadClass && !onLeave.length ? "No classes today" : absent.length ? `${absent.length} student${absent.length === 1 ? "" : "s"} did not come today` : notMarked.length ? "Attendance not fully marked yet" : "Everyone with a class today came";
+  return (
+    <section id="absent-today" data-testid="absent-today" className={cn("scroll-mt-20 overflow-hidden rounded-2xl border bg-white shadow-card", absent.length ? "border-red-200" : alert ? "border-amber-200" : "border-line")}>
+      <div className={cn("flex flex-wrap items-center gap-3 px-5 py-4", absent.length ? "bg-red-50" : alert ? "bg-amber-50" : "bg-emerald-50/60")}>
+        <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", absent.length ? "bg-red-100 text-red-700" : alert ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700")}>
+          <UserX className="size-5" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-semibold text-ink">{title}</h2>
+          <p className="text-sm text-muted">
+            {counts.present} present · <b className={absent.length ? "text-red-700" : ""}>{counts.absent} absent</b> · {counts.notMarked} not marked yet · {counts.leave} on leave
+            {counts.pendingLeave ? <> · <Link href="/admin/student-report?view=leave" className="font-semibold text-violet-700 underline underline-offset-2">{counts.pendingLeave} leave to approve</Link></> : null}
+          </p>
+        </div>
+        <ActionLink href="/admin/student-report">Open Student Report</ActionLink>
+      </div>
+      {(absent.length > 0 || onLeave.length > 0 || notMarked.length > 0) && (
+        <div className="grid gap-px bg-line lg:grid-cols-2">
+          <div className="bg-white p-4">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-red-700">Absent today ({absent.length})</p>
+            {!absent.length ? <p className="text-sm text-muted">Nobody marked absent{notMarked.length ? " so far" : ""}.</p> : (
+              <ul className="divide-y divide-line">
+                {absent.slice(0, 8).map((e) => (
+                  <li key={e.row.student_id} className="flex flex-wrap items-center gap-2 py-2">
+                    <div className="min-w-0 flex-1 basis-40">
+                      <Link href={`/students/${e.row.student_id}`} className="block truncate text-sm font-medium text-ink hover:underline">{e.row.full_name}</Link>
+                      <p className="truncate text-xs text-muted">{e.row.batch_codes}{e.row.today_starts_at ? ` · ${formatTime(e.row.today_starts_at)}` : ""}{e.row.absent_streak >= 2 ? <span className="font-semibold text-red-700"> · {e.row.absent_streak} classes in a row</span> : null}</p>
+                    </div>
+                    <ContactButtons entry={e} compact />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {absent.length > 8 && <PanelLink href="/admin/student-report?view=today">All {absent.length} absent students</PanelLink>}
+            {notMarked.length > 0 && (
+              <p className="mt-2 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900">
+                <b>Not marked yet ({notMarked.length}):</b> {notMarked.slice(0, 6).map((e) => e.row.full_name).join(", ")}{notMarked.length > 6 ? ` +${notMarked.length - 6} more` : ""}. Their class has started but no attendance is saved.
+              </p>
+            )}
+          </div>
+          <div className="bg-white p-4">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-violet-700">On leave ({onLeave.length})</p>
+            {!onLeave.length ? <p className="text-sm text-muted">Nobody is on leave today.</p> : (
+              <ul className="divide-y divide-line">
+                {onLeave.slice(0, 8).map((e) => {
+                  const left = leaveDaysLeft(today, e.row.leave_until!);
+                  return (
+                    <li key={e.row.student_id} className="flex items-center gap-3 py-2">
+                      <div className="min-w-0 flex-1">
+                        <Link href={`/students/${e.row.student_id}`} className="block truncate text-sm font-medium text-ink hover:underline">{e.row.full_name}</Link>
+                        <p className="truncate text-xs text-muted">{e.row.batch_codes}{e.row.leave_reason ? ` · ${e.row.leave_reason}` : ""}</p>
+                      </div>
+                      <div className="text-right text-xs">
+                        <p className="font-semibold text-violet-700">until {formatDate(e.row.leave_until, { day: "numeric", month: "short" })}</p>
+                        <p className="text-muted">{left} day{left === 1 ? "" : "s"} left</p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {onLeave.length > 8 && <PanelLink href="/admin/student-report?view=leave">All {onLeave.length} on leave</PanelLink>}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 async function LowPointsPanel({ supabase }: { supabase: DB }) {
   const { data, error } = await supabase.rpc("low_points_students", { p_limit: 12 });
   if (error || !data?.length) return null;

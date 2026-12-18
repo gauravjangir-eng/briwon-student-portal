@@ -1,6 +1,6 @@
 import {
   Award, BarChart3, Coins, BookOpen, Briefcase, CalendarDays, CalendarCheck, ClipboardCheck, ClipboardList, FileText, FolderKanban,
-  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Wallet, Layers, Plane, IdCard, Building2, Gift, MailCheck, Smartphone, UsersRound, Eye, Inbox, CalendarRange, CalendarOff, Clock, LifeBuoy, CalendarHeart, FileQuestion, ShieldAlert, Workflow, Library, UserSquare, Boxes, BriefcaseBusiness,
+  GraduationCap, History, LayoutDashboard, Megaphone, Settings, ShieldCheck, UserPlus, Users, UserSquare2, UserCog, Wallet, Layers, Plane, IdCard, Building2, Gift, MailCheck, Smartphone, UsersRound, Eye, Inbox, CalendarRange, CalendarOff, Clock, LifeBuoy, CalendarHeart, FileQuestion, ShieldAlert, UserSearch, Workflow, Library, UserSquare, Boxes, BriefcaseBusiness,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/auth";
@@ -25,6 +25,7 @@ export const NAV: Record<Role, NavSection[]> = {
       { href: "/admin/panels", label: "Student & Mentor View", icon: Eye },
     ] },
     { title: "Records", items: [
+      { href: "/admin/student-report", label: "Student Report", icon: UserSearch },
       { href: "/students", label: "Student Records", icon: UserCog },
       { href: "/admin/students/new", label: "Admission Form", icon: UserPlus },
       { href: "/admin/trainers", label: "Mentor Records", icon: IdCard },

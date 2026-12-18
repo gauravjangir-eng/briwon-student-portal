@@ -32,6 +32,8 @@ export async function middleware(request: NextRequest) {
   const csp = contentSecurityPolicy(nonce);
   request.headers.set("x-nonce", nonce);
   request.headers.set("content-security-policy", csp);
+  // Lets server code know which page is open (admins without required two-step sign-in may only open /account).
+  request.headers.set("x-pathname", request.nextUrl.pathname);
   // One-device sign-in: every browser gets a long-lived random id (see src/lib/device.ts).
   let deviceToken: string | null = null;
   if (!isDeviceToken(request.cookies.get(DEVICE_COOKIE)?.value)) {

@@ -71,14 +71,14 @@ isOneToOne: false
                   ]
                 },"academy_settings": {
                   Row: {
-                    "academy_name": string,"campus_latitude": number | null,"campus_longitude": number | null,"campus_radius_m": number,"certificate_signatory_name": string,"certificate_signatory_title": string,"checkin_network_mode": string,"checkin_opens_before_min": number,"grade_distinction_pct": number,"grade_merit_pct": number,"grade_pass_pct": number,"id": number,"late_attendance_weight": number,"late_submission_grace_days": number,"late_until_min": number,"late_within_grace_counts": boolean,"low_points_threshold": number,"max_gps_accuracy_m": number,"min_assignment_score_pct": number,"min_attendance_pct": number,"min_capstone_score_pct": number,"min_final_assessment_pct": number,"min_on_time_assignments_pct": number,"points_allow_negative": boolean,"points_goal": number,"points_start_at": string,"present_until_min": number,"required_mini_projects": number,"single_device_login": boolean,"support_email": string | null,"timezone": string,"updated_at": string,"updated_by": string | null,"weight_assignments": number,"weight_final_assessment": number,"weight_projects": number
+                    "academy_name": string,"admin_idle_minutes": number,"campus_latitude": number | null,"campus_longitude": number | null,"campus_radius_m": number,"certificate_signatory_name": string,"certificate_signatory_title": string,"checkin_network_mode": string,"checkin_opens_before_min": number,"grade_distinction_pct": number,"grade_merit_pct": number,"grade_pass_pct": number,"id": number,"late_attendance_weight": number,"late_submission_grace_days": number,"late_until_min": number,"late_within_grace_counts": boolean,"low_points_threshold": number,"max_gps_accuracy_m": number,"min_assignment_score_pct": number,"min_attendance_pct": number,"min_capstone_score_pct": number,"min_final_assessment_pct": number,"min_on_time_assignments_pct": number,"points_allow_negative": boolean,"points_goal": number,"points_start_at": string,"present_until_min": number,"require_admin_mfa": boolean,"required_mini_projects": number,"single_device_login": boolean,"support_email": string | null,"timezone": string,"updated_at": string,"updated_by": string | null,"weight_assignments": number,"weight_final_assessment": number,"weight_projects": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "academy_name"?: string,"campus_latitude"?: number | null,"campus_longitude"?: number | null,"campus_radius_m"?: number,"certificate_signatory_name"?: string,"certificate_signatory_title"?: string,"checkin_network_mode"?: string,"checkin_opens_before_min"?: number,"grade_distinction_pct"?: number,"grade_merit_pct"?: number,"grade_pass_pct"?: number,"id"?: number,"late_attendance_weight"?: number,"late_submission_grace_days"?: number,"late_until_min"?: number,"late_within_grace_counts"?: boolean,"low_points_threshold"?: number,"max_gps_accuracy_m"?: number,"min_assignment_score_pct"?: number,"min_attendance_pct"?: number,"min_capstone_score_pct"?: number,"min_final_assessment_pct"?: number,"min_on_time_assignments_pct"?: number,"points_allow_negative"?: boolean,"points_goal"?: number,"points_start_at"?: string,"present_until_min"?: number,"required_mini_projects"?: number,"single_device_login"?: boolean,"support_email"?: string | null,"timezone"?: string,"updated_at"?: string,"updated_by"?: string | null,"weight_assignments"?: number,"weight_final_assessment"?: number,"weight_projects"?: number
+                    "academy_name"?: string,"admin_idle_minutes"?: number,"campus_latitude"?: number | null,"campus_longitude"?: number | null,"campus_radius_m"?: number,"certificate_signatory_name"?: string,"certificate_signatory_title"?: string,"checkin_network_mode"?: string,"checkin_opens_before_min"?: number,"grade_distinction_pct"?: number,"grade_merit_pct"?: number,"grade_pass_pct"?: number,"id"?: number,"late_attendance_weight"?: number,"late_submission_grace_days"?: number,"late_until_min"?: number,"late_within_grace_counts"?: boolean,"low_points_threshold"?: number,"max_gps_accuracy_m"?: number,"min_assignment_score_pct"?: number,"min_attendance_pct"?: number,"min_capstone_score_pct"?: number,"min_final_assessment_pct"?: number,"min_on_time_assignments_pct"?: number,"points_allow_negative"?: boolean,"points_goal"?: number,"points_start_at"?: string,"present_until_min"?: number,"require_admin_mfa"?: boolean,"required_mini_projects"?: number,"single_device_login"?: boolean,"support_email"?: string | null,"timezone"?: string,"updated_at"?: string,"updated_by"?: string | null,"weight_assignments"?: number,"weight_final_assessment"?: number,"weight_projects"?: number
                   }
                   Update: {
-                    "academy_name"?: string,"campus_latitude"?: number | null,"campus_longitude"?: number | null,"campus_radius_m"?: number,"certificate_signatory_name"?: string,"certificate_signatory_title"?: string,"checkin_network_mode"?: string,"checkin_opens_before_min"?: number,"grade_distinction_pct"?: number,"grade_merit_pct"?: number,"grade_pass_pct"?: number,"id"?: number,"late_attendance_weight"?: number,"late_submission_grace_days"?: number,"late_until_min"?: number,"late_within_grace_counts"?: boolean,"low_points_threshold"?: number,"max_gps_accuracy_m"?: number,"min_assignment_score_pct"?: number,"min_attendance_pct"?: number,"min_capstone_score_pct"?: number,"min_final_assessment_pct"?: number,"min_on_time_assignments_pct"?: number,"points_allow_negative"?: boolean,"points_goal"?: number,"points_start_at"?: string,"present_until_min"?: number,"required_mini_projects"?: number,"single_device_login"?: boolean,"support_email"?: string | null,"timezone"?: string,"updated_at"?: string,"updated_by"?: string | null,"weight_assignments"?: number,"weight_final_assessment"?: number,"weight_projects"?: number
+                    "academy_name"?: string,"admin_idle_minutes"?: number,"campus_latitude"?: number | null,"campus_longitude"?: number | null,"campus_radius_m"?: number,"certificate_signatory_name"?: string,"certificate_signatory_title"?: string,"checkin_network_mode"?: string,"checkin_opens_before_min"?: number,"grade_distinction_pct"?: number,"grade_merit_pct"?: number,"grade_pass_pct"?: number,"id"?: number,"late_attendance_weight"?: number,"late_submission_grace_days"?: number,"late_until_min"?: number,"late_within_grace_counts"?: boolean,"low_points_threshold"?: number,"max_gps_accuracy_m"?: number,"min_assignment_score_pct"?: number,"min_attendance_pct"?: number,"min_capstone_score_pct"?: number,"min_final_assessment_pct"?: number,"min_on_time_assignments_pct"?: number,"points_allow_negative"?: boolean,"points_goal"?: number,"points_start_at"?: string,"present_until_min"?: number,"require_admin_mfa"?: boolean,"required_mini_projects"?: number,"single_device_login"?: boolean,"support_email"?: string | null,"timezone"?: string,"updated_at"?: string,"updated_by"?: string | null,"weight_assignments"?: number,"weight_final_assessment"?: number,"weight_projects"?: number
                   }
                   Relationships: [
                     
@@ -2201,6 +2201,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"student_followups": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"done_at": string | null,"done_by": string | null,"follow_up_on": string | null,"id": string,"note": string,"status": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"done_at"?: string | null,"done_by"?: string | null,"follow_up_on"?: string | null,"id"?: string,"note": string,"status"?: string,"student_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"done_at"?: string | null,"done_by"?: string | null,"follow_up_on"?: string | null,"id"?: string,"note"?: string,"status"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "student_followups_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "student_followups_done_by_fkey"
+      columns: ["done_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "student_followups_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "students"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"students": {
                   Row: {
                     "address": string | null,"admission_date": string,"archived_at": string | null,"created_at": string,"created_by": string | null,"date_of_birth": string | null,"email": string,"emergency_contact_name": string | null,"emergency_contact_phone": string | null,"full_name": string,"id": string,"invited_at": string | null,"phone": string,"photo_path": string | null,"portfolio_url": string | null,"profile_id": string | null,"resume_path": string | null,"resume_url": string | null,"skills": (string)[],"status": string,"student_code": string | null,"updated_at": string
@@ -2491,6 +2523,11 @@ isOneToOne: false
 "admin_end_user_sessions":
 { Args: { "p_profile": string }; Returns: number
                            },
+"admin_student_report":
+{ Args: { "p_day"?: string }; Returns: {
+              "absent_30": number,"absent_streak": number,"batch_codes": string,"fee_overdue": number,"followup_id": string,"followup_note": string,"followup_on": string,"full_name": string,"guardian_name": string,"guardian_phone": string,"last_present": string,"leave_days_month": number,"leave_reason": string,"leave_until": string,"marked_30": number,"missed_assignments": number,"next_leave_from": string,"next_leave_to": string,"pending_leave_from": string,"pending_leave_id": string,"pending_leave_reason": string,"pending_leave_to": string,"phone": string,"points": number,"rate_30": number,"student_code": string,"student_id": string,"today_starts_at": string,"today_status": string
+            }[]
+                           },
 "admin_user_sessions":
 { Args: { "p_profile": string }; Returns: {
               "aal": string,"created_at": string,"session_id": string,"updated_at": string,"user_agent": string
@@ -2600,6 +2637,9 @@ isOneToOne: false
                            },
 "finish_exam_attempt_internal":
 { Args: { "p_attempt": string,"p_auto": boolean }; Returns: undefined
+                           },
+"followup_reminders_internal":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "generate_batch_sessions":
 { Args: { "p_batch": string,"p_from"?: string,"p_to"?: string }; Returns: number
@@ -2733,6 +2773,9 @@ isOneToOne: false
                            },
 "notify":
 { Args: { "p_body"?: string,"p_link"?: string,"p_recipient": string,"p_title": string,"p_type": string }; Returns: undefined
+                           },
+"notify_admins":
+{ Args: { "p_body": string,"p_except"?: string,"p_link": string,"p_title": string }; Returns: undefined
                            },
 "notify_batch_students":
 { Args: { "p_batch": string,"p_body": string,"p_link": string,"p_title": string,"p_type": string }; Returns: undefined

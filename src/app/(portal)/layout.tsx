@@ -6,7 +6,8 @@ import { getPanelView, requireRole } from "@/lib/auth";
 import { stopPanelView } from "@/lib/actions/panel-view";
 import { Eye } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { signOut } from "@/lib/actions/auth";
+import { idleSignOut, signOut } from "@/lib/actions/auth";
+import { IdleSignOut } from "@/components/layout/idle-sign-out";
 import { MobileNav, PortalShell } from "@/components/layout/sidebar";
 import { SIDEBAR_COOKIE } from "@/components/layout/nav";
 import { Breadcrumbs, GlobalSearch, NotificationsMenu } from "@/components/layout/topbar";
@@ -23,7 +24,7 @@ export default async function PortalLayout({ children }: { children: React.React
   // Admin previewing the student or mentor panel: that panel's menu, with a banner to go back.
   const view = await getPanelView();
   const navRole = view?.kind ?? user.role;
-  const [{ count }, { data: latest }, jar, { count: joinRequests }] = await Promise.all([
+  const [{ count }, { data: latest }, jar, { count: joinRequests }, idle] = await Promise.all([
     supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
     supabase.from("notifications").select("id, title, body, link, created_at, read_at").order("created_at", { ascending: false }).limit(6),
     cookies(),
@@ -31,6 +32,10 @@ export default async function PortalLayout({ children }: { children: React.React
     user.role === "admin" && !view
       ? supabase.from("access_requests").select("id", { count: "exact", head: true }).eq("status", "pending")
       : Promise.resolve({ count: 0 }),
+    // Admins are signed out after this many minutes without activity (0 = never). Security page setting.
+    user.role === "admin"
+      ? supabase.from("academy_settings").select("*").eq("id", 1).maybeSingle().then(({ data }) => (data as { admin_idle_minutes?: number } | null)?.admin_idle_minutes ?? 30, () => 30)
+      : Promise.resolve(0),
   ]);
   const collapsed = jar.get(SIDEBAR_COOKIE)?.value === "collapsed";
 
@@ -68,6 +73,7 @@ export default async function PortalLayout({ children }: { children: React.React
       {/* Phones and tablets: the most used pages one tap away. */}
       <BottomNav role={navRole} badges={{ joinRequests: joinRequests ?? 0 }} />
       {/* Free inbuilt assistant for every role. Admin actions are admin-only on the server. */}
+      {idle > 0 && <IdleSignOut minutes={idle} signOut={idleSignOut} />}
       <BriwonAssistant firstName={user.fullName.split(/\s+/)[0] ?? ""} role={user.role} />
     </div>
   );

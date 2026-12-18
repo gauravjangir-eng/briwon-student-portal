@@ -8,29 +8,32 @@ import { EmptyState, InfoNote, PageHeader, Pagination, StatCard } from "@/compon
 import { FilterBar } from "@/components/ui/filter-bar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Badge, type Tone } from "@/components/ui/badge";
-import { ConfirmAction } from "@/components/ui/client";
-import { endUserSessions } from "@/lib/actions/monitoring";
+import { ActionForm, ConfirmAction, FormField, SubmitButton } from "@/components/ui/client";
+import { Input, Select } from "@/components/ui/input";
+import { endUserSessions, saveAdminSignInRules } from "@/lib/actions/monitoring";
 import { cn, formatDateTime, humanize } from "@/lib/utils";
 
 export const metadata = { title: "Security" };
 type SP = { tab?: string; type?: string; page?: string; q?: string; person?: string };
 const TABS = [["events", "Sign-ins & alerts"], ["errors", "Application errors"], ["jobs", "Background jobs"], ["sessions", "Sessions"]] as const;
 const SEV: Record<string, Tone> = { info: "gray", warning: "amber", critical: "red" };
-const EVENT_TYPES = ["login_success", "login_failed", "logout", "login_inactive", "device_blocked", "suspicious_activity", "sessions_revoked", "password_changed"];
+const EVENT_TYPES = ["login_success", "login_failed", "logout", "idle_logout", "login_inactive", "device_blocked", "suspicious_activity", "admin_change", "admin_new_device", "sessions_revoked", "password_changed"];
 
 export default async function SecurityPage({ searchParams }: { searchParams: Promise<SP> }) {
-  await requireRole("admin");
+  const me = await requireRole("admin");
   const sp = await searchParams;
   const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab! : "events";
   const supabase = await createClient();
   const { page, pageSize, from, to } = pageParams(sp, 30);
   const since = new Date(Date.now() - 86400_000).toISOString();
-  const [ok24, fail24, sus7, err24] = await Promise.all([
+  const [ok24, fail24, sus7, err24, { data: rules }] = await Promise.all([
     supabase.from("security_events").select("id", { count: "exact", head: true }).eq("event_type", "login_success").gte("created_at", since),
     supabase.from("security_events").select("id", { count: "exact", head: true }).eq("event_type", "login_failed").gte("created_at", since),
     supabase.from("security_events").select("id", { count: "exact", head: true }).eq("event_type", "suspicious_activity").gte("created_at", new Date(Date.now() - 7 * 86400_000).toISOString()),
     supabase.from("app_error_logs").select("id", { count: "exact", head: true }).gte("created_at", since),
+    supabase.from("academy_settings").select("*").eq("id", 1).maybeSingle(),
   ]);
+  const signIn = rules as { require_admin_mfa?: boolean; admin_idle_minutes?: number } | null;
 
   let body: React.ReactNode = null;
   if (tab === "events") {
@@ -143,6 +146,24 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
         <StatCard label="Suspicious (7 days)" value={sus7.count ?? 0} icon={ShieldAlert} tone="red" href="/admin/security?type=suspicious_activity" />
         <StatCard label="App errors (24 h)" value={err24.count ?? 0} icon={Bug} tone="violet" href="/admin/security?tab=errors" />
       </div>
+      <Card className="mb-4">
+        <CardHeader title="Admin sign-in rules" description="Extra protection for admin accounts, which can see every student's data and fees." />
+        <div className="p-5">
+          <ActionForm action={saveAdminSignInRules} className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <FormField label="Two-step sign-in for admins" name="require_admin_mfa" hint={me.hasMfa ? "Required: an admin without it can only open the Account page until it is set up." : "Set it up on your Account page before you can require it."}>
+              <Select id="require_admin_mfa" name="require_admin_mfa" defaultValue={signIn?.require_admin_mfa === false ? "off" : "on"}>
+                <option value="on">Required (recommended)</option>
+                <option value="off">Optional</option>
+              </Select>
+            </FormField>
+            <FormField label="Sign admins out after (minutes idle)" name="admin_idle_minutes" hint="0 switches it off. A warning shows one minute before.">
+              <Input id="admin_idle_minutes" name="admin_idle_minutes" type="number" min={0} max={480} defaultValue={signIn?.admin_idle_minutes ?? 30} />
+            </FormField>
+            <SubmitButton pendingText="Saving…">Save</SubmitButton>
+          </ActionForm>
+          <p className="mt-3 text-xs text-muted">Every admin also gets a notification when someone is made admin, an admin is removed or deactivated, or an admin signs in from a new browser or device.</p>
+        </div>
+      </Card>
       <div className="mb-4 flex flex-wrap gap-1 border-b border-line">
         {TABS.map(([k, l]) => <Link key={k} href={`/admin/security?tab=${k}`} className={cn("-mb-px border-b-2 px-3 py-2 text-sm font-semibold", tab === k ? "border-brand-500 text-brand-700" : "border-transparent text-muted hover:text-ink")}>{l}</Link>)}
       </div>

@@ -39,6 +39,7 @@ const fail = (code: string, message: string, status: number) => NextResponse.jso
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return fail("unauthorized", "Please sign in again.", 401);
+  if (user.mfaSetupRequired) return fail("forbidden", "Set up two-step sign-in on your Account page first.", 403);
   const entries = await loadKnowledge(await createClient());
   return NextResponse.json(
     { status: "ok", mode: "inbuilt", message: "Briwon Academy Assistant — Free Inbuilt Assistant", suggestions: suggestionsFor(entries, user.role as Role) },
@@ -49,6 +50,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return fail("unauthorized", "Please sign in again.", 401);
+  if (user.mfaSetupRequired) return fail("forbidden", "Set up two-step sign-in on your Account page first.", 403);
 
   let body: z.infer<typeof Body>;
   try { body = Body.parse(await request.json()); } catch { return fail("bad_request", "That message could not be read. Please try again.", 400); }

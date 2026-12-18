@@ -344,6 +344,13 @@ export function asksDailyReport(text: string) {
     && !/\b(how|kaise|kese|export|csv|download)\b/i.test(text);
 }
 
+/** "Aaj kaun absent hai", "kon nahi aaya", "who is on leave", "absent students list" (a question, not a command). */
+export function asksAbsentToday(text: string) {
+  const t = text.toLowerCase();
+  const who = /\b(kaun|kon|koun|who|kis|kisne|kitne|which|list|naam|names?)\b/.test(t);
+  const what = /\b(absent|nahi aay[ae]|nahi aai|nhi aay[ae]|nahin aay[ae]|missing|leave par|on leave|chhutti par|chutti par)\b/.test(t);
+  return who && what && !/\b(mark|lagao|laga do|karo|kar do)\b/.test(t);
+}
 
 // ---------------------------------------------------------------- half-heard voice commands
 

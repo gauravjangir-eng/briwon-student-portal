@@ -13,7 +13,7 @@ import { scrubText } from "@/lib/scrub";
 const SALT = process.env.SECURITY_LOG_SALT || "briwon-security-v1";
 export const hashValue = (kind: string, value: string) => createHash("sha256").update(`${SALT}:${kind}:${value.trim().toLowerCase()}`).digest("hex").slice(0, 32);
 
-export type SecurityEvent = "login_success" | "login_failed" | "logout" | "login_inactive" | "device_blocked" | "password_changed" | "mfa_failed";
+export type SecurityEvent = "login_success" | "login_failed" | "logout" | "login_inactive" | "device_blocked" | "password_changed" | "mfa_failed" | "idle_logout";
 
 async function requestMeta() {
   try {
