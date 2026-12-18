@@ -436,8 +436,12 @@ export const approveJoinSchema = z.object({
   password: loginPassword,
   must_change: z.string().optional(),
   confirm_admin: z.string().optional(),
+  // Students only: the agreed course fee. Without it the fee was saved as ₹0, which counts as "Paid".
+  fee_amount: z.preprocess((v) => (v === "" || v == null ? undefined : v), money.optional()),
+  fee_due: z.preprocess((v) => (v === "" ? undefined : v), date.optional()),
 }).superRefine((v, ctx) => {
   if (v.role === "student" && !v.batch_id) ctx.addIssue({ code: "custom", path: ["batch_id"], message: "Choose the student's batch" });
+  if (v.role === "student" && v.fee_amount === undefined) ctx.addIssue({ code: "custom", path: ["fee_amount"], message: "Enter the course fee (0 only for a free seat)" });
   if (v.role === "admin" && v.confirm_admin !== "on") ctx.addIssue({ code: "custom", path: ["confirm_admin"], message: "Tick the box to confirm full admin access" });
 });
 

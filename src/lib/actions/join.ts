@@ -114,8 +114,9 @@ export async function approveJoinRequest(_: Prev, formData: FormData): Promise<A
     const fields: Record<string, string> = {
       full_name: req.full_name, email: req.email, phone: req.phone, course_id: batch.course_id, batch_id: v.batch_id!,
       admission_date: todayInAcademy(), emergency_contact_name: "Not given yet", emergency_contact_phone: req.phone,
-      fee_amount: "0", status: "active", login_mode: "later", student_id: crypto.randomUUID(),
+      fee_amount: String(v.fee_amount ?? 0), status: "active", login_mode: "later", student_id: crypto.randomUUID(),
     };
+    if (v.fee_due) fields.fee_due = v.fee_due;
     for (const [k, val] of Object.entries(fields)) fd.set(k, val);
     const admitted = await admitStudent(null, fd);
     if (!admitted.ok) return admitted;

@@ -19,9 +19,10 @@ export default async function MyProjects() {
   const supabase = await createClient();
   const en = await currentEnrollment(supabase, user.studentId);
   if (!en) return <><PageHeader title="Projects" /><Card><EmptyState title="No active enrollment" /></Card></>;
-  const [{ data: projects }, { data: subs }] = await Promise.all([
+  const [{ data: projects }, { data: subs }, { data: settings }] = await Promise.all([
     supabase.from("projects").select("*, trainers(full_name)").eq("batch_id", en.batch_id).order("kind", { ascending: false }).order("sequence"),
     supabase.from("project_submissions").select("*").eq("student_id", user.studentId),
+    supabase.from("academy_settings").select("required_mini_projects").eq("id", 1).maybeSingle(),
   ]);
   const by = new Map((subs ?? []).map((s) => [s.project_id, s]));
   const { data: history } = await supabase.from("project_submission_history").select("id, submission_id, event, status, marks, recorded_at").in("submission_id", (subs ?? []).map((s) => s.id)).order("recorded_at", { ascending: false });
@@ -30,9 +31,11 @@ export default async function MyProjects() {
     return [p.id, data ?? []] as const;
   })));
   const minisDone = (projects ?? []).filter((p) => p.kind === "mini" && by.get(p.id)?.status === "approved").length;
+  // Same count the certificate uses: the academy's required number, or more if the batch has more.
+  const minisNeeded = Math.max(settings?.required_mini_projects ?? 4, (projects ?? []).filter((p) => p.kind === "mini").length);
   return (
     <>
-      <PageHeader title="My projects" description={`${minisDone} of 4 mini-projects approved · capstone ${(projects ?? []).some((p) => p.kind === "capstone" && by.has(p.id)) ? "submitted" : "pending"}`} />
+      <PageHeader title="My projects" description={`${minisDone} of ${minisNeeded} mini-projects approved · capstone ${(projects ?? []).some((p) => p.kind === "capstone" && by.has(p.id)) ? "submitted" : "pending"}`} />
       {!projects?.length ? <Card><EmptyState icon={FolderKanban} title="No projects assigned yet" /></Card> : (
         <div className="grid gap-4 md:grid-cols-2">
           {projects.map((p) => {
