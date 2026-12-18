@@ -58,6 +58,16 @@ export function JoinApproveForm({ id, requestedRole, batches, courseId, onDone }
           </Select>
         </FormField>
       )}
+      {role === "student" && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="Fee amount (₹)" name="fee_amount" required hint="The fee agreed with this student. Enter 0 only for a free seat.">
+            <Input id="fee_amount" name="fee_amount" type="number" min={0} step="1" inputMode="numeric" />
+          </FormField>
+          <FormField label="Fee due date" name="fee_due">
+            <Input id="fee_due" name="fee_due" type="date" />
+          </FormField>
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField label="Username" name="username" hint="Leave empty for an automatic one like rahul.sharma.">
           <Input id="username" name="username" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="automatic" />
