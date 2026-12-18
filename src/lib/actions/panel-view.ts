@@ -22,8 +22,11 @@ export async function startPanelView(_: ActionResult | null, formData: FormData)
   redirect(kind === "student" ? "/student" : "/trainer");
 }
 
-/** Back to the admin panel. */
-export async function stopPanelView(): Promise<void> {
+/**
+ * Leave the preview. "Return to admin panel" goes to the admin dashboard; "Switch" goes to the
+ * picker to open someone else's panel.
+ */
+export async function stopPanelView(formData?: FormData): Promise<void> {
   (await cookies()).delete(PANEL_VIEW_COOKIE);
-  redirect("/admin/panels");
+  redirect(formData?.get("to") === "switch" ? "/admin/panels" : "/admin");
 }

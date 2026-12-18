@@ -22,7 +22,7 @@ export default async function PanelsPage() {
   const mentorList = (trainers ?? []).map((t) => ({ id: t.id, name: t.full_name, code: t.trainer_code, group: "" }));
   return (
     <>
-      <PageHeader title="Student & Mentor view" description="See the portal exactly as a student or mentor sees it, to help them or check their work. It is read-only: nothing you press there is done in their name. Use Back to admin in the yellow bar to return." />
+      <PageHeader title="Student & Mentor view" description="See the portal exactly as a student or mentor sees it, to help them or check their work. It is read-only: nothing you press there is done in their name. Press Return to admin panel in the yellow bar at the top to come back." />
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader title={<span className="flex items-center gap-2"><GraduationCap className="size-4 text-brand-600" /> Student panel</span>} description="Dashboard, attendance, assignments, fees, points and certificate of one student." />
