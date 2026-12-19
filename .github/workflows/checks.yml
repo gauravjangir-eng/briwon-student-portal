@@ -53,4 +53,5 @@ jobs:
           ./gitleaks version
       - name: Scan for passwords, keys and tokens
         # Fails the PR if a real secret is committed. Known fake test values are listed in .gitleaksignore.
-        run: ./gitleaks git . --redact --no-banner --verbose
+        # Scan this branch and everything it is built on (other open branches are scanned in their own PRs).
+        run: ./gitleaks git . --log-opts="HEAD" --redact --no-banner --verbose
