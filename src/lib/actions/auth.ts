@@ -139,6 +139,16 @@ export async function requestPasswordReset(_: ActionResult | null, formData: For
   return ok("If an account exists for that email, a reset link is on its way.");
 }
 
+/**
+ * Clears "choose your own password" after the password really changed. Only the server may do this
+ * (database trigger profiles_password_flag_guard), so a student cannot skip the step with a direct API call.
+ */
+async function clearMustChangePassword(profileId: string) {
+  if (!hasServiceRoleKey()) return;
+  const { error } = await createAdminClient().from("profiles").update({ must_change_password: false }).eq("id", profileId).eq("must_change_password", true);
+  if (error) console.error("[password flag]", error.code);
+}
+
 export async function setPassword(_: ActionResult | null, formData: FormData): Promise<ActionResult> {
   if (!isSupabaseConfigured) return fail(NOT_CONFIGURED);
   // Setting a password needs only a valid sign-in session (from the invitation or reset link),
@@ -157,7 +167,7 @@ export async function setPassword(_: ActionResult | null, formData: FormData): P
     return fail("Could not update your password. Please try again.");
   }
   // An admin-generated password has now been replaced by the person's own.
-  await supabase.from("profiles").update({ must_change_password: false }).eq("id", user.id).eq("must_change_password", true);
+  await clearMustChangePassword(user.id);
   await logSecurityEvent("password_changed", { profileId: user.id });
   const portalUser = await getCurrentUser();
   return ok("Password saved.", { redirect: portalUser ? homeFor(portalUser.role) : "/login" });
@@ -181,7 +191,7 @@ export async function activateAccount(): Promise<ActionResult> {
     console.error("[activate]", error.code ?? error.name, error.status);
     return fail("Could not activate your account. Please try again.");
   }
-  await supabase.from("profiles").update({ must_change_password: false }).eq("id", user.id).eq("must_change_password", true);
+  await clearMustChangePassword(user.id);
   const { data: profile } = await supabase.from("profiles").select("username").eq("id", user.id).maybeSingle();
   const portalUser = await getCurrentUser();
   return ok("Account activated.", { username: profile?.username ?? null, email: user.email ?? "", password, redirect: portalUser ? homeFor(portalUser.role) : "/login" });

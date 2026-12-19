@@ -6,7 +6,8 @@ import { DEVICE_COOKIE, DEVICE_COOKIE_MAX_AGE, isDeviceToken, newDeviceToken } f
 /**
  * Content-Security-Policy with a fresh nonce per request. Next.js reads the nonce from the request's
  * CSP header and puts it on its own scripts, so only scripts we serve can run. The Supabase origin is
- * allowed for data calls and direct file uploads.
+ * allowed for data calls and direct file uploads. Without frame-src, frames fall back to default-src
+ * ('self') and every embedded lesson video was blocked.
  */
 function contentSecurityPolicy(nonce: string) {
   const dev = process.env.NODE_ENV !== "production";
@@ -20,6 +21,8 @@ function contentSecurityPolicy(nonce: string) {
     `img-src 'self' data: blob: ${supabase}`,
     "font-src 'self' data:",
     `connect-src 'self' ${supabase} ${supabaseWs}${dev ? " ws: http://localhost:* http://127.0.0.1:*" : ""}`,
+    // Lesson videos: only the players embeddableVideo() (src/lib/lms.ts) builds links for.
+    "frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://drive.google.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
