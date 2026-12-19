@@ -17,9 +17,9 @@ describe("access message", () => {
   });
 
   it("gives username and password when the login was made right away", () => {
-    const t = accessMessage({ ...base, kind: "student", code: "BRI-2026-0007", username: "riya.sharma", password: "Kq7m-Xw3p-9Rtd" });
+    const t = accessMessage({ ...base, kind: "student", code: "BRI-2026-0007", username: "riya.sharma", password: "Kq7m-Xw3p-9Rtd" }); // gitleaks:allow (fake test password)
     expect(t).toContain("Username: riya.sharma");
-    expect(t).toContain("Password: Kq7m-Xw3p-9Rtd");
+    expect(t).toContain("Password: Kq7m-Xw3p-9Rtd"); // gitleaks:allow
     expect(t).toContain("Student ID: BRI-2026-0007");
     expect(t).not.toContain("email par bheja gaya hai");
   });

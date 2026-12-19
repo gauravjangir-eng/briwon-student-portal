@@ -35,7 +35,9 @@ export function InstallApp() {
   const dismiss = () => { localStorage.setItem(DISMISS_KEY, String(Date.now())); setHidden(true); };
 
   return (
-    <div role="region" aria-label="Install the portal app" className="mb-4 flex items-start gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-ink lg:hidden">
+    // Floats just above the bottom menu instead of sitting at the top of the page: it appears a moment after
+    // the page loads, and pushing the whole page down then made content jump (a layout shift).
+    <div role="region" aria-label="Install the portal app" className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-xl items-start gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-ink shadow-lg lg:hidden">
       <BrandMark className="size-10 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="font-semibold">Install the Briwon app</p>

@@ -24,7 +24,7 @@ export function BrandLogo({ light = false, large = false, className }: { light?:
         unoptimized
         className={large ? "h-14 w-auto" : "h-11 w-auto"}
       />
-      <span className={cn("border-l pl-3 text-[10px] font-semibold uppercase leading-tight tracking-[0.14em]", light ? "border-white/20 text-brand-200" : "border-line text-brand-400")}>
+      <span className={cn("border-l pl-3 text-[10px] font-semibold uppercase leading-tight tracking-[0.14em]", light ? "border-white/20 text-brand-200" : "border-line text-brand-500")}>
         Student<br />Portal
       </span>
     </span>

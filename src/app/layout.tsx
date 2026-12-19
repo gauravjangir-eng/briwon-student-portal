@@ -30,8 +30,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-dvh">
         {children}
         <Toaster position="top-right" richColors closeButton />
-        <Analytics />
-        <SpeedInsights />
+        {/* Vercel serves these scripts only on its own servers; elsewhere (local, tests) they 404 and log console errors. */}
+        {process.env.VERCEL && (
+          <>
+            <Analytics />
+            <SpeedInsights />
+          </>
+        )}
       </body>
     </html>
   );

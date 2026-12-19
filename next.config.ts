@@ -11,6 +11,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Put the page title, description and "noindex" tag in <head> for every visitor. By default Next.js
+  // streams them into <body> for normal browsers, where search engines and Lighthouse can miss them.
+  htmlLimitedBots: /.*/,
   // Uploads go through server actions (default limit 1 MB). Files are capped at 10 MB each
   // and the admission form takes up to four, so allow 45 MB per request.
   // The middleware buffers request bodies too (default 10 MB), so raise that to match.

@@ -18,14 +18,14 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
         </div>
         <div className="pointer-events-none absolute -bottom-24 -right-24 size-96 rounded-full bg-brand-400/20 blur-3xl" aria-hidden />
       </section>
-      <section className="flex items-center justify-center px-4 py-12 sm:px-8">
+      <main className="flex items-center justify-center px-4 py-12 sm:px-8">
         <div className="w-full max-w-sm">
           <div className="mb-8 lg:hidden"><Link href="/"><BrandLogo large /></Link></div>
           <h1 className="text-2xl font-bold">{title}</h1>
           {subtitle && <p className="mt-1.5 text-sm text-muted">{subtitle}</p>}
           <div className="mt-8">{children}</div>
         </div>
-      </section>
+      </main>
     </div>
   );
 }
