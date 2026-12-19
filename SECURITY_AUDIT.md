@@ -5,13 +5,35 @@ Date: 7 Dec 2026. Scope: application code, Supabase migrations (RLS, functions, 
 ## Result
 No critical or high issues found. RLS is on for **63 / 63** tables, the service-role key is server-only, no secrets are in the repository, `npm audit --omit=dev` reports **0 vulnerabilities**, and no payment gateway code exists.
 
-## Checks
+## Review of 19 Dec 2026 (authorization, backup, rollback, architecture, security, edge cases)
+
+Checked on a local Supabase stack built from every migration, plus the running portal in a browser. Production was not accessed.
+
+**Fixed in this round** (migration `20261219000100_harden_privileges.sql`, `src/lib/actions/auth.ts`, `src/middleware.ts`):
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| 1 | The public key (`anon`, no sign-in) still had every privilege, including `TRUNCATE`, on ~50 tables added after 1 Dec. RLS blocked the rows, so nothing leaked, but `TRUNCATE` is not checked by RLS. The earlier row "No table grants to anon" was no longer true | Medium | anon now has no table or sequence access; future tables too |
+| 2 | Signed-in users had `TRUNCATE` / `REFERENCES` / `TRIGGER` on most tables | Medium | Only select / insert / update / delete remain; RLS decides the rows |
+| 3 | 93 security-definer functions were callable without signing in (each checked the caller itself, but some answered yes/no questions such as "is this student in this batch") | Low | anon can call only `verify_certificate` and `public_portfolio`; signed-in users keep exactly what they had |
+| 4 | A student or mentor could clear `must_change_password` with a direct API call and keep the password the admin generated | Medium | New trigger `profiles_password_flag_guard`: only an admin or the server clears it, after the password really changed |
+| 5 | Edge case: the Content-Security-Policy had no `frame-src`, so every embedded lesson video (YouTube, Vimeo, Drive) was blocked by the browser | Bug | `frame-src` allows exactly the three players the portal builds links for |
+
+Tests: `tests/integration/security-hardening.test.ts` (new) and an updated check in `devices.test.ts`. Browser check: lesson video loads with no CSP errors; a student with a generated password is sent to Set password, and after saving goes to the dashboard.
+
+**Checked, no change needed:** every server action and API route checks the role on the server before touching data; RLS is on for all tables and every security-definer function pins `search_path`; per-account login lock after wrong passwords; one-device lock; join/referral/verify forms are rate limited; open-redirect guard on `next`; signed 60-second file URLs; `npm audit --omit=dev` 0 vulnerabilities.
+
+**Backup and rollback:** backups are documented in `BACKUP_AND_RECOVERY.md` (still unverified on production). New `ROLLBACK.md` covers Vercel instant rollback, undoing a migration, and fixing one record from the audit log. Because merging a migration now applies it to production automatically, take a backup before merging any PR that touches `supabase/migrations/`.
+
+**Still needs Parth (Supabase dashboard):** see Recommendations below, plus: Authentication → Sessions, set an inactivity timeout (for example 8 hours) if the plan allows it; Authentication → Attack protection, turn on CAPTCHA if bots ever hit the login, because Supabase's own sign-in endpoint can be called directly and only has Supabase's rate limits, not the portal's account lock.
+
+## Checks (7 Dec 2026)
 
 | Area | Finding | Status |
 | --- | --- | --- |
 | Row Level Security | Enabled on every table in `public` (verified with `pg_tables.rowsecurity`). Migration `20261201000100` refuses to grant table access if any table lacks RLS | OK |
 | Policies | Students: own rows only (`my_student_id()`). Trainers: students/batches from `batch_trainers` only; no fees, no placement staff notes. Admin: all. Integration tests cover isolation, IDOR (other student's id), role escalation | OK |
-| Anonymous access | No table grants to `anon`. Public pages use security-definer functions (`verify_certificate` returns name, course, grade, dates, status only; rate limited) | OK |
+| Anonymous access | No table grants to `anon` (true again from 19 Dec, see above). Public pages use security-definer functions (`verify_certificate` returns name, course, grade, dates, status only; rate limited) | OK |
 | Role changes | Trigger `profiles_guard`: only admins change roles; an admin cannot change their own role or deactivate themselves; the last admin can never be removed | OK |
 | Service-role key | Read only in `src/lib/supabase/admin.ts` (`import "server-only"`); never `NEXT_PUBLIC_`; `env.ts` refuses a secret key placed in a public variable; `/api/health` shows yes/no, never values | OK |
 | Secrets in git | `.env*` ignored except `.env.example` (placeholders). History searched for JWTs, `sb_secret_`, `sk-ant-`: only test fixtures with fake values | OK |

@@ -56,10 +56,12 @@ describe.skipIf(!run)("usernames and one-device sign-in", () => {
       expect(linked!.profile_id).toBe(u.user!.id);
       const { data: p } = await service.from("profiles").update({ must_change_password: true }).eq("id", u.user!.id).select("role, username, must_change_password").single();
       expect(p).toMatchObject({ role: "student", username: "test.login", must_change_password: true });
-      // The person can clear the flag after choosing their own password
+      // Only the server clears the flag, after the person chose their own password (setPassword):
+      // a direct API call from the person cannot skip the step.
       const c = createClient(URL, ANON, { auth: { persistSession: false } });
       await c.auth.signInWithPassword({ email, password: "Abcd2345xy" });
-      expect((await c.from("profiles").update({ must_change_password: false }).eq("id", u.user!.id)).error).toBeNull();
+      expect((await c.from("profiles").update({ must_change_password: false }).eq("id", u.user!.id)).error?.code).toBe("42501");
+      expect((await service.from("profiles").update({ must_change_password: false }).eq("id", u.user!.id)).error).toBeNull();
     } finally {
       await service.from("students").delete().eq("id", rec!.id);
       await service.auth.admin.deleteUser(u.user!.id);
