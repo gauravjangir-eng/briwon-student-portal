@@ -21,7 +21,7 @@ vi.mock("./points", () => ({ awardBonus: record("awardBonus") }));
 const { runAssistantAction } = await import("./assistant");
 const { requireRole } = await import("@/lib/auth");
 const id = "6f1c1b7e-1f4e-4c2a-9c1e-2b9f6d1a0b11";
-const key = "0a7d9a2c-3b1e-4f5a-8c6d-7e8f9a0b1c2d";
+const key = "0a7d9a2c-3b1e-4f5a-8c6d-7e8f9a0b1c2d"; // gitleaks:allow (fake test UUID, not a key)
 
 describe("runAssistantAction", () => {
   beforeEach(() => { calls.length = 0; role = "admin"; });

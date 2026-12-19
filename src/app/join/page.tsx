@@ -23,7 +23,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
   const role: Role = (JOIN_ROLES as readonly string[]).includes(sp.as ?? "") ? (sp.as as Role) : "student";
   const courses = await loadCourses();
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-canvas px-4 py-12">
+    <main className="flex min-h-dvh items-center justify-center bg-canvas px-4 py-12">
       <div className="w-full max-w-lg rounded-2xl border border-line bg-white p-6 shadow-card sm:p-8">
         <Link href="/"><BrandLogo /></Link>
         <h1 className="mt-6 text-2xl font-bold">Get your portal login</h1>
@@ -31,6 +31,6 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
         <JoinForm defaultRole={role} courses={courses} />
         <p className="mt-6 text-center text-sm text-muted">Already have a login? <Link href="/login" className="font-semibold text-brand-600 hover:underline">Sign in</Link></p>
       </div>
-    </div>
+    </main>
   );
 }

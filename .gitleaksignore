@@ -1,0 +1,6 @@
+# Gitleaks findings checked by hand and confirmed NOT secrets (fake values in unit tests, from older commits).
+# Current code marks these lines with gitleaks:allow; these entries cover the same lines in git history.
+a3aabcb6db7b4d3de698b22e8309d8693ce8b0b0:src/lib/access-message.test.ts:generic-api-key:20
+a3aabcb6db7b4d3de698b22e8309d8693ce8b0b0:src/lib/access-message.test.ts:generic-api-key:22
+f3996483980ae884f2e49b574f56606f13665675:src/lib/actions/assistant.test.ts:generic-api-key:21
+81d5291bdab13dd5a68cc1fb0f36a14c2fc123c0:src/lib/validation.test.ts:generic-api-key:50

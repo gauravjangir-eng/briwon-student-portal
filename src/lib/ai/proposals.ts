@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+// In the browser, stop Zod from testing `new Function()` (its speed-up). Our Content-Security-Policy
+// blocks eval, so the test only logs a CSP error in the console; plain mode is just as correct.
+if (typeof window !== "undefined") z.config({ jitless: true });
+
 /**
  * Changes Briwon AI can prepare. The AI never saves anything: it proposes one of these, the admin
  * sees a confirmation card, and only "Confirm & save" runs the matching portal action

@@ -63,11 +63,11 @@ export function InfoNote({ children, tone = "blue" }: { children: React.ReactNod
   );
 }
 
-export function Progress({ value, tone = "brand", className }: { value: number; tone?: "brand" | "green" | "amber" | "red"; className?: string }) {
+export function Progress({ value, tone = "brand", className, label = "Progress" }: { value: number; tone?: "brand" | "green" | "amber" | "red"; className?: string; label?: string }) {
   const c = { brand: "bg-brand-400", green: "bg-emerald-500", amber: "bg-amber-500", red: "bg-red-500" }[tone];
   const v = Math.max(0, Math.min(100, value || 0));
   return (
-    <div className={cn("h-2 w-full overflow-hidden rounded-full bg-slate-100", className)} role="progressbar" aria-valuenow={v} aria-valuemin={0} aria-valuemax={100}>
+    <div className={cn("h-2 w-full overflow-hidden rounded-full bg-slate-100", className)} role="progressbar" aria-label={label} aria-valuenow={v} aria-valuemin={0} aria-valuemax={100}>
       <div className={cn("h-full rounded-full transition-all", c)} style={{ width: `${v}%` }} />
     </div>
   );
